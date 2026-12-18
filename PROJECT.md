@@ -32,7 +32,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 | 2 | Live lobby and voting | done | 1 |
 | 3 | BGDB, BGG and barcode scanning | in progress | 1; BGG token for the BGG part |
 | 4 | History and ratings | done | 2 |
-| 5 | Deployment to the homelab | in progress | 2 |
+| 5 | Deployment to the homelab | done | 2 |
 | 6 | Guest Wi-Fi access | in progress | 5, Wi-Fi adapter |
 
 ### Phase 0: project setup
@@ -136,7 +136,8 @@ repositories, not here.
 - [x] Nightly database backup, keeping 14 copies; restore tested once (D62)
 - [x] Deployed: `https://ludica.villani.casa` answers from the home network, the session cookie is
   marked `Secure`, and the first nightly backup was written on start
-- [ ] Data survives a container replacement (checked with the next image update)
+- [x] Data survives a container replacement: the two games and their barcodes added before
+  the 0.3.0 and 0.4.0 updates were still there afterwards (2026-12-18)
 
 **Done when:** the app runs at `https://ludica.villani.casa` and data survives a container replacement.
 
@@ -410,6 +411,8 @@ Newest first.
   switched off until the BGG token arrives; the first real answer will confirm the format.
   Version 0.4.0.
 - BGG's best player count and language poll in suggestions (D81).
+- 0.4.0 is deployed; the BGG part stays off until the token is set. Phase 5 done: data
+  survived both container replacements today.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable
