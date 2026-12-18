@@ -137,6 +137,8 @@ repositories, not here.
   try to route through the server
 - [x] A separate reverse proxy for guests that only serves containers marked for guests (D67)
 - [x] A public DNS record points the app's name at the server's guest address (D65)
+- [ ] The router's own DNS lookups go to public DNS servers instead of the home DNS server, so
+  guests get the public record (D68)
 - [x] Casa Ludica deployed and marked for guests: through the guest proxy the app answers with a
   valid certificate, every other name is refused
 - [ ] Test from a guest phone: the app opens, and no other service or port on the server answers
@@ -348,6 +350,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D65 | 2026-12-18 | Guests find the app through a public DNS record pointing to the server's private guest address; IPv4 only | Guest phones don't use the home DNS server; an IPv6 address there would follow the provider's prefix and go stale | Michael (DNS record), Default (IPv4 only) |
 | D66 | 2026-12-18 | (Replaced by D67) A guest entry point on the main reverse proxy | | Default |
 | D67 | 2026-12-18 | Guests go through a second reverse proxy that only listens on the guest address, is only connected to a separate container network, and only serves containers marked for guests | A network boundary instead of configuration; the main proxy stays unchanged, and another guest service only needs the network and the mark | Michael |
+| D68 | 2026-12-18 | The router asks public DNS servers instead of the home DNS server; home devices keep asking the home DNS server directly | Guests ask the router, and the home DNS server answers every name in the domain with the home address, which guests can't reach. It can't tell guests apart, because their queries all come from the router. Guests lose ad blocking; a small DNS forwarder on the guest address would keep it, at the cost of one more container | Michael |
 
 ## Open questions
 
@@ -371,6 +374,9 @@ Newest first.
 
 ### 2026-12-18
 
+- Guest phone test: the server is reachable from the guest Wi-Fi by address, but the name pointed
+  guests to the home address, because the router passed lookups to the home DNS server. The router
+  now asks public DNS servers (D68).
 - Deployed to the homelab (`v0.1.0`). The guest proxy got its own certificate a minute after the
   first start; until then guests would have seen a certificate warning.
 - Guest Wi-Fi set up: the server is on the guest network with its firewall, a separate guest reverse
