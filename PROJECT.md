@@ -96,6 +96,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 - [ ] Delete all BGG data with one command, in case BGG ends the license
 - [x] Barcode scanning in the browser, with typed entry as a fallback: a photo of the barcode,
   read on the server (D75)
+- [x] Live barcode scanning from the camera, with the photo as a fallback (D78)
 - [ ] Lookup chain: local, BGDB, GameUPC (if a key is available), title search (done except GameUPC,
   which has no key)
 - [x] Confirmed barcode matches saved locally; admin can remove one in the game's form
@@ -182,7 +183,7 @@ the server to its home address leads nowhere.
 | Database | SQLite, one file |
 | Live updates | Server-sent events |
 | Interface | Lightweight, mobile first, installable on the home screen |
-| Scanner | A photo of the barcode, read on the server with zxing-cpp (D75) |
+| Scanner | Live from the camera, read in the browser with zxing-wasm (zxing-cpp compiled for the browser, D78); or a photo of the barcode, read on the server with zxing-cpp (D75) |
 | Packaging | One container, versioned image on GHCR |
 | Hosting | OpenTofu in the homelab repositories, behind a reverse proxy |
 
@@ -368,6 +369,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D75 | 2026-12-18 | Barcodes are scanned by taking a photo, which the server reads (zxing-cpp, Apache 2.0); no live video scanning for now | Safari on the iPhone can't read barcodes in the browser by itself; a reading library in the page would add about 1 MB of script. A photo works the same on every phone. On phones the button opens the camera directly, so an older photo can't be chosen; typing the digits covers that. One photo is read at a time. Live scanning can come later for browsers that read barcodes themselves | Default |
 | D76 | 2026-12-18 | Scanning is tested on a real Android phone only; Safari on iPhone is covered by the WebKit browser tests | Only the admin scans, and the house has no iPhone | Michael |
 | D77 | 2026-12-18 | Own box photos can be cropped and turned in the game form, when chosen and later; it happens in the browser, which then sends the edited picture. BGG covers are never cropped or turned | Phone photos are often sideways or show the table around the box. BGG's terms forbid editing its covers (see BGG rules); a BGG cover can be replaced with an own photo | Michael (cropping and turning); BGG part by the terms |
+| D78 | 2026-12-18 | Barcodes can be scanned live from the camera, read in the page by zxing-wasm 3.1.9 (MIT, with zxing-cpp under Apache 2.0) in every browser, and not by the browser's own barcode reader. The reader (about 1 MB) is kept in this repo and only fetched when the camera is opened; the photo button stays as the fallback. This updates D75 | Michael asked for live scanning and whether it works in Firefox. Firefox and Safari have no barcode reader of their own; one reader everywhere reads the same as the server and is tested in Chromium, WebKit and (once) Firefox. Served from the app, never from a CDN | Michael (live scanning); reader by default |
 
 ## Open questions
 
@@ -393,6 +395,9 @@ Newest first.
 
 - Box photos can be cropped and turned (D77), by touch, mouse or keyboard. Tested in WebKit and
   Chromium on phone and desktop screens. Version 0.3.0.
+- Barcodes can be scanned live from the camera (D78). Browser tests use a pretend camera that
+  shows a barcode; they pass in Chromium and WebKit, and passed once in Firefox. A real phone
+  camera is still to be tried.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

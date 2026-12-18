@@ -124,8 +124,7 @@ def unique():
 
 @pytest.fixture(scope="session")
 def browser_type_launch_args(browser_type_launch_args, browser_name):
-    """Headless Chromium draws canvases on a software GPU here, which can stall for seconds after
-    the photo editor ran and then block the next test; drawing without it is steady."""
+    """Headless Chromium runs the browser tests faster here without its software GPU."""
     if browser_name == "chromium":
         return {**browser_type_launch_args, "args": ["--disable-gpu"]}
     return browser_type_launch_args
