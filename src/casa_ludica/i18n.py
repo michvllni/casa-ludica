@@ -203,6 +203,90 @@ TEXTS: dict[str, tuple[str, str]] = {
         "This week's BGDB game lookups are used up. Try again in {count} days, or enter the"
         " game by hand.",
     ),
+    "expansion": ("Erweiterung", "Expansion"),
+    "bgg_data": ("Daten von BoardGameGeek", "Data from BoardGameGeek"),
+    "bgg_some_data": (
+        "Manche Cover und Angaben stammen von BoardGameGeek.",
+        "Some covers and details come from BoardGameGeek.",
+    ),
+    "bgg_find": ("Auf BoardGameGeek suchen", "Find on BoardGameGeek"),
+    "bgg_find_help": (
+        "Verknüpf „{title}“ mit dem passenden Spiel auf BoardGameGeek (BGG). Dann zeigt Casa Ludica"
+        " BGGs Cover, wo du kein eigenes Foto hast, und Angaben wie die beste Spielerzahl. Deine"
+        " eigenen Angaben ändern sich dadurch nicht.",
+        "Link “{title}” to the matching game on BoardGameGeek (BGG). Casa Ludica then shows BGG's"
+        " cover where you have no photo of your own, and details such as the best player count."
+        " Your own details don't change.",
+    ),
+    "bgg_open": ("auf BGG ansehen", "view on BGG"),
+    "bgg_link": ("Verknüpfen", "Link"),
+    "bgg_link_this": ("Mit {title} verknüpfen", "Link to {title}"),
+    "bgg_linked_now": ("Verknüpft", "Linked"),
+    "bgg_taken_short": (
+        "Schon mit einem anderen Spiel verknüpft",
+        "Already linked to another game",
+    ),
+    "bgg_nothing_found": (
+        "BGG kennt kein Spiel mit diesem Titel. Versuch den Originaltitel.",
+        "BGG knows no game by this title. Try the original title.",
+    ),
+    "bgg_not_linked": (
+        "Nicht mit BoardGameGeek verknüpft.",
+        "Not linked to BoardGameGeek.",
+    ),
+    "bgg_linked_to": ("Verknüpft mit", "Linked to"),
+    "bgg_refresh": ("Von BGG aktualisieren", "Update from BGG"),
+    "bgg_other": ("Anderes Spiel wählen", "Choose another game"),
+    "bgg_unlink": ("Verknüpfung lösen", "Unlink"),
+    "bgg_cover_note": (
+        "Cover von BoardGameGeek. Es wird nicht bearbeitet; mit einem eigenen Foto ersetzt du es.",
+        "Cover from BoardGameGeek. It isn't edited; an own photo replaces it.",
+    ),
+    # {exact} is BGG's average, {value} rounded to the half points used here
+    "bgg_weight": (
+        "Komplexität auf BGG: {value} von 5 ({exact}, {count} Stimmen)",
+        "Complexity on BGG: {value} of 5 ({exact}, {count} votes)",
+    ),
+    "bgg_players": ("Spielerzahl auf BGG: {range}", "Players on BGG: {range}"),
+    "bgg_minutes": ("Spieldauer auf BGG: {range} Minuten", "Playing time on BGG: {range} minutes"),
+    "bgg_age": ("Ab {age} Jahren (laut BGG)", "Ages {age} and up (according to BGG)"),
+    "bgg_best": (
+        "Am besten mit {players} Personen, sagt die BGG-Community ({count} Stimmen)",
+        "Best with {players} players, says the BGG community ({count} votes)",
+    ),
+    "bgg_language": (
+        "Sprachabhängigkeit laut BGG-Community: {level} ({count} Stimmen)",
+        "Language dependence, says the BGG community: {level} ({count} votes)",
+    ),
+    "language_level_1": ("kein Text im Spiel nötig", "no in-game text needed"),
+    "language_level_2": ("wenig Text, leicht zu merken", "some text, easy to memorise"),
+    "language_level_3": ("mittlerer Textanteil", "moderate in-game text"),
+    "language_level_4": ("viel Text im Spiel", "extensive use of text"),
+    "language_level_5": ("ohne die Sprache unspielbar", "unplayable in another language"),
+    "bgg_limit_minutes": (
+        "BGG nimmt gerade keine Anfragen an. Versuch es in {count} Minuten noch einmal.",
+        "BGG isn't taking requests right now. Try again in {count} minutes.",
+    ),
+    "bgg_limit": (
+        "BGG nimmt gerade keine Anfragen an. Versuch es später noch einmal.",
+        "BGG isn't taking requests right now. Try again later.",
+    ),
+    "bgg_busy": (
+        "BGG bereitet die Antwort noch vor. Versuch es in einer Minute noch einmal.",
+        "BGG is still preparing the answer. Try again in a minute.",
+    ),
+    "bgg_unavailable": (
+        "BGG ist gerade nicht erreichbar. Versuch es später noch einmal.",
+        "BGG can't be reached right now. Try again later.",
+    ),
+    "bgg_not_found": (
+        "BGG hat dieses Spiel nicht. Such es noch einmal.",
+        "BGG doesn't have this game. Search again.",
+    ),
+    "bgg_taken": (
+        "Dieses BGG-Spiel ist schon mit einem anderen Spiel der Sammlung verknüpft.",
+        "This BGG game is already linked to another game in the collection.",
+    ),
     "bgdb_unavailable": (
         "BGDB ist gerade nicht erreichbar. Versuch es später noch einmal oder gib das Spiel von"
         " Hand ein.",

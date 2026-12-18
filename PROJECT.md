@@ -7,8 +7,8 @@ This file is the single place for project status. Update it in the same commit a
 
 **Last updated:** 2026-12-18
 **Current phase:** 3, BGDB, BGG and barcode scanning
-**Next step:** BGG once the token arrives (it can be built against sample data before then); the guest
-route test from a laptop when one is at hand
+**Next step:** use BGG's best player count and language dependence in the ranking; switch BGG on
+when the token arrives; the guest route test from a laptop when one is at hand
 **Repository:** https://github.com/michvllni/casa-ludica
 
 ## Contents
@@ -92,8 +92,9 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 ### Phase 3: BGDB, BGG and barcode scanning
 
 - [x] Title search and import from BGDB, in German and English (D69, D70)
-- [ ] BGG import for covers and missing data, following the [BGG rules](#bgg-rules)
-- [ ] Delete all BGG data with one command, in case BGG ends the license
+- [x] BGG import for covers and missing data, following the [BGG rules](#bgg-rules) (D79, D80;
+  built and tested against made-up answers, waits for the token to be tried for real)
+- [x] Delete all BGG data with one command, in case BGG ends the license (README, "BGG data")
 - [x] Barcode scanning in the browser, with typed entry as a fallback: a photo of the barcode,
   read on the server (D75)
 - [x] Live barcode scanning from the camera, with the photo as a fallback (D78)
@@ -102,10 +103,12 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 - [x] Confirmed barcode matches saved locally; admin can remove one in the game's form
 - [ ] Tags imported 1:1 from BGG/BGDB mechanics and categories (kind and `bgg_id` filled in), complexity
   from the BGG weight; admin can correct everything (BGDB part done: names and kind, complexity
-  from BGDB's votes, D71; `bgg_id` waits for BGG)
+  from BGDB's votes, D71; `bgg_id` is filled when a game is linked to BGG, D79. BGG's weight is
+  shown next to the complexity in the admin form, not copied)
 - [ ] Ideas from the BGG data model (seen in richengo/Board-Games-Recommender, nothing reused): best player count
   from the BGG community poll to sharpen the ranking; language dependence for English-only games
-- [x] Source credits and links in the interface (BGDB; BGG follows with its import)
+  (both are shown on the game page; the ranking doesn't use them yet)
+- [x] Source credits and links in the interface (BGDB; BGG with "Powered by BGG", D80)
 - [x] Respect request limits; show a clear message when one is reached (D74)
 
 **Done when:** a game can be added by scanning its box with the admin's phone (D76), and the BGG
@@ -163,6 +166,7 @@ the server to its home address leads nowhere.
 | BGG API token: register at boardgamegeek.com/applications | Michael | Phase 3, BGG import and covers | application text ready |
 | BGDB account and free API token | Michael | Phase 3, higher request limits | done; the token goes into the secret store for the deployment (D73) |
 | GameUPC: ask how to get a real API key | open | Phase 3, optional barcode fallback | not started |
+| The official "Powered by BGG" logo file, downloaded from BGG's site (it blocks automated downloads) | Michael | Phase 3, BGG credit (D80) | open; a text credit stands in |
 
 ## Plan
 
@@ -370,6 +374,8 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D76 | 2026-12-18 | Scanning is tested on a real Android phone only; Safari on iPhone is covered by the WebKit browser tests | Only the admin scans, and the house has no iPhone | Michael |
 | D77 | 2026-12-18 | Own box photos can be cropped and turned in the game form, when chosen and later; it happens in the browser, which then sends the edited picture. BGG covers are never cropped or turned | Phone photos are often sideways or show the table around the box. BGG's terms forbid editing its covers (see BGG rules); a BGG cover can be replaced with an own photo | Michael (cropping and turning); BGG part by the terms |
 | D78 | 2026-12-18 | Barcodes can be scanned live from the camera, read in the page by zxing-wasm 3.1.9 (MIT, with zxing-cpp under Apache 2.0) in every browser, and not by the browser's own barcode reader. The reader (about 1 MB) is kept in this repo and only fetched when the camera is opened; the photo button stays as the fallback. This updates D75 | Michael asked for live scanning and whether it works in Firefox. Firefox and Safari have no barcode reader of their own; one reader everywhere reads the same as the server and is tested in Chromium, WebKit and (once) Firefox. Served from the app, never from a CDN | Michael (live scanning); reader by default |
+| D79 | 2026-12-18 | BGG data is kept apart: BGG's answer per game as received, its cover as received, and BGG's ids on tags. Nothing is copied into our own fields; pages show BGG's cover, minimum age and English description only where ours are missing, plus BGG's best player count and language dependence, always named as BGG's. The admin links a game by searching BGG by title (BGDB answers have no BGG id). Requests are spaced 5 seconds apart | Follows the BGG rules: data unchanged, credited, and deletable with one command; our own corrections always win. BGG asks not to burden its servers, and linking is rare | Default |
+| D80 | 2026-12-18 | BGG is credited on every page once any game is linked ("Some covers and details come from BoardGameGeek. Powered by BGG", linked to BGG), and on each linked game's page with a link to the game on BGG. A text credit stands in for the "Powered by BGG" logo until Michael provides the logo file | BGG's terms ask for both; BGG's pages refuse automated downloads, so the logo can't be fetched here | Default |
 
 ## Open questions
 
@@ -396,8 +402,12 @@ Newest first.
 - Box photos can be cropped and turned (D77), by touch, mouse or keyboard. Tested in WebKit and
   Chromium on phone and desktop screens. Version 0.3.0.
 - Barcodes can be scanned live from the camera (D78). Browser tests use a pretend camera that
-  shows a barcode; they pass in Chromium and WebKit, and passed once in Firefox. A real phone
-  camera is still to be tried.
+  shows a barcode; they pass in Chromium and WebKit, and passed once in Firefox. Michael tried
+  live scanning and photo cropping on his Android phone with 0.3.0: both work.
+- BGG part built against made-up answers in BGG's format (D79, D80): linking a game, BGG's cover
+  and details where ours are missing, credits, and one command that deletes all BGG data. It is
+  switched off until the BGG token arrives; the first real answer will confirm the format.
+  Version 0.4.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

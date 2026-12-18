@@ -49,6 +49,9 @@ publishes `ghcr.io/michvllni/casa-ludica:0.2.0`.
 | `CASA_LUDICA_BGDB_TOKEN_FILE` | - | File with a free token from theboardgamedb.com, for higher limits. Wins over the next one |
 | `CASA_LUDICA_BGDB_TOKEN` | - | The same token as a variable. Without one, BGDB allows 50 game lookups a week |
 | `CASA_LUDICA_BGDB_URL` | BGDB's API | Only for tests, which point it at a fake BGDB |
+| `CASA_LUDICA_BGG_TOKEN_FILE` | - | File with a BoardGameGeek API token. Wins over the next one |
+| `CASA_LUDICA_BGG_TOKEN` | - | The same token as a variable. Without one, the app shows nothing from BGG |
+| `CASA_LUDICA_BGG_URL` | BGG's XML API | Only for tests, which point it at a fake BGG |
 
 ### Admin password
 
@@ -63,6 +66,18 @@ Forgotten the password you chose? Set `CASA_LUDICA_ADMIN_PASSWORD` and restart.
 Once a day the app writes a copy of its database to `backups/` in the data folder
 (`casa-ludica-YYYY-MM-DD.db`) and keeps the newest 14. Cover photos in `covers/` are plain files:
 back up the whole data folder to keep them too.
+
+### BGG data
+
+Data from BoardGameGeek is kept apart from the app's own: BGG's answer per linked game in the
+`bgg_games` table, its covers in `covers/bgg/`, and BGG's ids on tags. If BGG ends the license, one
+command deletes all of it and leaves everything else as it is:
+
+```sh
+docker exec casa-ludica python -m casa_ludica.bgg_data delete-all
+```
+
+Then remove the BGG token from the configuration, so nothing is fetched again.
 
 To restore: stop the container, copy a backup over `casa-ludica.db`, delete `casa-ludica.db-wal`
 and `casa-ludica.db-shm` if they exist, and start the container again.

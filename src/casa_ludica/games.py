@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Request, Response
 from starlette.datastructures import QueryParams
 
-from casa_ludica import history, ranking
+from casa_ludica import bgg_data, history, ranking
 from casa_ludica.web import Database, IsAdmin, query_number, redirect, render
 
 router = APIRouter()
@@ -276,6 +276,7 @@ def show_game(
         request,
         "game.html",
         game=game,
+        bgg_link=bgg_data.linked(database, game_id),
         is_admin=is_admin,
         tags=tags,
         features=features,

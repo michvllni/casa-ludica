@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import StrictUndefined, pass_context
 from starlette.datastructures import FormData
 
-from casa_ludica import bgdb, db, i18n
+from casa_ludica import bgdb, bgg, db, i18n
 from casa_ludica.security import hash_token
 
 SESSION_COOKIE = "session"
@@ -50,6 +50,8 @@ templates.env.filters["trait_name"] = pass_context(_trait_name)
 templates.env.filters["day"] = pass_context(_day)
 templates.env.filters["id"] = id
 templates.env.globals["bgdb_page"] = bgdb.game_page
+templates.env.globals["bgg_page"] = bgg.game_page
+templates.env.globals["bgg_site"] = bgg.SITE
 # Player ids to their names, given the page's players by id
 templates.env.filters["names"] = lambda ids, players: ", ".join(players[i].name for i in ids)
 
@@ -136,10 +138,22 @@ def text(form: FormData, field: str) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _bgg_covers(request: Request) -> tuple[dict[int, str], bool]:
+    """BGG's covers by game, shown where a game has no photo of its own, and whether any game
+    has BGG data, which every page then credits (BGG rules in PROJECT.md)."""
+    try:
+        with closing(db.connect(request.app.state.database)) as connection:
+            rows = connection.execute("SELECT game_id, cover FROM bgg_games").fetchall()
+    except sqlite3.Error, AttributeError:  # no database yet
+        return {}, False
+    return {row["game_id"]: row["cover"] for row in rows if row["cover"]}, bool(rows)
+
+
 def render(request: Request, template: str, status: int = 200, **context: object) -> HTMLResponse:
     language = i18n.choose_language(
         request.cookies.get(LANGUAGE_COOKIE), request.headers.get("accept-language", "")
     )
+    bgg_covers, bgg_used = _bgg_covers(request)
     return templates.TemplateResponse(
         request,
         template,
@@ -148,6 +162,8 @@ def render(request: Request, template: str, status: int = 200, **context: object
             "t": i18n.translator(language),
             "number": i18n.number_formatter(language),
             "error": None,
+            "bgg_covers": bgg_covers,
+            "bgg_used": bgg_used,
             **context,
         },
         status_code=status,

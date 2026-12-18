@@ -1,0 +1,7 @@
+{# Says why BGG couldn't answer; needs bgg_error #}
+{% if bgg_error %}
+<p class="message error" role="alert">
+{%- if bgg_error.kind == 'limit' and bgg_error.wait_seconds %}{{ t('bgg_limit_minutes', count=[1, (bgg_error.wait_seconds / 60)|round(0, 'ceil')|int]|max) }}
+{%- else %}{{ t('bgg_' + bgg_error.kind) }}{% endif -%}
+</p>
+{% endif %}

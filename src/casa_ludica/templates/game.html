@@ -1,14 +1,25 @@
 {% extends "base.html" %}
-{% from "macros.html" import facts, game_list %}
+{% from "macros.html" import facts, game_list with context %}
 {% block title %}{{ game.title }} – Casa Ludica{% endblock %}
 {% block content %}
-{% if game.cover %}<img class="cover" src="/covers/{{ game.cover }}" alt="">{% endif %}
+{% set cover = game.cover or bgg_covers.get(game.id) %}
+{% if cover %}<img class="cover" src="/covers/{{ cover }}" alt="">{% endif %}
 <h1>{{ game.title }}</h1>
 {% if base %}<p><a href="/games/{{ base.id }}">{{ t('expansion_for', title=base.title) }}</a></p>{% endif %}
 <p class="facts">{{ facts(game, t) }}</p>
+{% set from_bgg = bgg_link.game if bgg_link else None %}
+{% if from_bgg %}
+{# BGG's values, shown where ours are missing or as extra advice; named as BGG's #}
+<ul class="bgg-facts">
+  {% if not game.min_age and from_bgg.min_age %}<li>{{ t('bgg_age', age=from_bgg.min_age) }}</li>{% endif %}
+  {% if from_bgg.best_players %}<li>{{ t('bgg_best', players=from_bgg.best_players|join(', '), count=from_bgg.best_players_votes) }}</li>{% endif %}
+  {% if from_bgg.language_level %}<li>{{ t('bgg_language', level=t('language_level_' ~ from_bgg.language_level), count=from_bgg.language_votes) }}</li>{% endif %}
+</ul>
+{% endif %}
 {% set other = 'en' if language == 'de' else 'de' %}
 {% if game['description_' + language] %}<p class="description">{{ game['description_' + language] }}</p>
-{% elif game['description_' + other] %}<p class="description" lang="{{ other }}">{{ game['description_' + other] }}</p>{% endif %}
+{% elif game['description_' + other] %}<p class="description" lang="{{ other }}">{{ game['description_' + other] }}</p>
+{% elif from_bgg and from_bgg.description %}<p class="description bgg-text" lang="en">{{ from_bgg.description }}</p>{% endif %}
 {% if tags %}
 <h2>{{ t('tags') }}</h2>
 <ul class="tags">{% for tag in tags %}<li>{{ tag.name }}</li>{% endfor %}</ul>
@@ -32,6 +43,7 @@
 {{ game_list(expansions, t) }}
 {% endif %}
 {% set slug = game.bgdb_slug %}{% if slug or game.bgdb_id %}{% include "_bgdb_credit.html" %}{% endif %}
+{% if bgg_link %}{% set bgg_id = bgg_link.bgg_id %}{% include "_bgg_credit.html" %}{% endif %}
 <div class="actions">
   {% if is_admin %}<a class="button" href="/admin/games/{{ game.id }}">{{ t('edit') }}</a>{% endif %}
   <a href="/games">{{ t('back') }}</a>

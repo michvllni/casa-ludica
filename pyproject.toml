@@ -1,10 +1,11 @@
 [project]
 name = "casa-ludica"
-version = "0.3.0"
+version = "0.4.0"
 description = "Board game recommendations for game night"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "defusedxml==0.7.1",
     "fastapi==0.168.2",
     "jinja2==3.1.6",
     "pillow==13.0.0",

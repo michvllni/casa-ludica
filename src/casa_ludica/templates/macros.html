@@ -10,7 +10,8 @@
 <ul class="games">
   {% for game in games %}
   <li><a class="choice" href="/games/{{ game.id }}">
-    {% if game.cover %}<img src="/covers/{{ game.cover }}" alt="" loading="lazy">{% else %}<img src="/static/icon.svg" alt="" class="placeholder">{% endif %}
+    {% set cover = game.cover or bgg_covers.get(game.id) %}
+    {% if cover %}<img src="/covers/{{ cover }}" alt="" loading="lazy">{% else %}<img src="/static/icon.svg" alt="" class="placeholder">{% endif %}
     <span><strong>{{ game.title }}</strong><small class="facts">{{ facts(game, t) }}</small>{% if game.id in expansions %}<small>{{ t('with_expansion', title=expansions[game.id].title) }}</small>{% endif %}</span>
   </a></li>
   {% endfor %}

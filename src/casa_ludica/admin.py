@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from starlette.datastructures import FormData, UploadFile
 
-from casa_ludica import bgdb, games, importer, lobbies
+from casa_ludica import bgdb, bgg_data, games, importer, lobbies
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, new_token, verify_secret
 from casa_ludica.web import (
@@ -229,6 +229,8 @@ def _render_form(
         request,
         "admin/game.html",
         game=game,
+        bgg_enabled=request.app.state.bgg.enabled,
+        bgg_link=bgg_data.linked(database, game["id"]) if game else None,
         values=values,
         traits=games.all_traits(database),
         strengths=strengths,
@@ -440,6 +442,9 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
         with database:
             database.execute("BEGIN IMMEDIATE")
             affected = lobbies.deleting_game(database, game_id)
+            bgg_cover = database.execute(
+                "SELECT cover FROM bgg_games WHERE game_id = ?", (game_id,)
+            ).fetchone()
             deleted = database.execute(
                 "DELETE FROM games WHERE id = ? RETURNING cover", (game_id,)
             ).fetchone()
@@ -448,6 +453,8 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
         return redirect(f"/admin/games/{game_id}/delete")
     if deleted:
         delete_cover(deleted["cover"], request.app.state.covers)
+        if bgg_cover:
+            bgg_data.forget_cover(request.app.state.covers, bgg_cover["cover"])
     return redirect("/games")
 
 
