@@ -380,7 +380,12 @@ button:disabled { opacity: 0.4; cursor: default; }
 .bgg-facts { padding-left: 1.2rem; color: var(--muted); }
 .bgg-text { white-space: pre-line; }
 .bgg { margin-top: 2rem; }
-.credit .powered { font-weight: 600; white-space: nowrap; }
+/* BGG's own logo, unchanged; dark text, so a light backing keeps it readable in dark mode */
+.credit .powered { display: inline-block; vertical-align: middle; line-height: 0; }
+.credit .powered img { height: 2rem; width: auto; }
+@media (prefers-color-scheme: dark) {
+  .credit .powered { background: #ffffff; border-radius: 0.3rem; }
+}
 
 /* A new API key, shown once; long enough to need breaking */
 .api-key, .api-key-env {
