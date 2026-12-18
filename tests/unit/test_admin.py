@@ -3,7 +3,7 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from casa_ludica import db
+from casa_ludica import api_tokens, db
 from casa_ludica.app import create_app
 
 
@@ -59,6 +59,8 @@ def test_guessing_from_many_addresses_is_limited(app, admin_password):
         ("POST", "/admin/profiles/1"),
         ("GET", "/admin/password"),
         ("POST", "/admin/password"),
+        ("GET", "/admin/tokens"),
+        ("POST", "/admin/tokens/1"),
     ],
 )
 def test_admin_pages_need_a_login(device, method, path):
@@ -197,3 +199,98 @@ def test_admin_removes_a_pin_and_deletes_a_profile(device, admin):
     admin.post("/admin/profiles/1", data={"action": "delete"})
     assert "Who are you?" in owner.get("/").text
     assert "No profiles yet." in admin.get("/admin/profiles").text
+
+
+# --- API tokens (D82); the login test above covers their routes -----------------------------
+
+
+@pytest.fixture
+def store(app):
+    database = db.connect(app.state.database)
+    yield database
+    database.close()
+
+
+def test_api_keys_saved_in_the_admin_area_win_over_the_server(app, admin, store):
+    app.state.server_tokens["bgdb"] = "from-the-server"
+    api_tokens.apply(app, store)
+    assert app.state.bgdb.token == "from-the-server"
+    assert not app.state.bgg.enabled
+    page = admin.get("/admin/tokens").text
+    assert page.count("In use: From the server settings") == 1
+    assert page.count("In use: None") == 1
+    assert "from-the-server" not in page
+
+    app.state.bgdb.lookups_left = 3
+    answer = admin.post("/admin/tokens/bgdb", data={"token": "  saved-here-123  "})
+    assert "Key saved." in answer.text
+    assert app.state.bgdb.token == "saved-here-123"
+    assert app.state.bgdb.lookups_left is None  # new key, new limits
+    admin.post("/admin/tokens/bgg", data={"token": "bgg-key-4567"})
+    assert app.state.bgg.enabled and app.state.bgg.token == "bgg-key-4567"
+    page = admin.get("/admin/tokens?saved=saved").text
+    assert "Key saved." in page
+    assert page.count("In use: Saved here") == 2
+    assert "saved-here-123" not in page and "bgg-key-4567" not in page
+
+    admin.post("/admin/tokens/bgdb", data={"action": "remove"})
+    admin.post("/admin/tokens/bgg", data={"action": "remove"})
+    assert app.state.bgdb.token == "from-the-server"
+    assert not app.state.bgg.enabled
+    assert api_tokens.saved(store) == {}
+
+
+def test_a_saved_api_key_is_used_after_a_restart(app, admin, tmp_path):
+    admin.post("/admin/tokens/bgg", data={"token": "bgg-key-4567"})
+    assert create_app(tmp_path).state.bgg.token == "bgg-key-4567"
+
+
+def test_unusable_api_keys_are_refused(app, admin, store):
+    for token in ("short", "with space inside", "ümlaut-key-123", "x" * 501, ""):
+        answer = admin.post("/admin/tokens/bgg", data={"token": token})
+        assert answer.status_code == 422, token
+        assert "A key has 8 to 500 characters" in answer.text
+    assert admin.post("/admin/tokens/other", data={"token": "abcdefgh1"}).status_code == 404
+    assert api_tokens.saved(store) == {} and not app.state.bgg.enabled
+
+
+def test_a_refused_key_is_not_shown_and_other_sites_cant_set_keys(app, admin):
+    answer = admin.post("/admin/tokens/bgg", data={"token": "has space-secret"})
+    assert answer.status_code == 422 and "has space-secret" not in answer.text
+    answer = admin.post(
+        "/admin/tokens/bgg",
+        data={"token": "bgg-key-4567"},
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert answer.status_code == 403 and not app.state.bgg.enabled
+
+
+def test_a_new_key_ends_the_old_keys_limits(app):
+    from casa_ludica import bgdb, bgg
+
+    old = bgdb.Client("https://bgdb.test/v1", token="old-key-1234")
+    old._blocked_until = old.clock() + 999  # noqa: SLF001
+    old.lookups_left = 0
+    generation = old._generation  # noqa: SLF001
+    old.use_token("new-key-1234")
+    assert old.lookups_left is None and old._blocked_until == 0  # noqa: SLF001
+    # A late answer to a request made with the old key changes nothing
+    old._note_limits(  # noqa: SLF001
+        {"x-ratelimit-weekly-detail-remaining": "0", "x-ratelimit-weekly-detail-limit": "50"},
+        generation,
+    )
+    assert old.lookups_left is None
+    geek = bgg.Client(token="old-key-1234")
+    geek._blocked_until = geek.clock() + 999  # noqa: SLF001
+    geek.use_token("new-key-1234")
+    assert geek._blocked_until == 0  # noqa: SLF001
+
+
+def test_removed_keys_dont_linger_in_the_file(app, admin):
+    admin.post("/admin/tokens/bgg", data={"token": "linger-check-key-9876"})
+    admin.post("/admin/tokens/bgg", data={"action": "remove"})
+    for file in app.state.database.parent.glob(app.state.database.name + "*"):
+        assert b"linger-check-key-9876" not in file.read_bytes(), file
+    # Nothing saved: no "removed" message
+    page = admin.post("/admin/tokens/bgg", data={"action": "remove"}).text
+    assert "Saved key removed" not in page

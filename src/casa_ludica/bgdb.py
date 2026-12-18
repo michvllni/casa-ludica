@@ -120,6 +120,16 @@ class Client:
         self.lookups_limit: int | None = None
         # After a refusal over a limit, nothing is asked until then
         self._blocked_until = 0.0
+        # Counts key changes, so answers to the old key don't touch the new key's limits
+        self._generation = 0
+
+    def use_token(self, token: str | None) -> None:
+        """Another token brings other limits, so what was learnt about the old ones is dropped."""
+        with self._lock:
+            self.token = token
+            self.lookups_left = self.lookups_limit = None
+            self._blocked_until = 0.0
+            self._generation += 1
 
     def search(self, query: str, language: str) -> list[Hit]:
         params = {"q": query, "lang": language, "limit": "20"}
@@ -160,20 +170,22 @@ class Client:
                 return kept[1]
             if now < self._blocked_until:
                 raise BgdbError("limit", int(self._blocked_until - now) + 1)
+            token, generation = self.token, self._generation
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         request = urllib.request.Request(self.base + path, headers=headers)  # noqa: S310
         try:
             with self.opener(request, TIMEOUT) as response:
-                self._note_limits(response.headers)
+                self._note_limits(response.headers, generation)
                 body = response.read(MAX_ANSWER + 1)
         except urllib.error.HTTPError as error:
-            self._note_limits(error.headers)
+            self._note_limits(error.headers, generation)
             if error.code == 429:
                 wait = _seconds(error.headers.get("retry-after") if error.headers else None)
                 with self._lock:
-                    self._blocked_until = now + (wait if wait is not None else 60)
+                    if generation == self._generation:
+                        self._blocked_until = now + (wait if wait is not None else 60)
                 raise BgdbError("limit", wait) from error
             if error.code in (404, 410):
                 raise BgdbError("not_found") from error
@@ -200,13 +212,14 @@ class Client:
             kept[path] = (until, answer)
             self._cache = kept
 
-    def _note_limits(self, headers: Any) -> None:
+    def _note_limits(self, headers: Any, generation: int) -> None:
         if headers is None:
             return
         left = _seconds(headers.get("x-ratelimit-weekly-detail-remaining"))
         limit = _seconds(headers.get("x-ratelimit-weekly-detail-limit"))
-        if left is not None and limit:
-            self.lookups_left, self.lookups_limit = left, limit
+        with self._lock:
+            if left is not None and limit and generation == self._generation:
+                self.lookups_left, self.lookups_limit = left, limit
 
 
 def _seconds(value: str | None) -> int | None:

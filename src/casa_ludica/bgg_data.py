@@ -208,6 +208,12 @@ def _clear(database: sqlite3.Connection) -> int:
     with database:
         count = database.execute("DELETE FROM bgg_games").rowcount
         database.execute("UPDATE tags SET bgg_id = NULL")
+        # A key saved in the admin area (D82) would switch BGG on again
+        has_tokens = database.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'api_tokens'"
+        ).fetchone()
+        if has_tokens:
+            database.execute("DELETE FROM api_tokens WHERE service = 'bgg'")
     # Deleted rows can linger in the file's free space until it is rewritten
     database.execute("VACUUM")
     return count
@@ -247,8 +253,9 @@ def main() -> None:
     finally:
         connection.close()
     print(
-        f"Deleted the BGG data of {count} games, BGG's covers and BGG's tag ids,"
-        " also from the backups."
+        f"Deleted the BGG data of {count} games, BGG's covers, BGG's tag ids and a BGG key saved"
+        " in the admin area, also from the backups. Restart the app so it forgets the key, and"
+        " remove the key from the server settings too."
     )
 
 

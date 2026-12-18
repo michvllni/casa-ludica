@@ -53,6 +53,13 @@ publishes `ghcr.io/michvllni/casa-ludica:0.2.0`.
 | `CASA_LUDICA_BGG_TOKEN` | - | The same token as a variable. Without one, the app shows nothing from BGG |
 | `CASA_LUDICA_BGG_URL` | BGG's XML API | Only for tests, which point it at a fake BGG |
 
+### API keys
+
+The BGDB and BGG keys can also be entered in the admin area under "API keys". A key saved there
+works at once, without a restart, and wins over the variables above; removing it brings the
+variable's key back. Saved keys are stored in the database (and so in its backups) and are never
+shown again.
+
 ### Admin password
 
 With one of the two variables above, that password always applies. Without them, open `/admin` after the first start and
@@ -78,7 +85,8 @@ as it is:
 docker exec casa-ludica python -m casa_ludica.bgg_data delete-all
 ```
 
-Then remove the BGG token from the configuration, so nothing is fetched again. Copies of the data
+It also removes a BGG key saved in the admin area. Then remove the BGG token from the server
+configuration and restart the app, so nothing is fetched again. Copies of the data
 folder made outside the app (for example by a server backup) still hold BGG data until they expire.
 
 To restore: stop the container, copy a backup over `casa-ludica.db`, delete `casa-ludica.db-wal`

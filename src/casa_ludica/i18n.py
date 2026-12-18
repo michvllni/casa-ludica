@@ -383,6 +383,39 @@ TEXTS: dict[str, tuple[str, str]] = {
     "log_in": ("Anmelden", "Log in"),
     "log_out": ("Abmelden", "Log out"),
     "change_password": ("Passwort ändern", "Change password"),
+    "api_tokens": ("API-Schlüssel", "API keys"),
+    "api_tokens_help": (
+        "Ein hier gespeicherter Schlüssel gilt sofort und hat Vorrang vor dem aus den"
+        " Servereinstellungen. Gespeicherte Schlüssel werden nicht wieder angezeigt und stehen"
+        " auch in den Datenbank-Sicherungen.",
+        "A key saved here works at once and wins over the one from the server settings. Saved"
+        " keys are never shown again, and they are also in the database backups.",
+    ),
+    "api_token_bgdb": ("BGDB (theboardgamedb.com)", "BGDB (theboardgamedb.com)"),
+    "api_token_bgdb_hint": (
+        "Optional: ohne Schlüssel gelten BGDBs niedrigere Grenzen.",
+        "Optional: without a key, BGDB's lower limits apply.",
+    ),
+    "api_token_bgg": ("BoardGameGeek", "BoardGameGeek"),
+    "api_token_bgg_hint": (
+        "Ohne Schlüssel zeigt die App nichts von BGG.",
+        "Without a key, the app shows nothing from BGG.",
+    ),
+    "api_token_saved": ("Hier gespeichert", "Saved here"),
+    "api_token_server": ("Aus den Servereinstellungen", "From the server settings"),
+    "api_token_none": ("Keiner", "None"),
+    "api_token_in_use": ("Verwendet: {source}", "In use: {source}"),
+    "api_token_new": ("Neuer Schlüssel für {service}", "New key for {service}"),
+    "api_token_remove": ("Gespeicherten Schlüssel entfernen", "Remove the saved key"),
+    "api_token_was_saved": ("Schlüssel gespeichert.", "Key saved."),
+    "api_token_was_removed": (
+        "Gespeicherter Schlüssel entfernt; es gilt wieder die Servereinstellung.",
+        "Saved key removed; the server setting applies again.",
+    ),
+    "error_api_token": (
+        "Ein Schlüssel hat 8 bis 500 Zeichen, ohne Leerzeichen und Umlaute.",
+        "A key has 8 to 500 characters, without spaces or accented letters.",
+    ),
     "setup_title": ("Verwaltung einrichten", "Set up the admin area"),
     "setup_help": (
         "Lege ein Passwort für die Verwaltung fest. Den Einrichtungscode findest du"
