@@ -42,6 +42,7 @@ def test_admin_links_a_game_to_bgg(page: Page, unique):
     # Unlinking takes all of it away again
     page.get_by_role("link", name="Edit").click()
     page.get_by_role("button", name="Unlink").click()
+    expect(page.get_by_role("link", name="Find on BoardGameGeek")).to_be_visible()
     page.goto(game_page)
     expect(page.locator("img.cover")).to_have_count(0)
     expect(page.get_by_text("according to BGG")).to_have_count(0)

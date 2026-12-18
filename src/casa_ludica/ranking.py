@@ -29,7 +29,13 @@ History (D61):
 - A game that someone in the group played in the last 14 days costs the group score up to 0.1,
   in proportion to how many of them played it, so recent games give way to others for a while.
 
-The group score is the average match minus those costs. The page shows the average match.
+BoardGameGeek (D81): a game the BGG community voted best for exactly the group's player count
+(at least 10 votes) gains 0.05. BGG's "more than the box says" answer is left out, so counts that
+need an expansion never gain. Games with much text in them, by BGG's language poll, are only
+marked, since nobody knows which language the copy on the shelf is in.
+
+The group score is the average match minus those costs, plus that gain. The page shows the
+average match.
 """
 
 from dataclasses import dataclass, field
@@ -45,6 +51,7 @@ FEATURE = 5.0  # strength of a feature a game has (through one of its tags)
 LEVEL_GAP = 4  # this much more than someone's preferred level moves a game below the line
 RATING_SHARE = 0.3  # how much a player's own rating of a game counts in their match
 RECENT_PENALTY = 0.1  # cost of a game everyone in the group played recently
+BEST_BONUS = 0.05  # gain of a game BGG's community voted best for the group's player count
 
 
 @dataclass(frozen=True)
@@ -70,6 +77,8 @@ class Game:
     min_age: int
     strengths: dict[str, float]  # trait slug -> 0 to 5
     expansions: tuple[Game, ...] = ()
+    best_players: frozenset[int] = frozenset()  # from BGG's community poll, if linked
+    text_heavy: bool = False  # much text in the game, by BGG's language poll
 
 
 @dataclass(frozen=True)
@@ -93,6 +102,7 @@ class Suggestion:
     played_recently: list[int] = field(default_factory=list)  # player ids
     details: dict[str, float] = field(default_factory=dict)
     fits: bool = True  # within the limits; only False when rank() was asked to keep such games
+    best_count: bool = False  # BGG's community voted it best for this many players
 
 
 def _length_fit(preferred: int, game: Game) -> float:
@@ -185,6 +195,8 @@ def rank(
         played = [player.id for player in players if game.id in player.recent]
         if played:
             penalty += RECENT_PENALTY * len(played) / len(players)
+        best_count = limits.players in game.best_players
+        bonus = BEST_BONUS if best_count else 0.0
         liking = {
             slug: sum(player.scores.get(slug, 0) for player in players) * strength
             for slug, strength in game.strengths.items()
@@ -193,16 +205,17 @@ def rank(
         suggestions.append(
             Suggestion(
                 game=game,
-                score=average - penalty,
+                score=average - penalty + bonus,
                 matches=matches,
                 reasons=reasons[:3],
                 disliked=disliked,
                 strongly_disliked=strong,
                 too_much=too_much,
                 expansion=expansion,
-                details={"average": average, "penalty": penalty},
+                details={"average": average, "penalty": penalty, "bonus": bonus},
                 fits=playable_now,
                 played_recently=played,
+                best_count=best_count,
             )
         )
     return sorted(

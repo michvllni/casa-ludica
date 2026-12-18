@@ -191,3 +191,26 @@ def test_recent_plays_give_way_in_proportion():
     assert ranked[1].played_recently == [1]
     assert ranked[1].details["penalty"] == pytest.approx(0.05)
     assert ranked[1].details["average"] == pytest.approx(0.5)  # the match itself is unchanged
+
+
+def test_bggs_best_player_count_breaks_a_close_call():
+    from dataclasses import replace
+
+    plain, best = game("Plain"), replace(game("Best"), best_players=frozenset({3}))
+    group = [player(1), player(2)]
+    assert titles(rank(group, [plain, best], Limits(players=3))) == ["Best", "Plain"]
+    first = rank(group, [plain, best], Limits(players=3))[0]
+    assert first.best_count and first.details["bonus"] == 0.05
+    # For another count it is just another game
+    four = rank(group, [plain, best], Limits(players=4))
+    assert titles(four) == ["Best", "Plain"]  # equal scores: by title
+    assert not any(s.best_count for s in four)
+    assert {s.score for s in four} == {0.5}
+
+
+def test_the_best_count_is_small_next_to_what_players_like():
+    from dataclasses import replace
+
+    liked = game("Liked", dice=5)
+    best = replace(game("Best"), best_players=frozenset({2}))
+    assert titles(rank([player(dice=5)], [best, liked], Limits(players=2)))[0] == "Liked"

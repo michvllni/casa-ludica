@@ -1,4 +1,5 @@
 import io
+import re
 import sqlite3
 import subprocess
 import sys
@@ -503,3 +504,65 @@ def test_bgg_pages_are_for_the_admin_only(app, device, store):
     response = guest.post("/admin/games/1/bgg", data={"bgg_id": 1}, follow_redirects=False)
     assert response.status_code in (303, 401, 403)
     assert not bgg_data.in_use(store)
+
+
+# --- Ranking ----------------------------------------------------------------------------------
+
+
+def test_ranking_reads_bggs_polls_once_per_update(app, store, monkeypatch):
+    bgg_data.link(store, app.state.covers, client(), 1, CASTLE_BGG_ID)
+    bgg_data.link(store, app.state.covers, client(), 2, TOWER_BGG_ID)
+    facts = bgg_data.ranking_facts(store)
+    assert facts == {1: (frozenset({3, 4}), False), 2: (frozenset(), False)}
+    reads = []
+    monkeypatch.setattr(bgg_data, "linked", lambda *args: reads.append(args))
+    assert bgg_data.ranking_facts(store) == facts
+    assert reads == []
+
+
+def test_few_votes_on_the_best_count_are_ignored_and_much_text_is_noted(app, store):
+    answer = thing().replace('totalvotes="120"', 'totalvotes="9"')
+    # Most votes for "Extensive use of text" instead of "Some necessary text"
+    answer = re.sub(r'(value="Some necessary text" numvotes=)"20"', r'\1"0"', answer)
+    answer = re.sub(r'(value="Extensive use of text" numvotes=)"0"', r'\1"40"', answer)
+    with store:
+        store.execute(
+            "INSERT INTO bgg_games (game_id, bgg_id, answer) VALUES (1, ?, ?)",
+            (CASTLE_BGG_ID, answer),
+        )
+    assert bgg_data.ranking_facts(store)[1] == (frozenset(), True)
+
+
+def test_suggestions_show_bggs_notes(app, admin, store, device):
+    use_fake_bgg(app)
+    admin.post("/admin/games/1/bgg", data={"bgg_id": CASTLE_BGG_ID})
+    guest = device()
+    guest.post("/profiles", data={"name": "Anna"})
+    three = guest.get("/suggest?players=3").text
+    assert "Best with exactly this many players, says the BGG community" in three
+    assert "Powered by BGG" in three
+    assert "Best with exactly" not in guest.get("/suggest?players=2").text
+
+
+def test_suggestions_note_text_heavy_games(app, admin, store, device):
+    answer = re.sub(r'(value="Some necessary text" numvotes=)"20"', r'\1"0"', thing())
+    answer = re.sub(r'(value="Unplayable in another language" numvotes=)"0"', r'\1"50"', answer)
+    with store:
+        store.execute(
+            "INSERT INTO bgg_games (game_id, bgg_id, answer) VALUES (1, ?, ?)",
+            (CASTLE_BGG_ID, answer),
+        )
+    guest = device()
+    guest.post("/profiles", data={"name": "Anna"})
+    page = guest.get("/suggest?players=2").text
+    assert page.count("Lots of text in the game (according to BGG)") == 1
+
+
+def test_the_ranking_notices_a_new_link(app, store):
+    assert bgg_data.ranking_facts(store) == {}
+    bgg_data.link(store, app.state.covers, client(), 1, CASTLE_BGG_ID)
+    assert bgg_data.ranking_facts(store)[1][0] == frozenset({3, 4})
+    bgg_data.link(store, app.state.covers, client(), 1, TOWER_BGG_ID)
+    assert bgg_data.ranking_facts(store)[1][0] == frozenset()
+    bgg_data.unlink(store, app.state.covers, 1)
+    assert bgg_data.ranking_facts(store) == {}

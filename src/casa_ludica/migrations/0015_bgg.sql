@@ -9,5 +9,6 @@ CREATE TABLE bgg_games (
     -- bgg/), stored as received
     cover      TEXT,
     thumbnail  TEXT,
-    fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    -- With milliseconds, so an update right after another one is noticed
+    fetched_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
 ) STRICT;

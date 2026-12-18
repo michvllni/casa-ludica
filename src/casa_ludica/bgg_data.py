@@ -8,6 +8,7 @@ import os
 import shutil
 import sqlite3
 import sys
+import threading
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,6 +48,46 @@ def covers(database: sqlite3.Connection) -> dict[int, str]:
         " WHERE coalesce(thumbnail, cover) IS NOT NULL"
     )
     return {row["game_id"]: row["small"] for row in rows}
+
+
+BEST_MIN_VOTES = 10  # fewer votes on the best player count say too little
+TEXT_HEAVY = 4  # language poll levels from here on: extensive text, or unplayable without it
+# (database file, game id) -> ((bgg id, time fetched, answer size), best counts, much text)
+_facts: dict[tuple[str, int], tuple[tuple[int, str, int], frozenset[int], bool]] = {}
+_facts_lock = threading.Lock()
+
+
+def ranking_facts(database: sqlite3.Connection) -> dict[int, tuple[frozenset[int], bool]]:
+    """For linked games: player counts BGG's community voted best, and whether the game has much
+    text. Read answers are kept in memory until a game is updated from BGG."""
+    file = database.execute("PRAGMA database_list").fetchone()["file"]
+    rows = database.execute(
+        "SELECT game_id, bgg_id, fetched_at, length(answer) AS size FROM bgg_games"
+    ).fetchall()
+    current = {
+        (file, row["game_id"]): (row["bgg_id"], row["fetched_at"], row["size"]) for row in rows
+    }
+    with _facts_lock:
+        known = {k: v for k, v in _facts.items() if current.get(k) == v[0]}
+    for key, version in current.items():
+        if key in known:
+            continue
+        game_id = key[1]
+        found = linked(database, game_id)
+        game = found.game if found else None
+        best = (
+            frozenset(game.best_players)
+            if game and game.best_players_votes >= BEST_MIN_VOTES
+            else frozenset()
+        )
+        text = bool(game and game.language_level and game.language_level >= TEXT_HEAVY)
+        known[key] = (version, best, text)
+    with _facts_lock:
+        # Other databases (only in tests) keep their entries
+        for key in [k for k in _facts if k[0] == file]:
+            del _facts[key]
+        _facts.update(known)
+    return {key[1]: (best, text) for key, (_, best, text) in known.items()}
 
 
 def in_use(database: sqlite3.Connection) -> bool:
@@ -110,10 +151,12 @@ def link(
                 if names[kind] is None and same:
                     names[kind] = old[kind]
             database.execute(
-                "INSERT INTO bgg_games (game_id, bgg_id, answer, cover, thumbnail)"
-                " VALUES (?, ?, ?, ?, ?) ON CONFLICT (game_id) DO UPDATE SET"
+                "INSERT INTO bgg_games (game_id, bgg_id, answer, cover, thumbnail, fetched_at)"
+                " VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now'))"
+                " ON CONFLICT (game_id) DO UPDATE SET"
                 " bgg_id = excluded.bgg_id, answer = excluded.answer, cover = excluded.cover,"
-                " thumbnail = excluded.thumbnail, fetched_at = CURRENT_TIMESTAMP",
+                " thumbnail = excluded.thumbnail,"
+                " fetched_at = strftime('%Y-%m-%d %H:%M:%f', 'now')",
                 (game_id, bgg_id, answer, names["cover"], names["thumbnail"]),
             )
             # Our tags are spelled like BGG's, so its ids can be noted on them
