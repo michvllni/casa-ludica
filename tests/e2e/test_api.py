@@ -96,6 +96,11 @@ def test_the_rate_games_skill_script_feeds_a_game(page: Page, base_url, unique, 
         ).stdout
     )
     assert rated["levels"] == {"luck": 4.0, "fast": 4.5}
+    listed = json.loads(run("games").stdout)
+    mine = next(entry for entry in listed if entry["id"] == game["id"])
+    assert mine["levels"] == {"luck": 4.0, "fast": 4.5} and "description_de" not in mine
+    found = json.loads(run("get", f"/api/v1/bgdb/search?q={unique}").stdout)
+    assert len(found) == 1 and unique in found[0]["name"]  # the fake names it after the search
     tagged = json.loads(
         run("tags", str(game["id"]), "--add", "Take That", "--remove", "card game").stdout
     )

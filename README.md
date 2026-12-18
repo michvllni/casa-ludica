@@ -100,7 +100,9 @@ CASA_LUDICA_URL=https://ludica.example
 CASA_LUDICA_API_KEY=<the key>
 ```
 
-Keep the file readable only by you (`chmod 600`). The skill's helper,
+"Copy as env file" on the API keys page copies both lines. If it says `http://` for a site
+that is reached over https, the reverse proxy's headers aren't trusted (`FORWARDED_ALLOW_IPS`);
+fix that or correct the line by hand. Keep the file readable only by you (`chmod 600`). The skill's helper,
 `.claude/skills/rate-games/scripts/casa_ludica_api.py`, needs only Python 3.10 or newer, never
 prints the key, refuses plain http to other machines and doesn't follow redirects.
 

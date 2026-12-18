@@ -3,8 +3,11 @@
 Its calls against a running server are tested in tests/e2e/test_api.py.
 """
 
+import http.server
 import importlib.util
+import json
 import os
+import threading
 from pathlib import Path
 
 import pytest
@@ -95,3 +98,71 @@ def test_the_script_runs_with_python_alone():
     assert os.access(SCRIPT, os.R_OK)
     source = SCRIPT.read_text()
     assert "import fastapi" not in source and "import httpx" not in source
+
+
+@pytest.mark.parametrize("url", ["https://games.example.org?", "https://games.example.org/#"])
+def test_an_address_with_a_query_or_fragment_is_refused(tmp_path, url):
+    with pytest.raises(script.Problem, match="without a path"):
+        script.settings(env_file(tmp_path, f"CASA_LUDICA_URL={url}\nCASA_LUDICA_API_KEY={KEY}"))
+
+
+def test_queries_are_encoded_and_only_the_route_is_checked():
+    assert script.api_path("/api/v1/bgdb/search?q=Catan Junior") == (
+        "/api/v1/bgdb/search?q=Catan+Junior"
+    )
+    assert script.api_path("/api/v1/bgdb/search?q=Wait...") == "/api/v1/bgdb/search?q=Wait..."
+    assert script.api_path("/api/v1/bgdb/search?q=a&b") == "/api/v1/bgdb/search?q=a&b="
+    with pytest.raises(script.Problem):
+        script.api_path("/api/v1/games 7")
+
+
+class _Site(http.server.BaseHTTPRequestHandler):
+    """Answers like a misconfigured site would."""
+
+    def do_GET(self):  # noqa: N802
+        if self.path.startswith("/api/v1/moved"):
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:9/elsewhere")
+            self.end_headers()
+            return
+        body = b"<html>Log in</html>" if "html" in self.path else b'{"ok": true}'
+        if self.path.startswith("/api/v1/echo"):
+            body = json.dumps({"path": self.path}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def site(monkeypatch):
+    # A proxy that doesn't exist: the key must not go there for this machine
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.setenv("no_proxy", "")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
+
+
+def test_calls_skip_the_proxy_for_this_machine(site):
+    assert script.call(site, KEY, "GET", "/api/v1/levels") == {"ok": True}
+
+
+def test_a_real_redirect_is_refused(site):
+    with pytest.raises(script.Problem, match="redirect"):
+        script.call(site, KEY, "GET", "/api/v1/moved")
+
+
+def test_an_answer_that_isnt_json_is_explained(site):
+    with pytest.raises(script.Problem, match="isn't JSON"):
+        script.call(site, KEY, "GET", "/api/v1/html")
+
+
+def test_a_query_with_spaces_arrives_encoded(site):
+    answer = script.call(site, KEY, "GET", "/api/v1/echo?q=Catan Junior")
+    assert answer == {"path": "/api/v1/echo?q=Catan+Junior"}

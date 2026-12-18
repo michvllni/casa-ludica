@@ -28,10 +28,13 @@ stands for `python3 <this skill's folder>/scripts/casa_ludica_api.py --env <env 
      CASA_LUDICA_URL=https://<the site's address>
      CASA_LUDICA_API_KEY=<the key>
      ```
-   - Offer to create the file with the URL line and an empty key line, so the user only pastes
-     the key in with an editor. If the user pastes the key in the chat anyway, write it into the
-     file for them without repeating it, and suggest creating a new key later, since the old one
-     is now in the chat history.
+   - The easiest way: on the API keys page, "Copy as env file" copies both lines; the user pastes
+     them into the file with an editor.
+   - Or offer to create the file with the URL line and an empty `CASA_LUDICA_API_KEY=` line, so
+     the user only pastes the key in. Reading the file is fine while its key line is empty.
+   - If the user pastes the key in the chat anyway, write the whole file with the Write tool
+     (never through a shell command, which would put the key on a command line), don't repeat
+     the key, and suggest rotating it later, since it is now in the chat history.
    - 401 means the key is wrong or was replaced; 429 means too many wrong tries, wait 5 minutes.
 
 ## 2. Load what the app knows
@@ -42,7 +45,8 @@ Run these once and keep the answers in mind:
 - `API get /api/v1/features` — the features players like or refuse, and the tags that give a
   game each of them (`main_tag` is the general one).
 - `API get /api/v1/tags` — every tag in use, spelled as on BGG.
-- `API get /api/v1/games` — the collection, with each game's current levels and tags.
+- `API games` — the collection with each game's current levels and tags, without the long
+  descriptions (`API get /api/v1/games/<id>` has them for one game).
 
 Games that are rated already are the yardstick: a new game's planning 3 should mean as much
 planning as the other games at 3. Mention it when your proposal changes an existing value.
@@ -53,9 +57,13 @@ Match the user's name against the collection's titles (ignore case, articles, an
 words; German and English titles can differ). If several match, ask which one. If none
 matches, offer to add it:
 
-- `API get "/api/v1/bgdb/search?q=<title, URL-encoded>"`, pick the right edition with the user,
-  then `API post /api/v1/games` with `{"bgdb_id": "...", "levels": {...}, "tags": [...]}`. Each
-  BGDB lookup counts against a small weekly limit, so search once per game.
+- `API get "/api/v1/bgdb/search?q=<title>"` (the script encodes the query), pick the right
+  edition with the user, then `API post /api/v1/games` with only `{"bgdb_id": "..."}`. The app
+  imports players, times, age, BGG's tags and a complexity from BGDB. Then go on with research
+  and step 5 for the new game; compare your values with what was imported. Each BGDB lookup
+  counts against a small weekly limit, so search once per game.
+- Don't send `tags` in that POST: tags in a request replace all of the game's tags, so BGDB's
+  imported ones would be lost. Add tags afterwards with `API tags`.
 - Without a BGDB match, send title, min/max players, min/max minutes and min_age from the box or
   your research.
 
@@ -99,8 +107,9 @@ A label you don't know: describe it and ask which level it fits, instead of gues
 
 **Derived from research**, when the box says nothing:
 
-- **complexity** — from BGG weight: about (weight − 1) × 1.25, rounded to 0.5 (weight 1.5 → 0.5,
-  2.0 → 1.5, 2.5 → 2, 3.0 → 2.5, 4.0 → 4). Adjust by at most 0.5 for what reviews say.
+- **complexity** — BGG weight rounded to 0.5 (weight 2.3 → 2.5, 1.7 → 1.5). That is the scale the
+  app's BGDB import uses, so imported and researched games match. Adjust by at most 0.5 for what
+  reviews say, and say so.
 - **luck** — how much dice, card draws or hidden information decide who wins (pure dice race 5,
   card shuffle with choices 2–3, open-information abstract 0).
 - **planning** — how far ahead you plan and how much choices matter (none 0, tactical turn by
