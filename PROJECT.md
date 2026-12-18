@@ -5,9 +5,9 @@ votes on a shortlist from the games in the house.
 
 This file is the single place for project status. Update it in the same commit as the work it describes.
 
-**Last updated:** 2026-12-17
-**Current phase:** 1, profiles, manual catalog, ranking
-**Next step:** editing the trait list, then phase 2 (lobby)
+**Last updated:** 2026-12-18
+**Current phase:** 5 and 6, deployment and guest Wi-Fi (final checks)
+**Next step:** test from a guest phone, then phase 3 (BGDB now, BGG once the token arrives)
 **Repository:** https://github.com/michvllni/casa-ludica
 
 ## Contents
@@ -26,24 +26,24 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 
 | Phase | Goal | Status | Depends on |
 |---|---|---|---|
-| 0 | Project setup | done, first release still to be published | - |
-| 1 | Profiles, manual catalog, ranking | in progress | 0 |
-| 2 | Live lobby and voting | todo | 1 |
+| 0 | Project setup | done | - |
+| 1 | Profiles, manual catalog, ranking | done | 0 |
+| 2 | Live lobby and voting | done | 1 |
 | 3 | BGDB, BGG and barcode scanning | todo | 1; BGG token for the BGG part |
-| 4 | History and ratings | todo | 2 |
-| 5 | Deployment to the homelab | done, except the replacement check | 2 |
-| 6 | Guest Wi-Fi access | done, except the test from a guest phone | 5, Wi-Fi adapter |
+| 4 | History and ratings | done | 2 |
+| 5 | Deployment to the homelab | in progress | 2 |
+| 6 | Guest Wi-Fi access | in progress | 5, Wi-Fi adapter |
 
 ### Phase 0: project setup
 
 - [x] Agree on scope and main decisions
 - [x] Create this file
-- [x] Create the private GitHub repo `casa-ludica`
+- [x] Create the GitHub repo `casa-ludica` (private at first, public since 2026-12-18)
 - [x] Devcontainer that can run the app and the browser tests
 - [x] App skeleton: FastAPI, SQLite with migrations, Dockerfile
 - [x] Automated tests: unit/API tests and Playwright browser tests
 - [x] GitHub workflow: checks on every pull request
-- [ ] GitHub workflow: versioned image to GHCR (written, first release not published yet)
+- [x] GitHub workflow: versioned image to GHCR (`v0.1.0` published)
 
 **Done when:** an empty app starts in the devcontainer and in its own container, and CI passes.
 
@@ -138,7 +138,7 @@ repositories, not here.
 - [x] A separate reverse proxy for guests that only serves containers marked for guests (D67)
 - [x] A public DNS record points the app's name at the server's guest address (D65)
 - [x] Casa Ludica deployed and marked for guests: through the guest proxy the app answers with a
-  valid certificate, every other name gets nothing
+  valid certificate, every other name is refused
 - [ ] Test from a guest phone: the app opens, and no other service or port on the server answers
   (only a device on the guest Wi-Fi can show this; tests from the server itself bypass the
   firewall)
@@ -297,7 +297,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D14 | 2026-12-17 | Quick guests, deleted after 30 days unless saved | Keeps the profile list clean | Michael |
 | D15 | 2026-12-17 | Guest Wi-Fi comes last (connection decided in D64) | The guest network is cut off from the home network; the app doesn't depend on it | Default |
 | D16 | 2026-12-17 | Python, FastAPI, SQLite, server-sent events | SQLite was required; the rest is small and fits live lobbies | SQLite: Michael, rest: default |
-| D17 | 2026-12-17 | One shared admin password, stored in Vault | Matches the other services | Password: Michael, Vault: default |
+| D17 | 2026-12-17 | One shared admin password, kept in the homelab's secret store | Matches the other services | Password: Michael, secret store: default |
 | D18 | 2026-12-17 | Lobbies expire after 12 hours | Keeps the lobby list clean | Default |
 | D19 | 2026-12-17 | Work runs without Michael in the loop | Progress doesn't wait for approvals | Michael |
 | D20 | 2026-12-17 | Every PR is reviewed by an independent agent before merging | A second look, not anchored on the author's view | Michael |
@@ -362,8 +362,8 @@ None at the moment.
 | BGDB's weekly limit | Low: the collection has about 50 games, which fits in one week with a free token | Store imported data |
 | Estimated trait scores are wrong | Poor recommendations | Admin can correct them |
 | Guest network set up incorrectly | Guests reach private services, also by routing through the server | Firewall by interface, block by default, and test from a guest phone before use, including a route through the server to the home address |
-| Traefik buffers the live updates, or several open tabs use up the browser's connections per host | Lobby pages stop updating | Check in phase 5; HTTP/2 avoids the connection limit |
-| The QR code holds the address the server sees; behind Traefik it could say http or an internal host | Phones open a wrong address | Phase 5: run uvicorn with proxy headers from Traefik and scan the code from a phone |
+| The reverse proxy buffers the live updates, or several open tabs use up the browser's connections per host | Lobby pages stop updating | Check in phase 5; HTTP/2 avoids the connection limit |
+| The QR code holds the address the server sees; behind the reverse proxy it could say http or an internal host | Phones open a wrong address | Phase 5: run uvicorn with proxy headers from Traefik and scan the code from a phone |
 
 ## Progress log
 
@@ -371,24 +371,29 @@ Newest first.
 
 ### 2026-12-18
 
-- Deployed to the homelab (`v0.1.0`). The guest proxy got its own certificate a minute after the first start; until then guests would have seen a certificate warning.
-
-- Guest Wi-Fi set up: the server is on the guest network with its firewall, a separate guest reverse proxy is deployed (D67), and the public DNS record is in place. Released `v0.1.0`; the image is public on GHCR.
-- History reset to a single commit before making the repository public (it described the homelab in detail).
-
-- Guest Wi-Fi plan changed: Wi-Fi instead of a cable, a public DNS record (D64–D66). Q2 and Q3 answered by D60 and D61.
-- No unauthenticated access to BGG: the XML API answers 401 without a token (tested with one request).
-- Merged the ranking (PR #4), suggestion polish and sample data (PR #5), and BGG-style tags with preferred levels
-  (PR #6).
+- Deployed to the homelab (`v0.1.0`). The guest proxy got its own certificate a minute after the
+  first start; until then guests would have seen a certificate warning.
+- Guest Wi-Fi set up: the server is on the guest network with its firewall, a separate guest reverse
+  proxy is deployed (D67), and the public DNS record is in place. Released `v0.1.0`; the image is
+  public on GHCR.
+- History reset to a single commit before making the repository public (it described the homelab in
+  detail).
+- Guest Wi-Fi plan changed: Wi-Fi instead of a cable, a public DNS record (D64–D66). Q2 and Q3
+  answered by D60 and D61.
+- No unauthenticated access to BGG: the XML API answers 401 without a token (tested with one
+  request).
+- Merged the ranking (PR #4), suggestion polish and sample data (PR #5), and BGG-style tags with
+  preferred levels (PR #6).
 - Merged search and filters for the game list (PR #7); planned the game list inside a lobby (D52).
 - Built editing of properties and tags in the admin area.
-- Lobby, part 1: open, join by code or list, leave, change limits, close, expiry; suggestions follow the members live
-  on every phone (D54, D55).
+- Lobby, part 1: open, join by code or list, leave, change limits, close, expiry; suggestions follow
+  the members live on every phone (D54, D55).
 - Voting in rounds with a result on every phone (D56).
-- Suggesting games from the whole collection inside a lobby, in addition to the automatic ones (D52, D57); loading
-  games got much faster (an expansion lookup was quadratic).
+- Suggesting games from the whole collection inside a lobby, in addition to the automatic ones (D52,
+  D57); loading games got much faster (an expansion lookup was quadratic).
 - Joining by QR code, quick guests and guest cleanup (D58).
-- History and ratings: plays from lobby results, stars, "My plays", and their effect on the ranking (D59–D61).
+- History and ratings: plays from lobby results, stars, "My plays", and their effect on the ranking
+  (D59–D61).
 
 ### 2026-12-17
 
@@ -398,5 +403,5 @@ Newest first.
 - Added the rules from BGG's API terms.
 - Agreed on scope and main decisions.
 - Compared data sources and tested BGDB search, game details and barcode lookup.
-- Created this file and the private GitHub repo.
+- Created this file and the GitHub repo (private at first).
 - Built the project setup: app skeleton, devcontainer, tests and workflows.
