@@ -40,9 +40,10 @@
     {% if game and not game.cover and bgg_link and bgg_link.cover %}
     <img class="cover" src="/covers/{{ bgg_link.cover }}" alt="">
     <p class="hint">{{ t('bgg_cover_note') }}</p>
-    {% elif game and not game.cover and upc_cover %}
+    {% elif game and not game.cover and not bgg_link and upc_cover %}
     <img class="cover" src="/covers/{{ upc_cover }}" alt="">
     <p class="hint">{{ t('upc_cover_note') }}</p>
+    <label class="check"><input type="checkbox" name="remove_upc_match" value="1"> {{ t('upc_remove_match') }}</label>
     {% elif not game and values.get('upc_bgg_id') %}
     <p class="hint">{{ t('upc_cover_coming') }}</p>
     {% endif %}

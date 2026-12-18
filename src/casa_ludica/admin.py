@@ -500,11 +500,14 @@ def _save_game(
                 "DELETE FROM game_traits WHERE game_id = ? AND trait_id = ?",
                 [(game_id, trait_id) for trait_id in unrated],
             )
+            owns_barcode = False
             if ean:  # a barcode already saved for another game stays with that one
                 database.execute(
                     "INSERT INTO barcodes (ean, game_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
                     (ean, game_id),
                 )
+                owner = importer.game_with_barcode(database, ean)
+                owns_barcode = owner is not None and owner["id"] == game_id
             database.executemany(
                 "DELETE FROM barcodes WHERE ean = ? AND game_id = ?",
                 [(value, game_id) for value in removed_barcodes],
@@ -518,7 +521,12 @@ def _save_game(
         raise
     if new_cover or remove_cover:
         delete_cover(old_cover, covers)
-    if ean and upc_bgg_id:
+    # A match goes with its barcode (D89), and can be removed on its own
+    for removed in removed_barcodes:
+        bgg_data.remove_upc_match(database, covers, game_id, removed)
+    if game and text(form, "remove_upc_match"):
+        bgg_data.remove_upc_match(database, covers, game_id)
+    if ean and upc_bgg_id and owns_barcode:
         matches.keep(request.app, game_id, ean, int(upc_bgg_id))
     return redirect(f"/games/{game_id}")
 

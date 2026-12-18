@@ -44,6 +44,7 @@ def _keep(app: FastAPI, game_id: int, ean: str, bgg_id: int) -> None:
                 app.state.covers,
                 app.state.bgg,
                 game_id,
+                ean,
                 bgg_id,
                 suggestion.image,
                 suggestion.thumbnail,

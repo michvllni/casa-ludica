@@ -442,6 +442,10 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Titelbild von BoardGameGeek, über den Barcode gefunden; ein eigenes Foto ersetzt es.",
         "Cover from BoardGameGeek, found through the barcode; a photo of your own replaces it.",
     ),
+    "upc_remove_match": (
+        "Falsches Spiel: Titelbild und Zuordnung entfernen",
+        "Wrong game: remove this cover and match",
+    ),
     "upc_cover_coming": (
         "Ohne eigenes Foto bekommt das Spiel das Titelbild von BoardGameGeek, das zum Barcode"
         " gefunden wurde.",
@@ -459,9 +463,9 @@ TEXTS: dict[str, tuple[str, str]] = {
         " gameupc.com.",
     ),
     "api_token_bgdb_get": (
-        "Lege auf theboardgamedb.com ein kostenloses Konto an und erstelle dort in deinem Konto"
-        " einen API-Schlüssel.",
-        "Create a free account on theboardgamedb.com and make an API key in your account there.",
+        "Lege auf theboardgamedb.com ein kostenloses Konto an und hol dir den Schlüssel dann"
+        " unter Konto → API:",
+        "Create a free account on theboardgamedb.com, then claim the key under Account → API:",
     ),
     "api_token_bgg_get": (
         "Melde unter „Applications“ auf boardgamegeek.com eine Anwendung an (nicht kommerziell"

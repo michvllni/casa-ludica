@@ -10,7 +10,7 @@
 <section class="stack" aria-labelledby="token-{{ service }}">
   <h2 id="token-{{ service }}">{{ t('api_token_' + service) }}</h2>
   <p>{{ t('api_token_in_use', source=t('api_token_' + sources[service])) }}</p>
-  {% set where = {'gameupc': 'https://gameupc.com', 'bgdb': 'https://theboardgamedb.com', 'bgg': 'https://boardgamegeek.com/applications'}[service] %}
+  {% set where = {'gameupc': 'https://gameupc.com', 'bgdb': 'https://theboardgamedb.com/account/api', 'bgg': 'https://boardgamegeek.com/applications'}[service] %}
   <details class="key-help">
     <summary>{{ t('api_token_more') }}</summary>
     <p class="hint">{{ t('api_token_' + service + '_hint') }}</p>

@@ -13,6 +13,8 @@ ALTER TABLE api_tokens_new RENAME TO api_tokens;
 CREATE TABLE upc_matches (
     game_id   INTEGER PRIMARY KEY REFERENCES games (id) ON DELETE CASCADE,
     bgg_id    INTEGER NOT NULL CHECK (bgg_id > 0),
+    -- The barcode it came from; removing that barcode from the game removes the match
+    ean       TEXT NOT NULL,
     -- File names in the covers folder (under bgg/), as received
     cover     TEXT,
     thumbnail TEXT

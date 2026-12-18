@@ -10,7 +10,9 @@ Suggestions carry BGG's ids and links to BGG's pictures; those pictures are BGG 
 bgg_data.py and PROJECT.md, "BGG rules").
 """
 
+import http.client
 import json
+import math
 import os
 import re
 import threading
@@ -116,7 +118,7 @@ def _suggestion(item: Any) -> Suggestion | None:
     confidence = item.get("confidence")
     if not isinstance(confidence, int | float) or isinstance(confidence, bool):
         confidence = None
-    elif confidence == confidence:  # not NaN
+    elif math.isfinite(confidence):  # JSON allows Infinity and NaN
         confidence = max(0, min(100, round(confidence)))
     else:
         confidence = None
@@ -229,7 +231,7 @@ class Client:
             except urllib.error.HTTPError as error:
                 kind = {429: "limit", 401: "refused", 403: "refused"}.get(error.code)
                 raise GameUpcError(kind or "unavailable") from error
-            except (OSError, ValueError) as error:
+            except (OSError, ValueError, http.client.HTTPException) as error:
                 raise GameUpcError("unavailable") from error
             finally:
                 with self._lock:

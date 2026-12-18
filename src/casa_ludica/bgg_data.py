@@ -121,63 +121,87 @@ def upc_cover(database: sqlite3.Connection, game_id: int) -> str | None:
     return row["cover"] if row else None
 
 
+# "Delete all BGG data" and keeping a match must not overlap, or a match could survive it
+_files_lock = threading.Lock()
+
+
 def save_upc_match(
     database: sqlite3.Connection,
     covers_dir: Path,
     client: bgg.Client,
     game_id: int,
+    ean: str,
     bgg_id: int,
     image: str | None,
     thumbnail: str | None,
 ) -> bool:
     """Notes the BGG game GameUPC matched and stores BGG's covers from its suggestion, replacing
-    an older match. False when the game is gone meanwhile; then nothing is kept.
+    an older match. When a picture can't be fetched for the same BGG game, the one stored stays.
+    False when the game is gone meanwhile; then nothing is kept.
     """
     pictures = {
         "cover": _fetch_picture(client, image),
         "thumbnail": _fetch_picture(client, thumbnail),
     }
-    folder = covers_dir / COVERS
-    folder.mkdir(exist_ok=True)
-    names: dict[str, str | None] = {}
-    waiting: list[tuple[Path, Path]] = []
-    for kind, picture in pictures.items():
-        if picture is None:
-            names[kind] = None
-            continue
-        token = secrets.token_hex(4)  # a new name, so browsers don't show a replaced cover
-        names[kind] = (
-            f"{COVERS}/upc-{game_id}-{token}{'-small' if kind == 'thumbnail' else ''}{picture[1]}"
-        )
-        temporary = covers_dir / f"{names[kind]}.part"
-        temporary.write_bytes(picture[0])
-        waiting.append((temporary, covers_dir / names[kind]))
-    try:
-        with database:
-            database.execute("BEGIN IMMEDIATE")
-            if not database.execute("SELECT 1 FROM games WHERE id = ?", (game_id,)).fetchone():
-                raise LookupError
-            old = database.execute(
-                "SELECT cover, thumbnail FROM upc_matches WHERE game_id = ?", (game_id,)
-            ).fetchone()
-            database.execute(
-                "INSERT INTO upc_matches (game_id, bgg_id, cover, thumbnail) VALUES (?, ?, ?, ?)"
-                " ON CONFLICT (game_id) DO UPDATE SET bgg_id = excluded.bgg_id,"
-                " cover = excluded.cover, thumbnail = excluded.thumbnail",
-                (game_id, bgg_id, names["cover"], names["thumbnail"]),
-            )
-    except LookupError:
-        for temporary, _ in waiting:
-            temporary.unlink(missing_ok=True)
-        return False
-    except BaseException:
-        for temporary, _ in waiting:
-            temporary.unlink(missing_ok=True)
-        raise
-    for temporary, final in waiting:
-        temporary.replace(final)
-    forget_covers(covers_dir, old)
+    with _files_lock:
+        folder = covers_dir / COVERS
+        folder.mkdir(exist_ok=True)
+        # New names each time, written before the database agrees: a page never points at a
+        # file that isn't there, and a refused match removes only its own files
+        names: dict[str, str | None] = {}
+        for kind, picture in pictures.items():
+            if picture is None:
+                names[kind] = None
+                continue
+            token = secrets.token_hex(4)
+            suffix = "-small" if kind == "thumbnail" else ""
+            names[kind] = f"{COVERS}/upc-{game_id}-{token}{suffix}{picture[1]}"
+            (covers_dir / names[kind]).write_bytes(picture[0])
+        written = [name for name in names.values() if name]
+        try:
+            with database:
+                database.execute("BEGIN IMMEDIATE")
+                if not database.execute("SELECT 1 FROM games WHERE id = ?", (game_id,)).fetchone():
+                    raise LookupError
+                old = database.execute(
+                    "SELECT bgg_id, cover, thumbnail FROM upc_matches WHERE game_id = ?",
+                    (game_id,),
+                ).fetchone()
+                kept = dict(names)
+                if old is not None and old["bgg_id"] == bgg_id:
+                    for kind in kept:
+                        kept[kind] = kept[kind] or old[kind]
+                database.execute(
+                    "INSERT INTO upc_matches (game_id, bgg_id, ean, cover, thumbnail)"
+                    " VALUES (?, ?, ?, ?, ?) ON CONFLICT (game_id) DO UPDATE SET"
+                    " bgg_id = excluded.bgg_id, ean = excluded.ean, cover = excluded.cover,"
+                    " thumbnail = excluded.thumbnail",
+                    (game_id, bgg_id, ean, kept["cover"], kept["thumbnail"]),
+                )
+        except BaseException as error:
+            for name in written:
+                _remove(covers_dir, name)
+            if isinstance(error, LookupError):
+                return False
+            raise
+        if old is not None:
+            for kind in ("cover", "thumbnail"):
+                if old[kind] and old[kind] not in kept.values():
+                    _remove(covers_dir, old[kind])
     return True
+
+
+def remove_upc_match(
+    database: sqlite3.Connection, covers_dir: Path, game_id: int, ean: str | None = None
+) -> None:
+    """Forgets a game's match, or only the one from this barcode, with its covers."""
+    with _files_lock, database:
+        row = database.execute(
+            "DELETE FROM upc_matches WHERE game_id = ? AND (? IS NULL OR ean = ?)"
+            " RETURNING cover, thumbnail",
+            (game_id, ean, ean),
+        ).fetchone()
+    forget_covers(covers_dir, row)
 
 
 def _fetch_picture(client: bgg.Client, url: str | None) -> tuple[bytes, str] | None:
@@ -314,10 +338,11 @@ def delete_all(database: sqlite3.Connection, covers_dir: Path, backups_dir: Path
 
     Returns how many games were linked.
     """
-    count = _clear(database)
-    folder = covers_dir / COVERS
-    if folder.is_dir():
-        shutil.rmtree(folder)
+    with _files_lock:
+        count = _clear(database)
+        folder = covers_dir / COVERS
+        if folder.is_dir():
+            shutil.rmtree(folder)
     for backup in sorted(backups_dir.glob("*.db")) if backups_dir and backups_dir.is_dir() else []:
         with closing(sqlite3.connect(backup)) as copy:
             copy.row_factory = sqlite3.Row
