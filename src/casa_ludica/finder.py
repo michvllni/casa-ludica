@@ -3,8 +3,10 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 
-from casa_ludica import bgdb, games, importer
+from casa_ludica import bgdb, games, importer, scanning
 from casa_ludica.admin import _require_admin
 from casa_ludica.web import Database, Form, redirect, render, text
 
@@ -16,6 +18,12 @@ Typed = Annotated[str, Query(max_length=200)]
 @router.get("/games/find")
 def find_game(request: Request, database: Database, q: Typed = "", ean: Typed = "") -> Response:
     """The lookup chain: barcodes saved here, then BGDB, then a search by title."""
+    return _find_page(request, database, q, ean)
+
+
+def _find_page(
+    request: Request, database: Database, q: str = "", ean: str = "", **extra: object
+) -> Response:
     client: bgdb.Client = request.app.state.bgdb
     query = " ".join(q.split())[:100]
     context: dict[str, object] = {
@@ -27,6 +35,8 @@ def find_game(request: Request, database: Database, q: Typed = "", ean: Typed = 
         "unknown_barcode": False,
         "invalid_barcode": False,
         "source_error": None,
+        "scan_problem": None,
+        **extra,
     }
     code = bgdb.valid_ean(ean) if ean.strip() else None
     try:
@@ -52,6 +62,29 @@ def find_game(request: Request, database: Database, q: Typed = "", ean: Typed = 
         lookups_limit=client.lookups_limit,
         **context,
     )
+
+
+@router.get("/games/scan")
+def reopened_scan_form() -> Response:
+    return redirect("/admin/games/find")
+
+
+@router.post("/games/scan")
+async def scan_barcode(request: Request, database: Database, form: Form) -> Response:
+    """A photo of the barcode, from the phone's camera; then on as if it had been typed."""
+    photo = form.get("photo")
+    if not isinstance(photo, UploadFile) or not photo.filename:
+        return redirect("/admin/games/find")
+    try:
+        # Reading takes a moment; the other requests go on meanwhile
+        code = await run_in_threadpool(scanning.read_barcode, photo.file)
+    except scanning.ScanError:
+        code, problem = None, "scan_not_a_photo"
+    else:
+        problem = "scan_nothing_found"
+    if code:
+        return redirect(f"/admin/games/find?ean={code}")
+    return await run_in_threadpool(_find_page, request, database, scan_problem=problem)
 
 
 @router.get("/barcodes")

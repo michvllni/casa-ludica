@@ -5,6 +5,14 @@
 <h1>{{ t('find_game') }}</h1>
 <p>{{ t('find_help') }}</p>
 {% include "_source_error.html" %}
+<form class="scan" method="post" action="/admin/games/scan" enctype="multipart/form-data" data-scan data-reading="{{ t('scan_reading') }}">
+  <label class="button">{{ t('scan_barcode') }}
+    <input class="visually-hidden" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required data-too-large="{{ t('photo_too_large') }}">
+  </label>
+  <button class="secondary" data-without-script>{{ t('scan_read') }}</button>
+  {% if scan_problem %}<p class="field-error" role="alert" tabindex="-1" data-scan-problem>{{ t(scan_problem) }}</p>{% endif %}
+  <p class="hint" role="status" aria-live="polite" data-hint="{{ t('scan_hint') }}">{{ t('scan_hint') }}</p>
+</form>
 <form class="stack wide search" method="get" action="/admin/games/find" role="search">
   <label>{{ t('barcode') }}
     <input name="ean" value="{{ typed_ean if not query else '' }}" inputmode="numeric" maxlength="40" autocomplete="off" enterkeyhint="search">
@@ -66,4 +74,5 @@
 <p><a href="/admin/games/new{% if ean %}?ean={{ ean }}{% endif %}">{{ t('add_by_hand') }}</a></p>
 {% if lookups_left is not none %}<p class="hint">{{ t('lookups_left', left=lookups_left, limit=lookups_limit) }}</p>{% endif %}
 {% set slug = None %}{% include "_bgdb_credit.html" %}
+<script src="/static/scan.js" type="module"></script>
 {% endblock %}

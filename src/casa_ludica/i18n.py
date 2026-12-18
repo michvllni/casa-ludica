@@ -92,6 +92,24 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "search_title": ("Titel", "Title"),
     "barcode": ("Barcode (EAN)", "Barcode (EAN)"),
+    "scan_barcode": ("Barcode fotografieren", "Photograph the barcode"),
+    "scan_read": ("Foto lesen", "Read the photo"),
+    "scan_hint": (
+        "Die Kamera öffnet sich. Nimm den Barcode von nah und scharf auf, oder tipp die Ziffern"
+        " unten ein.",
+        "The camera opens. Take the barcode close up and sharp, or type the digits below.",
+    ),
+    "scan_reading": ("Barcode wird gelesen …", "Reading the barcode …"),
+    "scan_nothing_found": (
+        "Auf dem Foto war kein Barcode zu erkennen. Geh näher heran, sorg für gutes Licht und halt"
+        " still, oder tipp die Ziffern ein.",
+        "No barcode could be read in the photo. Move closer, use good light and hold still, or"
+        " type the digits.",
+    ),
+    "scan_not_a_photo": (
+        "Diese Datei lässt sich nicht als Foto öffnen. Nimm ein JPEG-, PNG- oder WebP-Bild.",
+        "This file can't be opened as a photo. Use a JPEG, PNG or WebP picture.",
+    ),
     "look_up": ("Suchen", "Look up"),
     "add_by_hand": ("Ohne Suche von Hand eingeben", "Enter it by hand instead"),
     "add_this": ("Übernehmen", "Add"),
