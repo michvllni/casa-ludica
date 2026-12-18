@@ -1,4 +1,4 @@
-"""API tokens for BGDB and BGG (D82).
+"""API tokens for GameUPC, BGDB and BGG (D82, D89).
 
 A token saved in the admin area wins; without one, the server's setting (a secret file or an
 environment variable) is used. Changes reach the running clients at once.
@@ -9,7 +9,7 @@ import sqlite3
 
 from fastapi import FastAPI
 
-SERVICES = ("bgdb", "bgg")
+SERVICES = ("gameupc", "bgdb", "bgg")
 # Visible ASCII only: a token goes into an HTTP header
 TOKEN = re.compile(r"[\x21-\x7e]{8,500}")
 

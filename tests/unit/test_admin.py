@@ -220,7 +220,7 @@ def test_api_keys_saved_in_the_admin_area_win_over_the_server(app, admin, store)
     assert not app.state.bgg.enabled
     page = admin.get("/admin/tokens").text
     assert page.count("In use: From the server settings") == 1
-    assert page.count("In use: None") == 1
+    assert page.count("In use: None") == 2  # BGG and GameUPC
     assert "from-the-server" not in page
 
     app.state.bgdb.lookups_left = 3

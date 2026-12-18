@@ -2,7 +2,7 @@
 {% from "macros.html" import facts, game_list with context %}
 {% block title %}{{ game.title }} – Casa Ludica{% endblock %}
 {% block content %}
-{% set cover = game.cover or (bgg_link.cover if bgg_link else None) %}
+{% set cover = game.cover or (bgg_link.cover if bgg_link else None) or upc_cover %}
 {% if cover %}<img class="cover" src="/covers/{{ cover }}" alt="">{% endif %}
 <h1>{{ game.title }}</h1>
 {% if base %}<p><a href="/games/{{ base.id }}">{{ t('expansion_for', title=base.title) }}</a></p>{% endif %}

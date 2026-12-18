@@ -5,6 +5,7 @@ so deleting the bgg_games rows and the bgg covers folder removes every trace (se
 """
 
 import os
+import secrets
 import shutil
 import sqlite3
 import sys
@@ -98,6 +99,85 @@ def owner(database: sqlite3.Connection, bgg_id: int) -> int | None:
     """The game already linked to this BGG game, if any."""
     row = database.execute("SELECT game_id FROM bgg_games WHERE bgg_id = ?", (bgg_id,)).fetchone()
     return row["game_id"] if row else None
+
+
+# --- Matches through GameUPC (D89) -----------------------------------------------------------
+
+
+def known_as(database: sqlite3.Connection, bgg_id: int) -> int | None:
+    """The game in the collection that is this BGG game, by link or by a GameUPC match."""
+    row = database.execute(
+        "SELECT game_id FROM bgg_games WHERE bgg_id = ?"
+        " UNION ALL SELECT game_id FROM upc_matches WHERE bgg_id = ? LIMIT 1",
+        (bgg_id, bgg_id),
+    ).fetchone()
+    return row["game_id"] if row else None
+
+
+def upc_cover(database: sqlite3.Connection, game_id: int) -> str | None:
+    row = database.execute(
+        "SELECT coalesce(cover, thumbnail) AS cover FROM upc_matches WHERE game_id = ?", (game_id,)
+    ).fetchone()
+    return row["cover"] if row else None
+
+
+def save_upc_match(
+    database: sqlite3.Connection,
+    covers_dir: Path,
+    client: bgg.Client,
+    game_id: int,
+    bgg_id: int,
+    image: str | None,
+    thumbnail: str | None,
+) -> bool:
+    """Notes the BGG game GameUPC matched and stores BGG's covers from its suggestion, replacing
+    an older match. False when the game is gone meanwhile; then nothing is kept.
+    """
+    pictures = {
+        "cover": _fetch_picture(client, image),
+        "thumbnail": _fetch_picture(client, thumbnail),
+    }
+    folder = covers_dir / COVERS
+    folder.mkdir(exist_ok=True)
+    names: dict[str, str | None] = {}
+    waiting: list[tuple[Path, Path]] = []
+    for kind, picture in pictures.items():
+        if picture is None:
+            names[kind] = None
+            continue
+        token = secrets.token_hex(4)  # a new name, so browsers don't show a replaced cover
+        names[kind] = (
+            f"{COVERS}/upc-{game_id}-{token}{'-small' if kind == 'thumbnail' else ''}{picture[1]}"
+        )
+        temporary = covers_dir / f"{names[kind]}.part"
+        temporary.write_bytes(picture[0])
+        waiting.append((temporary, covers_dir / names[kind]))
+    try:
+        with database:
+            database.execute("BEGIN IMMEDIATE")
+            if not database.execute("SELECT 1 FROM games WHERE id = ?", (game_id,)).fetchone():
+                raise LookupError
+            old = database.execute(
+                "SELECT cover, thumbnail FROM upc_matches WHERE game_id = ?", (game_id,)
+            ).fetchone()
+            database.execute(
+                "INSERT INTO upc_matches (game_id, bgg_id, cover, thumbnail) VALUES (?, ?, ?, ?)"
+                " ON CONFLICT (game_id) DO UPDATE SET bgg_id = excluded.bgg_id,"
+                " cover = excluded.cover, thumbnail = excluded.thumbnail",
+                (game_id, bgg_id, names["cover"], names["thumbnail"]),
+            )
+    except LookupError:
+        for temporary, _ in waiting:
+            temporary.unlink(missing_ok=True)
+        return False
+    except BaseException:
+        for temporary, _ in waiting:
+            temporary.unlink(missing_ok=True)
+        raise
+    for temporary, final in waiting:
+        temporary.replace(final)
+    forget_covers(covers_dir, old)
+    return True
 
 
 def _fetch_picture(client: bgg.Client, url: str | None) -> tuple[bytes, str] | None:
@@ -204,10 +284,20 @@ def _remove(covers_dir: Path, cover: str) -> None:
         path.unlink(missing_ok=True)
 
 
+def _has_table(database: sqlite3.Connection, name: str) -> bool:
+    found = database.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
+    ).fetchone()
+    return found is not None
+
+
 def _clear(database: sqlite3.Connection) -> int:
     with database:
         count = database.execute("DELETE FROM bgg_games").rowcount
         database.execute("UPDATE tags SET bgg_id = NULL")
+        # BGG ids and BGG's covers that came through GameUPC (D89)
+        if _has_table(database, "upc_matches"):
+            database.execute("DELETE FROM upc_matches")
         # A key saved in the admin area (D82) would switch BGG on again
         has_tokens = database.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'api_tokens'"

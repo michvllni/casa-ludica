@@ -98,8 +98,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 - [x] Barcode scanning in the browser, with typed entry as a fallback: a photo of the barcode,
   read on the server (D75)
 - [x] Live barcode scanning from the camera, with the photo as a fallback (D78)
-- [ ] Lookup chain: local, BGDB, GameUPC (if a key is available), title search (done except GameUPC,
-  which has no key)
+- [x] Lookup chain: local, GameUPC (with a key), BGDB, title search (D89)
 - [x] Confirmed barcode matches saved locally; admin can remove one in the game's form
 - [ ] Tags imported 1:1 from BGG/BGDB mechanics and categories (kind and `bgg_id` filled in), complexity
   from the BGG weight; admin can correct everything (BGDB part done: names and kind, complexity
@@ -167,7 +166,7 @@ the server to its home address leads nowhere.
 |---|---|---|---|
 | BGG API token: register at boardgamegeek.com/applications | Michael | Phase 3, BGG import and covers | application text ready |
 | BGDB account and free API token | Michael | Phase 3, higher request limits | done; the token goes into the secret store for the deployment (D73) |
-| GameUPC: ask how to get a real API key | open | Phase 3, optional barcode fallback | not started |
+| GameUPC production key (by email; the address is at the bottom of gameupc.com) | Michael | Barcodes through GameUPC first (D89) | requested 2026-12-18; enter it under Admin → API keys |
 | The official "Powered by BGG" logo file, downloaded from BGG's site (it blocks automated downloads) | Michael | Phase 3, BGG credit (D80) | done 2026-12-18; shown in place of the text credit |
 
 ## Plan
@@ -262,7 +261,7 @@ Checked on 2026-12-17.
 |---|---|---|
 | theboardgamedb.com (BGDB) | Main data source | Tested. No key needed to read. German text, players, time, age, complexity, mechanics, categories. 50 game lookups/week without a token, 250 with a free one; barcode lookups count too. Best player count was empty for Catan. |
 | BoardGameGeek (BGG) | Fallback, covers | Token required since autumn 2025 (confirmed on 2026-12-18: 401 without one). Free for non-commercial use. Approval time unknown. |
-| GameUPC | Optional barcode fallback | Maps barcodes to BGG IDs and claims 15,000+ validated codes. How to get a real key is not documented. Not tested. |
+| GameUPC | First barcode lookup (D89) | Maps barcodes to BGG ids, with BGG's cover links and a confidence per suggestion; a match counts as verified after two matching votes. Production keys only by email (the API description says so); no published terms or prices; "100 new UPCs per day". Tested 2026-12-18 with the public test key on the 18 barcodes in the app: 2 verified, 15 right as first suggestion, 1 unknown (Codenames). The test database is shared and wiped now and then, so the app never uses it. |
 | brettspiele.digital | Not used | German archive, no API found. |
 | luding.org | Not used, possible link target | Review database, no API found. |
 | spielbox / industry database | Not used | 2017 announcement, no public API found. |
@@ -386,6 +385,8 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D86 | 2026-12-18 | A game's level can be "not rated" (a checkbox next to its slider, ticked until the slider is moved), apart from 0, "not at all". The ranking skips levels a game wasn't rated for. Migration 20 removes the zeros saved so far, since the form used to save every untouched slider as 0 | Michael: a 0 the admin never chose must not count against a game; the form implied "not at all" for untouched sliders | Requested by Michael |
 | D87 | 2026-12-18 | A Claude Code skill, `rate-games`, rates games: it researches each game (the box's own player-type ratings first, then BGG weight, mechanics and reviews), proposes every level with its source or "not rated" when nothing supports a value, proposes tags for conflict, theme and the other features, and sends them through the API only after Michael agrees. It reads the key from an env file (default `~/.config/casa-ludica/api.env`) through a small helper that never prints the key. The API gains `GET /features` and `GET /tags`, so the skill uses the tags that exist | Michael wants to hand over rating games; box ratings keep the collection on one scale. An env file keeps the key out of commands and chat | Requested by Michael; the research order, the mapping of box labels and the default file path are a Default |
 | D88 | 2026-12-18 | The API key page has buttons to copy a new key and to copy it as env-file lines (address and key). "Create a new key" became "Rotate the key" and asks first, since the old key stops working at once. Without a clipboard the text is shown selected for Ctrl+C | Michael asked for copy and rotate buttons; the env lines are what the skill reads | Requested by Michael; the env-file button and the question are a Default |
+| D89 | 2026-12-18 | Barcodes go to GameUPC first, then to BGDB when GameUPC is off, knows nothing or fails; only with an own production key (server setting or Admin → API keys), never the public test key. The admin picks from GameUPC's suggestions (a verified match is the only one shown), then the BGDB entry for the details or enters them by hand. The choice is kept per game (`upc_matches`): its BGG id, and BGG's cover and small cover from the suggestion, shown where the game has no own photo or BGG link. These are BGG data: credited to BGG and removed by "delete all BGG data". Keeping a choice sends it to GameUPC as a vote, with an id derived from the key; suggestion thumbnails on the find page load straight from BGG's picture server | GameUPC knew 17 of the 18 barcodes BGDB mostly didn't; its covers spare taking photos. The test key reaches a shared database anyone can write to | Requested by Michael (GameUPC first, no test key, BGDB as fallback); voting, the thumbnails and storing covers as BGG data are a Default |
+| D90 | 2026-12-18 | The API keys page says, in a section closed by default, what each key is for and where it comes from (GameUPC: by email, the address is at the bottom of gameupc.com and not repeated here; BGDB: a free account; BGG: "Applications", approval takes a week or more). The footer credits BGDB always, GameUPC when it has a key or kept matches, and BGG (with its logo) when it has a key or data | Requested by Michael | Requested by Michael; showing a credit only for services in use is a Default |
 
 ## Open questions
 
@@ -430,6 +431,8 @@ Newest first.
   (D88). Version 0.6.0.
 - The "Powered by BGG" logo replaces the text credit (D80); checked in light and dark mode on
   phone and desktop screens.
+- Barcodes through GameUPC first, with BGG's covers for chosen matches (D89); where to get each
+  key, and credits for all three services in the footer (D90). Version 0.7.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

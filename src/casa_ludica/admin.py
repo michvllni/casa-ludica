@@ -5,10 +5,10 @@ import re
 import sqlite3
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from starlette.datastructures import FormData, UploadFile
 
-from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies
+from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies, matches
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
@@ -191,7 +191,14 @@ def _tokens_page(
     context.setdefault("api_key_rotated", False)
     access = database.execute("SELECT created_at FROM api_access").fetchone()
     context["api_access_since"] = access["created_at"] if access else None
-    return render(request, "admin/tokens.html", status=status, sources=sources, **context)
+    return render(
+        request,
+        "admin/tokens.html",
+        status=status,
+        sources=sources,
+        services=api_tokens.SERVICES,
+        **context,
+    )
 
 
 @router.get("/tokens")
@@ -295,6 +302,7 @@ def _render_form(
         game=game,
         bgg_enabled=request.app.state.bgg.enabled,
         bgg_link=bgg_data.linked(database, game["id"]) if game else None,
+        upc_cover=bgg_data.upc_cover(database, game["id"]) if game else None,
         values=values,
         traits=games.all_traits(database),
         strengths=strengths,
@@ -314,11 +322,22 @@ def reopened_game_form() -> Response:
 
 
 @router.get("/games/new")
-def new_game(request: Request, database: Database, bgdb_id: str = "", ean: str = "") -> Response:
-    """An empty form, or one filled in from BGDB for the admin to check."""
+def new_game(
+    request: Request,
+    database: Database,
+    bgdb_id: str = "",
+    ean: str = "",
+    bgg: str = "",
+    title: Annotated[str, Query(max_length=200)] = "",
+) -> Response:
+    """An empty form, or one filled in from BGDB for the admin to check. With a barcode and the
+    BGG game the admin chose from GameUPC's suggestions, that choice is kept with the game."""
     values = dict.fromkeys((*NUMBER_FIELDS, *SOURCE_FIELDS, "title", "description_de"), "")
-    values |= {"description_en": "", "base_game_id": "", "ean": bgdb.valid_ean(ean) or ""}
+    code = bgdb.valid_ean(ean) or ""
+    values |= {"description_en": "", "base_game_id": "", "ean": code}
+    values["upc_bgg_id"] = _chosen_match(request, code, bgg)
     if not bgdb_id:
+        values["title"] = " ".join(title.split())[:120] if title.isprintable() else ""
         return _render_form(request, database, None, values, {}, set())
     try:
         game = request.app.state.bgdb.game(bgdb_id, importer.LANGUAGE)
@@ -380,6 +399,8 @@ def _save_game(
     values |= sources
     ean = bgdb.valid_ean(text(form, "ean")) if not game else None
     values["ean"] = ean or ""
+    upc_bgg_id = _chosen_match(request, values["ean"], text(form, "upc_bgg_id")) if ean else ""
+    values["upc_bgg_id"] = upc_bgg_id
     removed_barcodes = {v for v in form.getlist("remove_barcode") if isinstance(v, str)}
     category_text = text(form, "category_tags")
     categories = _tag_names(category_text) or ()
@@ -497,7 +518,17 @@ def _save_game(
         raise
     if new_cover or remove_cover:
         delete_cover(old_cover, covers)
+    if ean and upc_bgg_id:
+        matches.keep(request.app, game_id, ean, int(upc_bgg_id))
     return redirect(f"/games/{game_id}")
+
+
+def _chosen_match(request: Request, ean: str, bgg_id: str) -> str:
+    """The BGG id chosen from GameUPC's suggestions for this barcode. Whether GameUPC really
+    offered it is checked again when the match is kept (matches.py)."""
+    if not ean or not request.app.state.gameupc.enabled:
+        return ""
+    return bgg_id if bgg_id.isdecimal() and len(bgg_id) <= 9 and int(bgg_id) > 0 else ""
 
 
 @router.get("/games/{game_id}/delete")
@@ -518,6 +549,9 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
             bgg_cover = database.execute(
                 "SELECT cover, thumbnail FROM bgg_games WHERE game_id = ?", (game_id,)
             ).fetchone()
+            upc_cover = database.execute(
+                "SELECT cover, thumbnail FROM upc_matches WHERE game_id = ?", (game_id,)
+            ).fetchone()
             deleted = database.execute(
                 "DELETE FROM games WHERE id = ? RETURNING cover", (game_id,)
             ).fetchone()
@@ -527,6 +561,7 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
     if deleted:
         delete_cover(deleted["cover"], request.app.state.covers)
         bgg_data.forget_covers(request.app.state.covers, bgg_cover)
+        bgg_data.forget_covers(request.app.state.covers, upc_cover)
     return redirect("/games")
 
 

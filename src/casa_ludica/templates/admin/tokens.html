@@ -6,11 +6,16 @@
 {% elif saved == 'revoked' %}<p class="message" role="status">{{ t('api_access_was_revoked') }}</p>{% endif %}
 <h1>{{ t('api_tokens') }}</h1>
 <p>{{ t('api_tokens_help') }}</p>
-{% for service in ['bgdb', 'bgg'] %}
+{% for service in services %}
 <section class="stack" aria-labelledby="token-{{ service }}">
   <h2 id="token-{{ service }}">{{ t('api_token_' + service) }}</h2>
   <p>{{ t('api_token_in_use', source=t('api_token_' + sources[service])) }}</p>
-  <p class="hint">{{ t('api_token_' + service + '_hint') }}</p>
+  {% set where = {'gameupc': 'https://gameupc.com', 'bgdb': 'https://theboardgamedb.com', 'bgg': 'https://boardgamegeek.com/applications'}[service] %}
+  <details class="key-help">
+    <summary>{{ t('api_token_more') }}</summary>
+    <p class="hint">{{ t('api_token_' + service + '_hint') }}</p>
+    <p class="hint">{{ t('api_token_get') }} {{ t('api_token_' + service + '_get') }} <a href="{{ where }}" rel="noopener" target="_blank">{{ where.removeprefix('https://') }}</a></p>
+  </details>
   <form class="stack" method="post" action="/admin/tokens/{{ service }}">
     <label>{{ t('api_token_new', service=t('api_token_' + service)) }}
       <input name="token" type="password" required minlength="8" maxlength="500" autocomplete="new-password" spellcheck="false"{% if bad_token == service %} aria-invalid="true" aria-describedby="token-error-{{ service }}"{% endif %}>

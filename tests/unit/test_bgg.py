@@ -488,7 +488,7 @@ def test_refresh_and_unlink(app, admin, store):
     assert len(fake.requests) > asked
     admin.post("/admin/games/1/bgg/unlink")
     assert not bgg_data.in_use(store)
-    assert "Powered by BGG" not in admin.get("/games").text
+    assert "/covers/bgg/" not in admin.get("/games").text  # the footer still credits BGG (in use)
 
 
 def test_deleting_a_game_removes_its_bgg_cover(app, admin, store):

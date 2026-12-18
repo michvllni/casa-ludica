@@ -237,6 +237,10 @@ footer {
 }
 
 footer a { padding: 0.5rem 0; color: var(--muted); }
+footer { flex-wrap: wrap; }
+/* Credits for the services the app uses (BGDB always; GameUPC and BGG when in use) */
+footer .credits { flex-basis: 100%; }
+footer .credits .credit { margin: 0.25rem 0; }
 
 .games { margin: 1rem 0; padding: 0; list-style: none; }
 .games li { margin-bottom: 0.5rem; }
@@ -286,6 +290,9 @@ footer a { padding: 0.5rem 0; color: var(--muted); }
 fieldset.spaced { margin-top: 2rem; }
 
 .search details { margin: 0.25rem 0; }
+/* What a key is for and where to get it, opened when needed */
+.key-help summary { cursor: pointer; padding: 0.25rem 0; color: var(--muted); }
+.key-help[open] summary { margin-bottom: 0.25rem; }
 .search summary { cursor: pointer; font-weight: 600; padding: 0.25rem 0; }
 .search details[open] summary { margin-bottom: 0.5rem; }
 .games small + small { display: block; color: var(--muted); }
@@ -343,7 +350,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* Games found at BGDB, each with its action */
 .hits { margin: 1rem 0; padding: 0; list-style: none; }
 .hits li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
-.hits li > span:first-child { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.hits li > span:not(.actions) { flex: 1 1 12rem; overflow-wrap: anywhere; }
+/* GameUPC's suggestions show BGG's small cover, to tell editions apart */
+.upc-thumb { width: 3.5rem; height: 3.5rem; object-fit: contain; flex: none; }
+.upc-chosen { display: flex; align-items: center; gap: 0.75rem; }
 .hits strong { display: block; }
 .hits .actions { margin: 0; }
 .credit { margin-top: 1.5rem; }

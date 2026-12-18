@@ -52,10 +52,13 @@ publishes `ghcr.io/michvllni/casa-ludica:0.2.0`.
 | `CASA_LUDICA_BGG_TOKEN_FILE` | - | File with a BoardGameGeek API token. Wins over the next one |
 | `CASA_LUDICA_BGG_TOKEN` | - | The same token as a variable. Without one, the app shows nothing from BGG |
 | `CASA_LUDICA_BGG_URL` | BGG's XML API | Only for tests, which point it at a fake BGG |
+| `CASA_LUDICA_GAMEUPC_TOKEN_FILE` | - | File with a GameUPC production key (ask GameUPC by email). With one, barcodes go to GameUPC first, then BGDB. Wins over the next one |
+| `CASA_LUDICA_GAMEUPC_TOKEN` | - | The same key as a variable. GameUPC's public test key is never used |
+| `CASA_LUDICA_GAMEUPC_URL` | GameUPC's production API | Only for tests, which point it at a fake GameUPC |
 
 ### API keys
 
-The BGDB and BGG keys can also be entered in the admin area under "API keys". A key saved there
+The GameUPC, BGDB and BGG keys can also be entered in the admin area under "API keys", which also says where to get each one. A key saved there
 works at once, without a restart, and wins over the variables above; removing it brings the
 variable's key back. Saved keys are stored in the database (and so in its backups) and are never
 shown again.

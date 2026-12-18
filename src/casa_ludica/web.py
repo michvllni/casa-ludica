@@ -138,17 +138,36 @@ def text(form: FormData, field: str) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _gameupc_used(request: Request) -> bool:
+    """Whether barcodes go to GameUPC or a game has a match from it, so the footer credits it."""
+    client = getattr(request.app.state, "gameupc", None)
+    if client is not None and client.enabled:
+        return True
+    try:
+        with closing(db.connect(request.app.state.database)) as connection:
+            return connection.execute("SELECT 1 FROM upc_matches LIMIT 1").fetchone() is not None
+    except sqlite3.Error, AttributeError:  # no database yet
+        return False
+
+
 def _bgg_covers(request: Request) -> tuple[dict[int, str], bool]:
     """BGG's small covers by game, shown where a game has no photo of its own, and whether any game
     has BGG data, which every page then credits (BGG rules in PROJECT.md)."""
     try:
         with closing(db.connect(request.app.state.database)) as connection:
-            rows = connection.execute(
+            linked = connection.execute(
                 "SELECT game_id, coalesce(thumbnail, cover) AS small FROM bgg_games"
+            ).fetchall()
+            # Covers that came through GameUPC (D89), for games not linked to BGG
+            matched = connection.execute(
+                "SELECT game_id, coalesce(thumbnail, cover) AS small FROM upc_matches"
+                " WHERE coalesce(thumbnail, cover) IS NOT NULL"
+                " AND game_id NOT IN (SELECT game_id FROM bgg_games)"
             ).fetchall()
     except sqlite3.Error, AttributeError:  # no database yet
         return {}, False
-    return {row["game_id"]: row["small"] for row in rows if row["small"]}, bool(rows)
+    small = {row["game_id"]: row["small"] for row in [*linked, *matched] if row["small"]}
+    return small, bool(linked or matched)
 
 
 def render(request: Request, template: str, status: int = 200, **context: object) -> HTMLResponse:
@@ -165,7 +184,9 @@ def render(request: Request, template: str, status: int = 200, **context: object
             "number": i18n.number_formatter(language),
             "error": None,
             "bgg_covers": bgg_covers,
-            "bgg_used": bgg_used,
+            "bgg_used": bgg_used
+            or bool(getattr(request.app.state, "bgg", None) and request.app.state.bgg.enabled),
+            "gameupc_used": _gameupc_used(request),
             **context,
         },
         status_code=status,

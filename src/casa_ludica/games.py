@@ -282,6 +282,7 @@ def show_game(
         "game.html",
         game=game,
         bgg_link=bgg_data.linked(database, game_id),
+        upc_cover=bgg_data.upc_cover(database, game_id),
         is_admin=is_admin,
         tags=tags,
         features=features,

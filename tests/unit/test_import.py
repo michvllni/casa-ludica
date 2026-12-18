@@ -207,7 +207,8 @@ def test_games_without_a_source_show_no_credit(admin, app):
     values |= {"min_minutes": "10", "max_minutes": "20"}
     response = admin.post("/admin/games", data=values, follow_redirects=False)
     page = admin.get(response.headers["location"]).text
-    assert "Own game" in page and "theboardgamedb" not in page
+    # Only the footer names BGDB, as on every page
+    assert "Own game" in page and "Data from theboardgamedb.com" not in page
 
 
 def test_an_unusable_link_name_keeps_the_source_and_credit(admin, app):
