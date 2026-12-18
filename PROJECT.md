@@ -387,6 +387,9 @@ Newest first.
 
 ### 2026-12-18
 
+- Version 0.2.0 (BGDB import and barcode photos). The first try at the release stopped because
+  the version in the project file still said 0.1.0; the release check caught it, nothing was
+  published.
 - Barcode photos: "Photograph the barcode" opens the phone's camera, the server reads the barcode
   and the lookup goes on as if it had been typed. Tested with generated, tilted and blurred photos
   up to 27 megapixels; a real box on real phones is still to be tested.
