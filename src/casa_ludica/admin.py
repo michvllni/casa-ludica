@@ -187,6 +187,8 @@ def _tokens_page(
     context.setdefault("bad_token", "")
     context.setdefault("saved", "")
     context.setdefault("new_api_key", "")
+    context.setdefault("api_key_env", "")
+    context.setdefault("api_key_rotated", False)
     access = database.execute("SELECT created_at FROM api_access").fetchone()
     context["api_access_since"] = access["created_at"] if access else None
     return render(request, "admin/tokens.html", status=status, sources=sources, **context)
@@ -200,15 +202,20 @@ def tokens_page(request: Request, database: Database, saved: str = "") -> Respon
 
 @router.post("/api-access")
 def create_api_key(request: Request, database: Database) -> Response:
-    """A new key for scripts (D83); it replaces the old one and is shown only this once."""
+    """A new key for scripts (D83); it replaces (rotates) the old one and is shown only once."""
     key = new_token()
+    rotated = database.execute("SELECT 1 FROM api_access").fetchone() is not None
     with database:
         database.execute(
             "INSERT INTO api_access (id, key_hash) VALUES (1, ?) ON CONFLICT (id) DO UPDATE"
             " SET key_hash = excluded.key_hash, created_at = CURRENT_TIMESTAMP",
             (hash_token(key),),
         )
-    return _tokens_page(request, database, new_api_key=key)
+    site = str(request.base_url).rstrip("/")
+    env_lines = f"CASA_LUDICA_URL={site}\nCASA_LUDICA_API_KEY={key}\n"
+    return _tokens_page(
+        request, database, new_api_key=key, api_key_env=env_lines, api_key_rotated=rotated
+    )
 
 
 @router.post("/api-access/revoke")

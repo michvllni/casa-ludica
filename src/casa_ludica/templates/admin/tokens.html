@@ -30,9 +30,16 @@
   <h2 id="api-access">{{ t('api_access') }}</h2>
   <p>{{ t('api_access_help') }}</p>
   {% if new_api_key %}
-  <div class="message" role="status">
+  <div class="message stack" role="status">
+    {% if api_key_rotated %}<p>{{ t('api_access_rotated') }}</p>{% endif %}
     <p>{{ t('api_access_new_key') }}</p>
-    <p><code class="api-key">{{ new_api_key }}</code></p>
+    <p><code class="api-key" id="api-key">{{ new_api_key }}</code></p>
+    <pre class="api-key-env" id="api-key-env" hidden>{{ api_key_env }}</pre>
+    <div class="actions copy-actions" hidden>
+      <button type="button" class="secondary" data-copy="api-key" data-done="{{ t('copied') }}">{{ t('api_access_copy') }}</button>
+      <button type="button" class="secondary" data-copy="api-key-env" data-done="{{ t('copied') }}">{{ t('api_access_copy_env') }}</button>
+    </div>
+    <p class="hint copy-status" aria-live="polite" data-manual="{{ t('copy_manually') }}"></p>
   </div>
   {% elif api_access_since %}
   <p>{{ t('api_access_on', since=api_access_since) }}</p>
@@ -40,9 +47,10 @@
   <p>{{ t('api_access_off') }}</p>
   {% endif %}
   <div class="actions">
-    <form method="post" action="/admin/api-access"><button>{{ t('api_access_create') if not api_access_since else t('api_access_replace') }}</button></form>
+    <form method="post" action="/admin/api-access"{% if api_access_since %} data-confirm="{{ t('api_access_rotate_confirm') }}"{% endif %}><button>{{ t('api_access_create') if not api_access_since else t('api_access_rotate') }}</button></form>
     {% if api_access_since %}<form method="post" action="/admin/api-access/revoke"><button class="secondary">{{ t('api_access_revoke') }}</button></form>{% endif %}
   </div>
 </section>
 <p><a href="/admin">{{ t('back') }}</a></p>
+<script src="/static/api-key.js" type="module"></script>
 {% endblock %}

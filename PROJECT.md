@@ -384,6 +384,8 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D84 | 2026-12-18 | Two more levels: communication and creativity, since most game boxes rate them. Existing games get no value; like every level, a game without one counts as 0 for players who chose a preferred level, so they should be filled in (through the API) before players start using the new levels | Box ratings can be copied directly; the API fills them in for existing games | Requested by Michael; descriptions are a Default. (Updated by D86: games without a value are skipped, not counted as 0.) |
 | D85 | 2026-12-18 | Direct conflict and theme are features from tags instead of levels. Conflict: Take That (main), Player Elimination, Fighting. Theme: Thematic (main; not a BGG tag, set by the admin or the API), Storytelling, Narrative Choice / Paragraph, Adventure. Games rated 3 or more get the main tag; a player's preferred level becomes a liking of the same size, 0 becomes "no thanks" | Michael: game boxes never rate them, unlike communication and creativity. Tags say plainly whether a game has them | Requested by Michael; the tags are a Default |
 | D86 | 2026-12-18 | A game's level can be "not rated" (a checkbox next to its slider, ticked until the slider is moved), apart from 0, "not at all". The ranking skips levels a game wasn't rated for. Migration 20 removes the zeros saved so far, since the form used to save every untouched slider as 0 | Michael: a 0 the admin never chose must not count against a game; the form implied "not at all" for untouched sliders | Requested by Michael |
+| D87 | 2026-12-18 | A Claude Code skill, `rate-games`, rates games: it researches each game (the box's own player-type ratings first, then BGG weight, mechanics and reviews), proposes every level with its source or "not rated" when nothing supports a value, proposes tags for conflict, theme and the other features, and sends them through the API only after Michael agrees. It reads the key from an env file (default `~/.config/casa-ludica/api.env`) through a small helper that never prints the key. The API gains `GET /features` and `GET /tags`, so the skill uses the tags that exist | Michael wants to hand over rating games; box ratings keep the collection on one scale. An env file keeps the key out of commands and chat | Requested by Michael; the research order, the mapping of box labels and the default file path are a Default |
+| D88 | 2026-12-18 | The API key page has buttons to copy a new key and to copy it as env-file lines (address and key). "Create a new key" became "Rotate the key" and asks first, since the old key stops working at once. Without a clipboard the text is shown selected for Ctrl+C | Michael asked for copy and rotate buttons; the env lines are what the skill reads | Requested by Michael; the env-file button and the question are a Default |
 
 ## Open questions
 
@@ -423,6 +425,9 @@ Newest first.
 - A JSON API for scripts (D83), and the levels communication and creativity (D84).
 - Direct conflict and theme became features from tags (D85).
 - 0.5.0 released. Levels a game wasn't rated for no longer count as 0 (D86), version 0.5.1.
+- 0.5.1 is deployed: schema 20, all 26 games kept, the saved zeros became "not rated".
+- The `rate-games` skill for Claude Code (D87), and copy and rotate buttons for the API key
+  (D88). Version 0.6.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

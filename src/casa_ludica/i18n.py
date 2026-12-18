@@ -418,9 +418,9 @@ TEXTS: dict[str, tuple[str, str]] = {
     "api_access": ("Zugang für Skripte (API)", "Access for scripts (API)"),
     "api_access_help": (
         "Mit diesem Schlüssel können Skripte über /api/v1 Spiele lesen, anlegen und ändern,"
-        " wie in der Verwaltung. Es gibt nur einen; ein neuer ersetzt den alten.",
+        " wie in der Verwaltung. Es gibt nur einen; ein neuer ersetzt den alten sofort.",
         "With this key, scripts can read, add and change games through /api/v1, as in the admin"
-        " area. There is only one; a new one replaces the old one.",
+        " area. There is only one; a new one replaces the old one at once.",
     ),
     "api_access_new_key": (
         "Neuer Schlüssel. Kopiere ihn jetzt, er wird nicht wieder angezeigt:",
@@ -429,7 +429,25 @@ TEXTS: dict[str, tuple[str, str]] = {
     "api_access_on": ("An, Schlüssel vom {since} (UTC).", "On, key from {since} (UTC)."),
     "api_access_off": ("Aus: Es gibt keinen Schlüssel.", "Off: there is no key."),
     "api_access_create": ("Schlüssel erstellen", "Create a key"),
-    "api_access_replace": ("Neuen Schlüssel erstellen", "Create a new key"),
+    "api_access_rotate": ("Schlüssel erneuern", "Rotate the key"),
+    "api_access_rotate_confirm": (
+        "Der jetzige Schlüssel gilt dann sofort nicht mehr. Neuen Schlüssel erstellen?",
+        "The current key stops working at once. Create a new key?",
+    ),
+    "api_access_rotated": (
+        "Schlüssel erneuert: Der alte gilt nicht mehr.",
+        "Key rotated: the old one no longer works.",
+    ),
+    "api_access_copy": ("Schlüssel kopieren", "Copy the key"),
+    "api_access_copy_env": (
+        "Als Env-Datei kopieren (Adresse und Schlüssel)",
+        "Copy as env file (address and key)",
+    ),
+    "copied": ("Kopiert", "Copied"),
+    "copy_manually": (
+        "Kopieren ging nicht; der Text ist markiert, kopiere ihn mit Strg+C.",
+        "Copying didn't work; the text is selected, copy it with Ctrl+C.",
+    ),
     "api_access_revoke": ("Zugang beenden", "Turn access off"),
     "api_access_was_revoked": (
         "Zugang beendet; der Schlüssel gilt nicht mehr.",

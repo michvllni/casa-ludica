@@ -124,6 +124,45 @@ def levels(database: Database) -> list[dict[str, Any]]:
     ]
 
 
+@router.get("/features")
+def features(database: Database) -> list[dict[str, Any]]:
+    """What players like or refuse, and the tags that give a game each of them.
+
+    A game has a feature when it has any of its tags; "main_tag" is the one to set when no
+    more specific tag fits.
+    """
+    groups, _ = games.tag_groups(database)
+    primary = {
+        (row["trait_id"], row["tag_id"])
+        for row in database.execute("SELECT trait_id, tag_id FROM feature_tags WHERE is_primary")
+    }
+    return [
+        {
+            "slug": trait["slug"],
+            "name_de": trait["name_de"],
+            "name_en": trait["name_en"],
+            "description_en": trait["description_en"],
+            "tags": [tag["name"] for tag in tags],
+            "main_tag": next(
+                (tag["name"] for tag in tags if (trait["id"], tag["id"]) in primary), None
+            ),
+        }
+        for trait, tags in groups
+    ]
+
+
+@router.get("/tags")
+def tags(database: Database) -> list[dict[str, Any]]:
+    """Every tag, spelled as on BGG, with how many games have it."""
+    return [
+        {"name": row["name"], "kind": row["kind"], "games": row["games"]}
+        for row in database.execute(
+            "SELECT name, kind, count(game_id) AS games FROM tags"
+            " LEFT JOIN game_tags ON tags.id = tag_id GROUP BY tags.id ORDER BY name COLLATE NOCASE"
+        )
+    ]
+
+
 @router.get("/games")
 def list_games(database: Database) -> list[dict[str, Any]]:
     return [_game_json(database, row["id"]) for row in games.all_games(database)]

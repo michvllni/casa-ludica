@@ -1,6 +1,6 @@
 [project]
 name = "casa-ludica"
-version = "0.5.1"
+version = "0.6.0"
 description = "Board game recommendations for game night"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -41,6 +41,8 @@ addopts = "--import-mode=importlib --strict-markers --browser=chromium --browser
 [tool.ruff]
 line-length = 100
 src = ["src"]
+# The skill's helper runs outside the app, on whatever Python the machine has
+per-file-target-version = { ".claude/**/*.py" = "py310" }
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "SIM"]

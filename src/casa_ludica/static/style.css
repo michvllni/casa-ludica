@@ -383,7 +383,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 .credit .powered { font-weight: 600; white-space: nowrap; }
 
 /* A new API key, shown once; long enough to need breaking */
-.api-key {
+.api-key, .api-key-env {
   overflow-wrap: anywhere;
   user-select: all;
 }
+.api-key-env { white-space: pre-wrap; margin: 0; }

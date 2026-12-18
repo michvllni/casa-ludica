@@ -20,7 +20,7 @@ GAME = {
 @pytest.fixture
 def key(admin):
     page = admin.post("/admin/api-access").text
-    return re.search(r'<code class="api-key">([^<]+)</code>', page).group(1)
+    return re.search(r'<code class="api-key"[^>]*>([^<]+)</code>', page).group(1)
 
 
 @pytest.fixture
@@ -205,3 +205,32 @@ def test_a_level_of_zero_is_kept(api):
     game = api.post("/api/v1/games", json={**GAME, "levels": {"luck": 0}}).json()
     assert game["levels"] == {"luck": 0.0}
     assert "0 out of 5" in api.get(game["page"]).text
+
+
+def test_features_and_tags_list_what_a_game_can_be_tagged_with(api):
+    features = {row["slug"]: row for row in api.get("/api/v1/features").json()}
+    assert features["conflict"]["main_tag"] == "Take That"
+    assert "Player Elimination" in features["conflict"]["tags"]
+    assert features["theme"]["main_tag"] == "Thematic"
+    assert features["board"]["main_tag"] is None  # no single tag means "played on a board"
+    assert "complexity" not in features  # levels are not features
+
+    api.post("/api/v1/games", json={**GAME, "tags": ["Take That", "Brand New"]})
+    tags = {row["name"]: row for row in api.get("/api/v1/tags").json()}
+    assert tags["Take That"] == {"name": "Take That", "kind": "mechanic", "games": 1}
+    assert tags["Thematic"]["games"] == 0
+    assert tags["Brand New"]["games"] == 1
+
+
+def test_rotating_the_key_says_so_and_offers_an_env_file(admin):
+    before = admin.get("/admin/tokens").text
+    assert "Create a key" in before and "data-confirm" not in before  # nothing to lose yet
+    first = admin.post("/admin/api-access").text
+    assert "Key rotated" not in first
+    key = re.search(r'<code class="api-key" id="api-key">([^<]+)</code>', first).group(1)
+    assert f"CASA_LUDICA_URL=http://testserver\nCASA_LUDICA_API_KEY={key}\n" in first
+
+    page = admin.get("/admin/tokens").text
+    assert "Rotate the key" in page and "stops working at once" in page
+    assert key not in page  # shown only once
+    assert "Key rotated: the old one no longer works." in admin.post("/admin/api-access").text
