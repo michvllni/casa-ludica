@@ -7,8 +7,8 @@ This file is the single place for project status. Update it in the same commit a
 
 **Last updated:** 2026-12-18
 **Current phase:** 3, BGDB, BGG and barcode scanning
-**Next step:** release, then scan a real box on an iPhone and an Android phone; BGG once the token
-arrives; the guest route test from a laptop when one is at hand
+**Next step:** BGG once the token arrives (it can be built against sample data before then); the guest
+route test from a laptop when one is at hand
 **Repository:** https://github.com/michvllni/casa-ludica
 
 ## Contents
@@ -106,7 +106,8 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 - [x] Source credits and links in the interface (BGDB; BGG follows with its import)
 - [x] Respect request limits; show a clear message when one is reached (D74)
 
-**Done when:** a game can be added by scanning its box on an iPhone and on an Android phone.
+**Done when:** a game can be added by scanning its box with the admin's phone (D76), and the BGG
+import works. Scanning: done on 2026-12-18 with an Android phone.
 
 ### Phase 4: history and ratings
 
@@ -180,7 +181,7 @@ the server to its home address leads nowhere.
 | Database | SQLite, one file |
 | Live updates | Server-sent events |
 | Interface | Lightweight, mobile first, installable on the home screen |
-| Scanner | Bundled browser library, because it has to work on iPhones |
+| Scanner | A photo of the barcode, read on the server with zxing-cpp (D75) |
 | Packaging | One container, versioned image on GHCR |
 | Hosting | OpenTofu in the homelab repositories, behind a reverse proxy |
 
@@ -364,6 +365,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D73 | 2026-12-18 | The app reads the BGDB token from a mounted file (or a variable). This repo and its CI never hold it: tests use a fake BGDB. The deployment keeps it like its other secrets (a secret of the private deployment repo, stored in the secret store) | Fewer places to leak it | Default |
 | D74 | 2026-12-18 | BGDB answers are kept in memory: searches and unknown barcodes 5 minutes, games and known barcodes a day, at most 500. Over a limit, nothing is asked until BGDB's wait is over; the page says how long to wait and offers entry by hand | BGDB asks for this caching; reopening a form then costs no lookup | Default |
 | D75 | 2026-12-18 | Barcodes are scanned by taking a photo, which the server reads (zxing-cpp, Apache 2.0); no live video scanning for now | Safari on the iPhone can't read barcodes in the browser by itself; a reading library in the page would add about 1 MB of script. A photo works the same on every phone. On phones the button opens the camera directly, so an older photo can't be chosen; typing the digits covers that. One photo is read at a time. Live scanning can come later for browsers that read barcodes themselves | Default |
+| D76 | 2026-12-18 | Scanning is tested on a real Android phone only; Safari on iPhone is covered by the WebKit browser tests | Only the admin scans, and the house has no iPhone | Michael |
 
 ## Open questions
 
@@ -387,6 +389,11 @@ Newest first.
 
 ### 2026-12-18
 
+- 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
+  The first real scan worked on an Android phone: the second photo was read, BGDB knew the
+  barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable
+  barcode. The database was upgraded on start and its file and backups were kept; it held no
+  games yet, so an update with real games is still untested.
 - Version 0.2.0 (BGDB import and barcode photos). The first try at the release stopped because
   the version in the project file still said 0.1.0; the release check caught it, nothing was
   published.
