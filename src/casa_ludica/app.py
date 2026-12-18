@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from casa_ludica import (
     admin,
+    api_tokens,
     backups,
     bgdb,
     bgg,
@@ -81,13 +82,13 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.admin_limiter = RateLimiter()
     app.state.admin_total_limiter = RateLimiter(attempts=50)
     app.state.admin_password = _configured_admin_password()
-    app.state.bgdb = bgdb.Client(
-        os.environ.get("CASA_LUDICA_BGDB_URL") or bgdb.API, bgdb.configured_token()
-    )
+    app.state.server_tokens = {"bgdb": bgdb.configured_token(), "bgg": bgg.configured_token()}
+    app.state.bgdb = bgdb.Client(os.environ.get("CASA_LUDICA_BGDB_URL") or bgdb.API)
     # Switched off without a token; then no page shows anything of BGG
-    app.state.bgg = bgg.Client(
-        os.environ.get("CASA_LUDICA_BGG_URL") or bgg.API, bgg.configured_token()
-    )
+    app.state.bgg = bgg.Client(os.environ.get("CASA_LUDICA_BGG_URL") or bgg.API)
+    # A token saved in the admin area wins over the server's (D82)
+    with closing(db.connect(database)) as connection:
+        api_tokens.apply(app, connection)
     # How long one live-update connection stays open before the browser reconnects
     app.state.lobby_stream_seconds = 300
     app.state.setup_code = secrets.token_hex(4)

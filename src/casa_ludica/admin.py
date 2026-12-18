@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from starlette.datastructures import FormData, UploadFile
 
-from casa_ludica import bgdb, bgg_data, games, importer, lobbies
+from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, new_token, verify_secret
 from casa_ludica.web import (
@@ -175,6 +175,39 @@ def change_password(request: Request, database: Database, form: Form) -> Respons
         database.execute("UPDATE admin_password SET password_hash = ?", (password_hash,))
         database.execute("DELETE FROM admin_sessions")
         return _start_session(request, database, password_hash)
+
+
+# --- API tokens (D82) ------------------------------------------------------------------------
+
+
+def _tokens_page(
+    request: Request, database: sqlite3.Connection, status: int = 200, **context: object
+) -> Response:
+    sources = {s: api_tokens.source(request.app, database, s) for s in api_tokens.SERVICES}
+    context.setdefault("bad_token", "")
+    context.setdefault("saved", "")
+    return render(request, "admin/tokens.html", status=status, sources=sources, **context)
+
+
+@router.get("/tokens")
+def tokens_page(request: Request, database: Database, saved: str = "") -> Response:
+    return _tokens_page(request, database, saved=saved if saved in ("saved", "removed") else "")
+
+
+@router.post("/tokens/{service}")
+def save_token(request: Request, database: Database, form: Form, service: str) -> Response:
+    if service not in api_tokens.SERVICES:
+        raise HTTPException(404)
+    if text(form, "action") == "remove":
+        api_tokens.remove(database, service)
+        api_tokens.apply(request.app, database)
+        return redirect("/admin/tokens?saved=removed")
+    token = text(form, "token").strip()
+    if not api_tokens.TOKEN.fullmatch(token):
+        return _tokens_page(request, database, status=422, bad_token=service)
+    api_tokens.save(database, service, token)
+    api_tokens.apply(request.app, database)
+    return redirect("/admin/tokens?saved=saved")
 
 
 # --- Games -----------------------------------------------------------------------------------

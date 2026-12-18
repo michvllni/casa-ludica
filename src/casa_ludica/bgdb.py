@@ -121,6 +121,13 @@ class Client:
         # After a refusal over a limit, nothing is asked until then
         self._blocked_until = 0.0
 
+    def use_token(self, token: str | None) -> None:
+        """Another token brings other limits, so what was learnt about the old ones is dropped."""
+        with self._lock:
+            self.token = token
+            self.lookups_left = self.lookups_limit = None
+            self._blocked_until = 0.0
+
     def search(self, query: str, language: str) -> list[Hit]:
         params = {"q": query, "lang": language, "limit": "20"}
         answer = self._get("/search?" + urllib.parse.urlencode(params), SEARCH_SECONDS)

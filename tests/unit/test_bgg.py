@@ -566,3 +566,12 @@ def test_the_ranking_notices_a_new_link(app, store):
     assert bgg_data.ranking_facts(store)[1][0] == frozenset()
     bgg_data.unlink(store, app.state.covers, 1)
     assert bgg_data.ranking_facts(store) == {}
+
+
+def test_delete_all_also_removes_a_saved_bgg_key(app, store):
+    from casa_ludica import api_tokens
+
+    api_tokens.save(store, "bgg", "bgg-key-4567")
+    api_tokens.save(store, "bgdb", "bgdb-key-4567")
+    bgg_data.delete_all(store, app.state.covers, None)
+    assert api_tokens.saved(store) == {"bgdb": "bgdb-key-4567"}

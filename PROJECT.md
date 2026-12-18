@@ -379,6 +379,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D79 | 2026-12-18 | BGG data is kept apart: BGG's answer per game as received, its cover and small cover as received, and BGG's ids on tags. Lists show the small cover. Deleting all BGG data also clears it from the app's database backups. Nothing is copied into our own fields; pages show BGG's cover, minimum age and English description only where ours are missing, plus BGG's best player count and language dependence, always named as BGG's. The admin links a game by searching BGG by title (BGDB answers have no BGG id). Requests are spaced 5 seconds apart | Follows the BGG rules: data unchanged, credited, and deletable with one command; our own corrections always win. BGG asks not to burden its servers, and linking is rare | Default |
 | D80 | 2026-12-18 | BGG is credited on every page once any game is linked ("Some covers and details come from BoardGameGeek. Powered by BGG", linked to BGG), and on each linked game's page with a link to the game on BGG. A text credit stands in for the "Powered by BGG" logo until Michael provides the logo file | BGG's terms ask for both; BGG's pages refuse automated downloads, so the logo can't be fetched here | Default |
 | D81 | 2026-12-18 | In the ranking, a game BGG's community voted best for exactly the group's player count (at least 10 votes) gains 0.05, and the suggestion says so; counts that need an expansion never gain, since BGG's poll lumps them together. Games BGG's language poll rates as text-heavy (extensive text, or unplayable in another language) are only noted on suggestions, not moved; there is no "little text" filter | The gain decides close calls without outweighing what players like. Nobody knows which language the copy on the shelf is in, so text alone shouldn't move a game; a filter for groups with guests who don't read the language can come if it is missed | Default |
+| D82 | 2026-12-18 | The BGDB and BGG keys can also be entered in the admin area ("API keys"). A saved key wins over the server's setting (secret file or variable) and works at once; removing it brings the server's back. Saved keys are never shown again, only where the key in use comes from. They are stored in the database and so in its backups. "Delete all BGG data" also removes a saved BGG key | Changing a key shouldn't need a server change and a redeploy; the server setting stays as the fallback | Requested by Michael; details are a Default |
 
 ## Open questions
 
@@ -414,6 +415,7 @@ Newest first.
 - BGG's best player count and language poll in suggestions (D81).
 - 0.4.0 is deployed; the BGG part stays off until the token is set. Phase 5 done: data
   survived both container replacements today.
+- API keys can be entered in the admin area, with the server's setting as fallback (D82).
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

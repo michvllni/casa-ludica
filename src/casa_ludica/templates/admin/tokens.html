@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ t('api_tokens') }} – Casa Ludica{% endblock %}
+{% block content %}
+{% if saved == 'saved' %}<p class="message" role="status">{{ t('api_token_was_saved') }}</p>
+{% elif saved == 'removed' %}<p class="message" role="status">{{ t('api_token_was_removed') }}</p>{% endif %}
+<h1>{{ t('api_tokens') }}</h1>
+<p>{{ t('api_tokens_help') }}</p>
+{% for service in ['bgdb', 'bgg'] %}
+<section class="stack" aria-labelledby="token-{{ service }}">
+  <h2 id="token-{{ service }}">{{ t('api_token_' + service) }}</h2>
+  <p>{{ t('api_token_in_use', source=t('api_token_' + sources[service])) }}</p>
+  <p class="hint">{{ t('api_token_' + service + '_hint') }}</p>
+  <form class="stack" method="post" action="/admin/tokens/{{ service }}">
+    <label>{{ t('api_token_new', service=t('api_token_' + service)) }}
+      <input name="token" type="password" required minlength="8" maxlength="500" autocomplete="off" spellcheck="false"{% if bad_token == service %} aria-invalid="true" aria-describedby="token-error-{{ service }}"{% endif %}>
+    </label>
+    {% if bad_token == service %}<p class="field-error" id="token-error-{{ service }}" role="alert">{{ t('error_api_token') }}</p>{% endif %}
+    <div class="actions"><button>{{ t('save') }}</button></div>
+  </form>
+  {% if sources[service] == 'saved' %}
+  <form method="post" action="/admin/tokens/{{ service }}">
+    <input type="hidden" name="action" value="remove">
+    <button class="secondary">{{ t('api_token_remove') }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endfor %}
+<p><a href="/admin">{{ t('back') }}</a></p>
+{% endblock %}

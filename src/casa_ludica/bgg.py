@@ -150,6 +150,10 @@ class Client:
     def enabled(self) -> bool:
         return bool(self.token)
 
+    def use_token(self, token: str | None) -> None:
+        with self._lock:
+            self.token = token
+
     def search(self, query: str) -> list[Hit]:
         query = " ".join(query.split())[:100]
         if not query:
