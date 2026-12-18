@@ -146,3 +146,56 @@ def test_games_from_bgdb_with_our_own_changes(app, api):
     assert tower["base_game_id"] == game["id"]
     assert api.post("/api/v1/games", json={"bgdb_id": "not an id"}).status_code == 422
     assert api.post("/api/v1/games", json={"bgdb_id": "unknown-game"}).status_code == 404
+
+
+def test_a_working_key_still_works_after_wrong_ones(device, api):
+    guesser = device()
+    guesser.headers["Authorization"] = "Bearer wrong"
+    for _ in range(21):
+        guesser.get("/api/v1/games")
+    assert api.get("/api/v1/games").status_code == 200
+
+
+def test_large_or_unmeasured_bodies_are_refused_before_the_key_is_checked(device, api):
+    stranger = device()
+    big = b'{"title": "' + b"x" * (64 * 1024) + b'"}'
+    answer = stranger.post(
+        "/api/v1/games", content=big, headers={"Content-Type": "application/json"}
+    )
+    assert answer.status_code == 413
+    answer = api.post(
+        "/api/v1/games",
+        content=iter([b"{}"]),  # sent in chunks, without a length
+        headers={"Content-Type": "application/json"},
+    )
+    assert answer.status_code == 411
+
+
+def test_tags_reuse_existing_ones_whatever_the_case(api):
+    game = api.post("/api/v1/games", json={**GAME, "tags": ["dice rolling", "TAKE THAT"]}).json()
+    assert game["tags"] == ["Dice Rolling", "Take That"]
+
+
+def test_an_import_is_checked_again_under_the_lock(app, api, monkeypatch):
+    """Two parallel imports: the second one finds the first under the lock."""
+    from casa_ludica import importer
+
+    use_fake_bgdb(app)
+    first = api.post("/api/v1/games", json={"bgdb_id": CASTLE_ID}).json()
+    # As if the first import had not been saved yet when the second one looked
+    real = importer.collection_ids
+    calls = []
+
+    def late(database):
+        calls.append(1)
+        return {} if len(calls) == 1 else real(database)
+
+    monkeypatch.setattr(importer, "collection_ids", late)
+    assert api.post("/api/v1/games", json={"bgdb_id": CASTLE_ID}).status_code == 409
+    assert len(calls) == 2
+    assert [g["id"] for g in api.get("/api/v1/games").json()] == [first["id"]]
+
+
+def test_descriptions_are_cleaned_like_in_the_form(api):
+    game = api.post("/api/v1/games", json={**GAME, "description_en": "  One\r\nTwo  "}).json()
+    assert game["description_en"] == "One\nTwo"

@@ -18,6 +18,8 @@ from casa_ludica.security import RateLimiter, hash_token
 from casa_ludica.web import Database
 
 MAX_TAGS = 40
+MAX_BODY = 64 * 1024  # bytes; a game with long descriptions in both languages fits easily
+ALREADY_THERE = "This BGDB game is in the collection already"
 
 
 def key_hash(database: sqlite3.Connection) -> str | None:
@@ -163,7 +165,7 @@ def create_game(request: Request, database: Database, body: NewGame) -> dict[str
         if not bgdb.GAME_ID.fullmatch(body.bgdb_id):
             raise HTTPException(422, "bgdb_id is not a BGDB id")
         if body.bgdb_id in importer.collection_ids(database):
-            raise HTTPException(409, "This BGDB game is in the collection already")
+            raise HTTPException(409, ALREADY_THERE)
         try:
             found = request.app.state.bgdb.game(body.bgdb_id, importer.LANGUAGE)
         except bgdb.BgdbError as error:
@@ -250,8 +252,9 @@ def _save(
     row = {
         "title": title,
         **numbers,
-        "description_de": values.get("description_de") or "",
-        "description_en": values.get("description_en") or "",
+        # Cleaned like the admin form does
+        "description_de": (values.get("description_de") or "").strip().replace("\r\n", "\n"),
+        "description_en": (values.get("description_en") or "").strip().replace("\r\n", "\n"),
     }
     if game_id is None:
         row |= {
@@ -262,6 +265,9 @@ def _save(
         database.execute("BEGIN IMMEDIATE")
         if game_id is not None and not games.find_game(database, game_id):
             raise HTTPException(404, "No such game")
+        # Looked at again under the lock: a parallel request may have imported it meanwhile
+        if game_id is None and row["bgdb_id"] in importer.collection_ids(database):
+            raise HTTPException(409, ALREADY_THERE)
         base = values.get("base_game_id")
         allowed = {b["id"] for b in admin._possible_bases(database, game_id)}  # noqa: SLF001
         if base not in (None, "") and int(base) not in allowed:

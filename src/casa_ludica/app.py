@@ -6,8 +6,10 @@ import secrets
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from casa_ludica import (
@@ -77,6 +79,18 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         dependencies=[Depends(refuse_other_sites)],
         lifespan=backups.lifespan(database),
     )
+
+    @app.middleware("http")
+    async def limit_api_bodies(request: Request, call_next: Any) -> Response:
+        """FastAPI reads a JSON body before checking the key, so its size is checked first."""
+        if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD"):
+            length = request.headers.get("content-length", "")
+            if not length.isdecimal():
+                return JSONResponse({"detail": "Content-Length is needed"}, status_code=411)
+            if int(length) > api.MAX_BODY:
+                return JSONResponse({"detail": "The request is too large"}, status_code=413)
+        return await call_next(request)
+
     app.state.database = database
     app.state.covers = covers
     app.state.pin_limiter = RateLimiter()

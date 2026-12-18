@@ -50,6 +50,10 @@ class RateLimiter:
             if allowed:
                 recent.append(now)
             self._used[key] = recent
+            # Addresses whose attempts have all expired are forgotten, so the table can't grow
+            self._used = {
+                k: v for k, v in self._used.items() if k == key or now - v[-1] < self._window
+            }
             return allowed
 
     def reset(self, key: object) -> None:
