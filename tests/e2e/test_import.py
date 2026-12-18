@@ -75,3 +75,17 @@ def test_admin_photographs_a_barcode(page: Page):
     )
     expect(page.get_by_text("BGDB doesn't know this barcode yet")).to_be_visible()
     expect(page.get_by_label("Barcode (EAN)")).to_have_value(barcode)
+
+
+def test_a_photo_without_a_barcode_is_explained(page: Page):
+    from barcode_photo import plain_photo
+
+    log_in(page)
+    page.goto("/admin/games/find")
+    page.get_by_label("Photograph the barcode").set_input_files(
+        {"name": "box.jpg", "mimeType": "image/jpeg", "buffer": plain_photo()}
+    )
+    problem = page.get_by_role("alert")
+    expect(problem).to_contain_text("No barcode could be read in the photo")
+    expect(problem).to_be_focused()
+    expect(page).to_have_title("Add a game – Casa Ludica")

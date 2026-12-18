@@ -56,3 +56,28 @@ def test_scanning_problems_are_explained(admin, app):
 def test_only_admins_can_scan(device):
     response = scan(device(), barcode_photo(UNKNOWN_EAN))
     assert (response.status_code, response.headers["location"]) == (303, "/admin")
+
+
+def test_huge_pictures_are_refused(monkeypatch):
+    from PIL import Image
+
+    data = io.BytesIO()
+    Image.new("L", (5100, 5000), 255).save(data, "PNG")  # 25.5 megapixels, a few kilobytes
+    with pytest.raises(scanning.ScanError):
+        scanning.read_barcode(io.BytesIO(data.getvalue()))
+    monkeypatch.setattr(scanning, "MAX_PIXELS", 1000)
+    with pytest.raises(scanning.ScanError):
+        scanning.read_barcode(io.BytesIO(plain_photo()))
+
+
+def test_a_missing_photo_goes_back_to_the_page(admin):
+    response = admin.post("/admin/games/scan", data={"other": "x"}, follow_redirects=False)
+    assert response.headers["location"] == "/admin/games/find"
+    assert admin.get("/admin/games/scan", follow_redirects=False).headers["location"] == (
+        "/admin/games/find"
+    )
+
+
+def test_uploads_over_25_mb_are_refused(admin):
+    response = scan(admin, b"x" * (25 * 1024 * 1024 + 1))
+    assert response.status_code == 413

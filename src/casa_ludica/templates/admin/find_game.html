@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "macros.html" import span %}
-{% block title %}{{ t('find_game') }} – Casa Ludica<script src="/static/scan.js" type="module"></script>
-{% endblock %}
+{% block title %}{{ t('find_game') }} – Casa Ludica{% endblock %}
 {% block content %}
 <h1>{{ t('find_game') }}</h1>
 <p>{{ t('find_help') }}</p>
 {% include "_source_error.html" %}
 <form class="scan" method="post" action="/admin/games/scan" enctype="multipart/form-data" data-scan data-reading="{{ t('scan_reading') }}">
   <label class="button">{{ t('scan_barcode') }}
-    <input class="visually-hidden" name="photo" type="file" accept="image/*" capture="environment" required data-too-large="{{ t('photo_too_large') }}">
+    <input class="visually-hidden" name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required data-too-large="{{ t('photo_too_large') }}">
   </label>
   <button class="secondary" data-without-script>{{ t('scan_read') }}</button>
-  <p class="hint" role="status" aria-live="polite">{% if scan_problem %}{{ t(scan_problem) }}{% else %}{{ t('scan_hint') }}{% endif %}</p>
+  {% if scan_problem %}<p class="field-error" role="alert" tabindex="-1" data-scan-problem>{{ t(scan_problem) }}</p>{% endif %}
+  <p class="hint" role="status" aria-live="polite" data-hint="{{ t('scan_hint') }}">{{ t('scan_hint') }}</p>
 </form>
 <form class="stack wide search" method="get" action="/admin/games/find" role="search">
   <label>{{ t('barcode') }}
