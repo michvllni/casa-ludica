@@ -363,7 +363,7 @@ None at the moment.
 | Estimated trait scores are wrong | Poor recommendations | Admin can correct them |
 | Guest network set up incorrectly | Guests reach private services, also by routing through the server | Firewall by interface, block by default, and test from a guest phone before use, including a route through the server to the home address |
 | The reverse proxy buffers the live updates, or several open tabs use up the browser's connections per host | Lobby pages stop updating | Check in phase 5; HTTP/2 avoids the connection limit |
-| The QR code holds the address the server sees; behind the reverse proxy it could say http or an internal host | Phones open a wrong address | Phase 5: run uvicorn with proxy headers from Traefik and scan the code from a phone |
+| The QR code holds the address the server sees; behind the reverse proxy it could say http or an internal host | Phones open a wrong address | Phase 5: run uvicorn with proxy headers from the reverse proxy and scan the code from a phone |
 
 ## Progress log
 
