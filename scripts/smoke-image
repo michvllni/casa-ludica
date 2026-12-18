@@ -33,7 +33,7 @@ for run in first second; do
     kill -0 "$container" 2>/dev/null || break
     sleep 1
   done
-  if [ -z "$ready" ] || ! "$engine" exec "$name" python -c "$request" /healthz / /static/style.css; then
+  if [ -z "$ready" ] || ! "$engine" exec "$name" python -c "$request" /healthz / /static/style.css /static/powered-by-bgg.png; then
     cat "$log"
     echo "Image failed on the $run start" >&2
     exit 1
