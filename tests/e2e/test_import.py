@@ -113,11 +113,14 @@ def barcode_picture(code):
 PRETEND_CAMERA = """
 (() => {
   const answer = %s;
+  const slow = %s;
+  globalThis.pretendStreams = [];
   const devices = navigator.mediaDevices ?? {};
   if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: devices });
   // WebKit ignores a plain assignment, so the method is defined where the browser keeps it
   const owner = globalThis.MediaDevices?.prototype ?? devices;
   Object.defineProperty(owner, "getUserMedia", { configurable: true, value: async () => {
+    if (slow) await new Promise((done) => setTimeout(done, slow));
     if (answer === "refuse") throw new DOMException("No", "NotAllowedError");
     const canvas = document.createElement("canvas");
     canvas.width = 640;
@@ -136,19 +139,30 @@ PRETEND_CAMERA = """
     };
     paint();
     setInterval(paint, 100);
-    return canvas.captureStream(10);
+    const stream = canvas.captureStream(10);
+    pretendStreams.push(stream);
+    return stream;
   } });
 })();
 """
 
 
-def pretend_camera(page, answer):
-    page.add_init_script(PRETEND_CAMERA % json.dumps(answer))
+def pretend_camera(page, answer, slow=0):
+    """slow: milliseconds the camera takes to open."""
+    page.add_init_script(PRETEND_CAMERA % (json.dumps(answer), slow))
+
+
+def cameras_running(page):
+    return page.evaluate(
+        "pretendStreams.flatMap(s => s.getTracks()).filter(t => t.readyState !== 'ended').length"
+    )
 
 
 def test_admin_scans_a_barcode_live(page: Page):
     barcode = new_barcode()
     pretend_camera(page, barcode_picture(barcode))
+    # Everything, the reader included, comes from the app; any other address fails the test
+    page.route(re.compile(r"^(?!https?://127\.0\.0\.1[:/]).*"), lambda route: route.abort())
     log_in(page)
     page.goto("/admin/games/find")
     page.get_by_role("button", name="Scan the barcode with the camera").click()
@@ -170,6 +184,21 @@ def test_the_camera_can_be_closed(page: Page):
     expect(start).to_be_visible()
     expect(start).to_be_focused()
     assert page.locator("video").evaluate("video => video.srcObject") is None
+    assert cameras_running(page) == 0
+
+
+def test_closing_the_camera_while_it_opens_switches_it_off(page: Page):
+    pretend_camera(page, None, slow=1500)
+    log_in(page)
+    page.goto("/admin/games/find")
+    page.get_by_role("button", name="Scan the barcode with the camera").click()
+    close = page.get_by_role("button", name="Close the camera")
+    expect(close).to_be_focused()
+    close.click()
+    page.wait_for_function("pretendStreams.length === 1")
+    assert cameras_running(page) == 0
+    expect(page.get_by_role("alert")).to_be_hidden()
+    expect(page.get_by_role("button", name="Scan the barcode with the camera")).to_be_visible()
 
 
 def test_a_refused_camera_leaves_the_photo(page: Page):

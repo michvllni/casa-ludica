@@ -175,12 +175,15 @@ if (editor && photo) {
   // A second tap on Save while the form is on its way is ignored, so nothing is saved twice
   let submitted = false;
   addEventListener("pageshow", () => { submitted = false; });
+  // If sending was stopped or failed, the page is still here: Save works again after a while
+  const again = () => setTimeout(() => { submitted = false; }, 10000);
   form.addEventListener("submit", (event) => {
     if (submitted) {
       event.preventDefault();
       return;
     }
     submitted = true;
+    again();
     if (!edited || !source) return;
     // The browser collects the form's values after this, so the edited picture goes along.
     // toDataURL works right away; toBlob can wait long for an idle browser.

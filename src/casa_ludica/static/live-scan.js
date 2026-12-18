@@ -38,7 +38,12 @@ if (start && view && navigator.mediaDevices?.getUserMedia) {
     return reader;
   }
 
+  // Each opening of the camera is a run; closing it or opening it again ends the old run,
+  // so nothing from an old run (a late camera, a late reading) can act any more
+  let run = 0;
+
   function stop() {
+    run += 1;
     clearTimeout(timer);
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
@@ -54,8 +59,8 @@ if (start && view && navigator.mediaDevices?.getUserMedia) {
     message.focus();
   }
 
-  async function look(zxing) {
-    if (!stream) return;
+  async function look(zxing, mine) {
+    if (mine !== run) return;
     const { videoWidth: width, videoHeight: height } = video;
     if (width && height) {
       const scale = Math.min(1, LARGEST / Math.max(width, height));
@@ -63,44 +68,63 @@ if (start && view && navigator.mediaDevices?.getUserMedia) {
       canvas.height = Math.round(height * scale);
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const picture = context.getImageData(0, 0, canvas.width, canvas.height);
-      const [found] = await zxing.readBarcodes(picture, {
-        formats: ["EAN13", "UPCA"],
-        tryHarder: true,
-        maxNumberOfSymbols: 1,
-      });
-      if (found?.isValid && /^\d{12,13}$/.test(found.text) && stream) {
+      let found;
+      try {
+        [found] = await zxing.readBarcodes(picture, {
+          formats: ["EAN13", "UPCA"],
+          tryHarder: true,
+          maxNumberOfSymbols: 1,
+        });
+      } catch {
+        if (mine === run) problem(view.dataset.failed);
+        return;
+      }
+      if (mine !== run) return;
+      if (found?.isValid && /^\d{12,13}$/.test(found.text)) {
         status.textContent = view.dataset.found.replace("{code}", found.text);
         stop();
         location.assign(`/admin/games/find?ean=${found.text}`);
         return;
       }
     }
-    timer = setTimeout(() => look(zxing), EVERY);
+    timer = setTimeout(() => look(zxing, mine), EVERY);
   }
 
   start.addEventListener("click", async () => {
+    stop(); // ends any earlier run
+    const mine = run;
     message.hidden = true;
     start.hidden = true;
     view.hidden = false;
+    view.querySelector("[data-live-stop]").focus();
     status.textContent = view.dataset.starting;
+    let camera;
     try {
       // The back camera, in a size that reads barcodes well
-      stream = await navigator.mediaDevices.getUserMedia({
+      camera = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
     } catch (error) {
-      problem(error?.name === "NotAllowedError" ? view.dataset.denied : view.dataset.failed);
+      if (mine === run) {
+        problem(error?.name === "NotAllowedError" ? view.dataset.denied : view.dataset.failed);
+      }
       return;
     }
+    if (mine !== run) {
+      camera.getTracks().forEach((track) => track.stop()); // closed while it was opening
+      return;
+    }
+    stream = camera;
     video.srcObject = stream;
     try {
       await video.play();
       const zxing = await loadReader();
+      if (mine !== run) return;
       status.textContent = view.dataset.looking;
-      look(zxing);
+      look(zxing, mine);
     } catch {
-      problem(view.dataset.failed);
+      if (mine === run) problem(view.dataset.failed);
     }
   });
 
