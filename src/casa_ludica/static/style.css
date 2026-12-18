@@ -347,3 +347,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .hits strong { display: block; }
 .hits .actions { margin: 0; }
 .credit { margin-top: 1.5rem; }
+.scan { margin: 1rem 0; }
+.scan label.button { position: relative; }
+.scan label.button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.scan [hidden] { display: none; }

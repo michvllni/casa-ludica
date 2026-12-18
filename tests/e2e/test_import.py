@@ -15,7 +15,7 @@ def test_admin_adds_a_game_by_barcode_and_title(page: Page, unique):
     barcode = new_barcode()
     log_in(page)
     page.get_by_role("link", name="Add game").click()
-    page.get_by_label("Barcode").fill(barcode)
+    page.get_by_role("textbox", name="Barcode (EAN)").fill(barcode)
     page.get_by_role("button", name="Look up").first.click()
     expect(page.get_by_text("BGDB doesn't know this barcode yet")).to_be_visible()
     page.check_width()
@@ -44,7 +44,7 @@ def test_admin_adds_a_game_by_barcode_and_title(page: Page, unique):
 
     # The barcode is now known here, so the next scan finds the game at once
     page.goto("/admin/games/find")
-    page.get_by_label("Barcode").fill(barcode)
+    page.get_by_role("textbox", name="Barcode (EAN)").fill(barcode)
     page.get_by_role("button", name="Look up").first.click()
     expect(page.get_by_text("This barcode belongs to")).to_be_visible()
     page.get_by_role("link", name=unique).click()
@@ -59,3 +59,19 @@ def test_a_found_game_already_in_the_collection_is_marked(page: Page, unique):
     expect(page.get_by_role("heading", name=unique)).to_be_visible()
     page.goto(f"/admin/games/find?q={unique}")
     expect(page.get_by_role("link", name="Already in the collection")).to_be_visible()
+
+
+def test_admin_photographs_a_barcode(page: Page):
+    from barcode_photo import barcode_photo
+
+    barcode = new_barcode()
+    log_in(page)
+    page.goto("/admin/games/find")
+    expect(page.get_by_role("button", name="Read the photo")).to_be_hidden()
+    page.check_width()
+    # Choosing the photo sends it at once; on a phone the camera opens instead
+    page.get_by_label("Photograph the barcode").set_input_files(
+        {"name": "barcode.jpg", "mimeType": "image/jpeg", "buffer": barcode_photo(barcode)}
+    )
+    expect(page.get_by_text("BGDB doesn't know this barcode yet")).to_be_visible()
+    expect(page.get_by_label("Barcode (EAN)")).to_have_value(barcode)

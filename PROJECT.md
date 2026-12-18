@@ -7,8 +7,8 @@ This file is the single place for project status. Update it in the same commit a
 
 **Last updated:** 2026-12-18
 **Current phase:** 3, BGDB, BGG and barcode scanning
-**Next step:** barcode scanning with the phone camera; BGG once the token arrives; the guest route
-test from a laptop when one is at hand
+**Next step:** release, then scan a real box on an iPhone and an Android phone; BGG once the token
+arrives; the guest route test from a laptop when one is at hand
 **Repository:** https://github.com/michvllni/casa-ludica
 
 ## Contents
@@ -93,7 +93,8 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 - [x] Title search and import from BGDB, in German and English (D69, D70)
 - [ ] BGG import for covers and missing data, following the [BGG rules](#bgg-rules)
 - [ ] Delete all BGG data with one command, in case BGG ends the license
-- [ ] Barcode scanning in the browser, with typed entry as a fallback (typed entry done)
+- [x] Barcode scanning in the browser, with typed entry as a fallback: a photo of the barcode,
+  read on the server (D75)
 - [ ] Lookup chain: local, BGDB, GameUPC (if a key is available), title search (done except GameUPC,
   which has no key)
 - [x] Confirmed barcode matches saved locally; admin can remove one in the game's form
@@ -362,6 +363,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D72 | 2026-12-18 | BGDB descriptions are kept exactly as received, including invisible characters they contain. Names and tags with characters that can't be shown are left out | The invisible characters look like a mark that traces copies; removing it could look like hiding the source. The credit is shown anyway | Default |
 | D73 | 2026-12-18 | The app reads the BGDB token from a mounted file (or a variable). This repo and its CI never hold it: tests use a fake BGDB. The deployment keeps it like its other secrets (a secret of the private deployment repo, stored in the secret store) | Fewer places to leak it | Default |
 | D74 | 2026-12-18 | BGDB answers are kept in memory: searches and unknown barcodes 5 minutes, games and known barcodes a day, at most 500. Over a limit, nothing is asked until BGDB's wait is over; the page says how long to wait and offers entry by hand | BGDB asks for this caching; reopening a form then costs no lookup | Default |
+| D75 | 2026-12-18 | Barcodes are scanned by taking a photo, which the server reads (zxing-cpp, Apache 2.0); no live video scanning for now | Safari on the iPhone can't read barcodes in the browser by itself; a reading library in the page would add about 1 MB of script. A photo works the same on every phone. Live scanning can come later for browsers that read barcodes themselves | Default |
 
 ## Open questions
 
@@ -385,6 +387,9 @@ Newest first.
 
 ### 2026-12-18
 
+- Barcode photos: "Photograph the barcode" opens the phone's camera, the server reads the barcode
+  and the lookup goes on as if it had been typed. Tested with generated, tilted and blurred photos
+  up to 27 megapixels; a real box on real phones is still to be tested.
 - BGDB import: title search, typed barcodes, the form filled in from BGDB, barcodes saved with the
   game, credits, limits and the lookups left this week. Tested against a fake BGDB; three real
   requests checked the format. The free token works (90 requests a minute, 1,500 a week, 250 game
