@@ -252,6 +252,11 @@ def test_levels_start_unrated_and_moving_a_slider_rates_them(page: Page, unique)
     page.keyboard.press("ArrowRight")
     expect(luck.get_by_label("Not rated")).not_to_be_checked()
     page.keyboard.press("ArrowLeft")  # back to 0: rated "not at all"
+    planning = page.get_by_role("group", name="Planning")
+    planning.get_by_role("slider").focus()
+    page.keyboard.press("Home")  # stays at 0, but counts as rating it
+    expect(planning.get_by_label("Not rated")).not_to_be_checked()
+    planning.get_by_label("Not rated").check()
     expect(luck.get_by_role("slider")).to_have_attribute("aria-valuetext", "Not at all")
     page.get_by_role("button", name="Save").click()
     expect(page).to_have_url(re.compile(r"/games/\d+$"))

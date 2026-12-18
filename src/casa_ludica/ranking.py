@@ -10,7 +10,7 @@ Traits come in two kinds:
 A player's match with a game (0 to 1):
 - Features: the player's scores weight the game's strengths; this part counts twice.
 - Levels: each preferred level counts once, fully when the game is at that level and nothing
-  when it is 5 away.
+  when it is 5 away. Levels the game wasn't rated for are skipped (D86).
 - A player without any of these matches every game by half.
 - Length: if the player has a preferred length, it counts for a fifth of the match.
 

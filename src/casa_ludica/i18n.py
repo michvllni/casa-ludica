@@ -363,8 +363,10 @@ TEXTS: dict[str, tuple[str, str]] = {
     "turn_right": ("Nach rechts drehen", "Turn right"),
     "undo_edits": ("Zuschnitt und Drehung zurücksetzen", "Undo cropping and turning"),
     "strengths_help": (
-        "Wie viel davon hat das Spiel? 0 = gar nichts, 5 = sehr viel.",
-        "How much of this does the game have? 0 = none at all, 5 = a lot.",
+        "Wie viel davon hat das Spiel? 0 = gar nichts, 5 = sehr viel. „Nicht bewertet“: zählt"
+        " für den Vorschlag weder dafür noch dagegen.",
+        "How much of this does the game have? 0 = none at all, 5 = a lot. “Not rated”: counts"
+        " neither for nor against the game in suggestions.",
     ),
     "not_at_all": ("Gar nicht", "Not at all"),
     "not_rated": ("Nicht bewertet", "Not rated"),

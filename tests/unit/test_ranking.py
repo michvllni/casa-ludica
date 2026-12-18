@@ -223,3 +223,9 @@ def test_levels_a_game_was_not_rated_for_are_skipped():
     assert match(calm_fan, rated) == match(calm_fan, unrated_luck) == 1
     # Unrated altogether: no opinion either way
     assert match(calm_fan, game("Unrated")) == 0.5
+
+
+def test_unrated_levels_are_never_too_much():
+    calm = Player(1, "Clara", {}, levels={"conflict": 0, "complexity": 1})
+    result = rank([calm], [game("Unrated")], Limits(players=2, max_complexity=2))
+    assert result[0].too_much == [] and result[0].fits

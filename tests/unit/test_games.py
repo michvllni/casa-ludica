@@ -300,3 +300,12 @@ def test_a_level_can_be_rated_zero_or_left_unrated(admin, device):
     # Unrated again: the value goes away
     admin.post("/admin/games/1", data={**GAME, "trait-1": "3", "unrated-1": "1"})
     assert "Luck" not in device().get("/games/1").text
+
+
+def test_a_refused_form_keeps_what_was_rated(admin):
+    form = admin.post(
+        "/admin/games", data={**GAME, "title": "", "trait-1": "0", "trait-2": "3", "unrated-2": "1"}
+    ).text
+    luck = re.search(r'name="unrated-1"[^>]*>', form)[0]
+    planning = re.search(r'name="unrated-2"[^>]*>', form)[0]
+    assert "checked" not in luck and "checked" in planning
