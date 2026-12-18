@@ -40,6 +40,11 @@ def test_admin_links_a_game_to_bgg(page: Page, unique):
     logo = powered.get_by_role("img", name="Powered by BGG")
     assert logo.evaluate("image => image.decode().then(() => image.naturalWidth)") == 200
     assert logo.bounding_box()["height"] >= 24
+    # Its lettering is dark, so in dark mode it sits on white
+    page.emulate_media(color_scheme="dark")
+    background = "element => getComputedStyle(element).backgroundColor"
+    assert powered.evaluate(background) == "rgb(255, 255, 255)"
+    page.emulate_media(color_scheme="light")
     page.check_width()
 
     # Unlinking takes all of it away again

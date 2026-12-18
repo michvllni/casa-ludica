@@ -381,7 +381,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .bgg-text { white-space: pre-line; }
 .bgg { margin-top: 2rem; }
 /* BGG's own logo, unchanged; dark text, so a light backing keeps it readable in dark mode */
-.credit .powered { display: inline-block; vertical-align: middle; line-height: 0; }
+.credit .powered { display: inline-block; vertical-align: middle; line-height: 0; padding: 0; }
 .credit .powered img { height: 2rem; width: auto; }
 @media (prefers-color-scheme: dark) {
   .credit .powered { background: #ffffff; border-radius: 0.3rem; }
