@@ -105,11 +105,15 @@ def no_page_problems(page):
     page.on(
         "response", lambda r: problems.append(f"{r.status} {r.url}") if r.status >= 500 else None
     )
-    # Leaving a lobby page cancels its live-update connection; that is expected
-    page.on(
-        "requestfailed",
-        lambda r: None if r.url.endswith("/events") else problems.append(f"failed: {r.url}"),
-    )
+
+    def failed(request):
+        # Leaving a page cancels its live-update connection and pictures still loading; a broken
+        # picture shows as an error response instead
+        if request.url.endswith("/events") or request.resource_type == "image":
+            return
+        problems.append(f"failed: {request.url} ({request.failure})")
+
+    page.on("requestfailed", failed)
     page.check_width = check_width
     yield
     check_width()
