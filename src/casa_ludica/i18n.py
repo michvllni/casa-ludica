@@ -258,6 +258,15 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Sprachabhängigkeit laut BGG-Community: {level} ({count} Stimmen)",
         "Language dependence, says the BGG community: {level} ({count} votes)",
     ),
+    "bgg_best_now": (
+        "Laut BGG-Community am besten mit genau so vielen Personen",
+        "Best with exactly this many players, says the BGG community",
+    ),
+    "bgg_text_heavy": (
+        "Viel Text im Spiel (laut BGG): Alle sollten die Sprache eures Exemplars lesen können.",
+        "Lots of text in the game (according to BGG): everyone should read the language of your"
+        " copy.",
+    ),
     "language_level_1": ("kein Text im Spiel nötig", "no in-game text needed"),
     "language_level_2": ("wenig Text, leicht zu merken", "some text, easy to memorise"),
     "language_level_3": ("mittlerer Textanteil", "moderate in-game text"),

@@ -7,8 +7,8 @@ This file is the single place for project status. Update it in the same commit a
 
 **Last updated:** 2026-12-18
 **Current phase:** 3, BGDB, BGG and barcode scanning
-**Next step:** use BGG's best player count and language dependence in the ranking; switch BGG on
-when the token arrives; the guest route test from a laptop when one is at hand
+**Next step:** switch BGG on when the token arrives and check the first real answers; the guest
+route test from a laptop when one is at hand
 **Repository:** https://github.com/michvllni/casa-ludica
 
 ## Contents
@@ -105,9 +105,9 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
   from the BGG weight; admin can correct everything (BGDB part done: names and kind, complexity
   from BGDB's votes, D71; `bgg_id` is filled when a game is linked to BGG, D79. BGG's weight is
   shown next to the complexity in the admin form, not copied)
-- [ ] Ideas from the BGG data model (seen in richengo/Board-Games-Recommender, nothing reused): best player count
+- [x] Ideas from the BGG data model (seen in richengo/Board-Games-Recommender, nothing reused): best player count
   from the BGG community poll to sharpen the ranking; language dependence for English-only games
-  (both are shown on the game page; the ranking doesn't use them yet)
+  (D81: the best count gives a small gain, much text is noted on suggestions)
 - [x] Source credits and links in the interface (BGDB; BGG with "Powered by BGG", D80)
 - [x] Respect request limits; show a clear message when one is reached (D74)
 
@@ -376,6 +376,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D78 | 2026-12-18 | Barcodes can be scanned live from the camera, read in the page by zxing-wasm 3.1.9 (MIT, with zxing-cpp under Apache 2.0) in every browser, and not by the browser's own barcode reader. The reader (about 1 MB) is kept in this repo and only fetched when the camera is opened; the photo button stays as the fallback. This updates D75 | Michael asked for live scanning and whether it works in Firefox. Firefox and Safari have no barcode reader of their own; one reader everywhere reads the same as the server and is tested in Chromium, WebKit and (once) Firefox. Served from the app, never from a CDN | Michael (live scanning); reader by default |
 | D79 | 2026-12-18 | BGG data is kept apart: BGG's answer per game as received, its cover and small cover as received, and BGG's ids on tags. Lists show the small cover. Deleting all BGG data also clears it from the app's database backups. Nothing is copied into our own fields; pages show BGG's cover, minimum age and English description only where ours are missing, plus BGG's best player count and language dependence, always named as BGG's. The admin links a game by searching BGG by title (BGDB answers have no BGG id). Requests are spaced 5 seconds apart | Follows the BGG rules: data unchanged, credited, and deletable with one command; our own corrections always win. BGG asks not to burden its servers, and linking is rare | Default |
 | D80 | 2026-12-18 | BGG is credited on every page once any game is linked ("Some covers and details come from BoardGameGeek. Powered by BGG", linked to BGG), and on each linked game's page with a link to the game on BGG. A text credit stands in for the "Powered by BGG" logo until Michael provides the logo file | BGG's terms ask for both; BGG's pages refuse automated downloads, so the logo can't be fetched here | Default |
+| D81 | 2026-12-18 | In the ranking, a game BGG's community voted best for exactly the group's player count (at least 10 votes) gains 0.05, and the suggestion says so. Games BGG's language poll rates as text-heavy (extensive text, or unplayable in another language) are only noted on suggestions, not moved; there is no "little text" filter | The gain decides close calls without outweighing what players like. Nobody knows which language the copy on the shelf is in, so text alone shouldn't move a game; a filter for groups with guests who don't read the language can come if it is missed | Default |
 
 ## Open questions
 
@@ -408,6 +409,7 @@ Newest first.
   and details where ours are missing, credits, and one command that deletes all BGG data. It is
   switched off until the BGG token arrives; the first real answer will confirm the format.
   Version 0.4.0.
+- BGG's best player count and language poll in suggestions (D81).
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

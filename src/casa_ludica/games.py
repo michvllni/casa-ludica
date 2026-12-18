@@ -136,6 +136,7 @@ def ranking_games(database: sqlite3.Connection) -> list[ranking.Game]:
         " JOIN traits ON traits.id = trait_id"
     ):
         strengths.setdefault(row["game_id"], {})[row["slug"]] = ranking.FEATURE
+    from_bgg = bgg_data.ranking_facts(database)
 
     def build(row: sqlite3.Row, expansions: tuple[ranking.Game, ...] = ()) -> ranking.Game:
         return ranking.Game(
@@ -148,6 +149,8 @@ def ranking_games(database: sqlite3.Connection) -> list[ranking.Game]:
             min_age=row["min_age"],
             strengths=strengths.get(row["id"], {}),
             expansions=expansions,
+            best_players=from_bgg.get(row["id"], (frozenset(), False))[0],
+            text_heavy=from_bgg.get(row["id"], (frozenset(), False))[1],
         )
 
     rows = all_games(database)

@@ -9,6 +9,8 @@
     {% if suggested_names is defined and s.game.id in suggested_names %}<p class="suggested-by">{{ t('suggested_by', names=suggested_names[s.game.id]|join(', ')) }}</p>{% endif %}
     {% if s.played_recently %}<p class="hint">{{ t('played_recently', names=s.played_recently|names(players)) }}</p>{% endif %}
     {% if s.reasons %}<p>{{ t('because', traits=s.reasons|map('trait_name')|join(', ')) }}</p>{% endif %}
+    {% if s.best_count %}<p>{{ t('bgg_best_now') }}</p>{% endif %}
+    {% if s.game.text_heavy %}<p class="hint">{{ t('bgg_text_heavy') }}</p>{% endif %}
     {% for player_id, slug in s.disliked %}
     <p class="warning">{{ t('dislikes', name=players[player_id].name, trait=slug|trait_name) }}</p>
     {% endfor %}
