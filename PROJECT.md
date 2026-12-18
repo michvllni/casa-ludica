@@ -32,7 +32,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 | 3 | BGDB, BGG and barcode scanning | todo | 1; BGG token for the BGG part |
 | 4 | History and ratings | todo | 2 |
 | 5 | Deployment to the homelab | done, except the replacement check | 2 |
-| 6 | Guest Wi-Fi access | todo | 5, second network connection |
+| 6 | Guest Wi-Fi access | done, except the test from a guest phone | 5, Wi-Fi adapter |
 
 ### Phase 0: project setup
 
