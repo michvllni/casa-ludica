@@ -216,6 +216,39 @@ TEXTS: dict[str, tuple[str, str]] = {
     "photo": ("Foto der Schachtel (optional)", "Photo of the box (optional)"),
     "new_photo": ("Neues Foto (optional)", "New photo (optional)"),
     "remove_photo": ("Foto entfernen", "Remove photo"),
+    "edit_photo": ("Foto zuschneiden oder drehen", "Crop or turn the photo"),
+    "crop_hint": (
+        "Zieh den Rahmen oder seine Ecken, um zuzuschneiden. Gespeichert wird beim Speichern.",
+        "Drag the frame or its corners to crop. It is kept when you save.",
+    ),
+    "crop_size": (
+        # Filled in by the cover editor script, so the braces stay
+        "Ausschnitt: {{width}} % × {{height}} %",
+        "Cropped to {{width}} % × {{height}} %",
+    ),
+    "crop_area": (
+        "Ausschnitt; mit den Pfeiltasten verschieben",
+        "Crop area; move it with the arrow keys",
+    ),
+    "corner_nw": (
+        "Ecke oben links; mit den Pfeiltasten ziehen",
+        "Top left corner; drag with the arrow keys",
+    ),
+    "corner_ne": (
+        "Ecke oben rechts; mit den Pfeiltasten ziehen",
+        "Top right corner; drag with the arrow keys",
+    ),
+    "corner_sw": (
+        "Ecke unten links; mit den Pfeiltasten ziehen",
+        "Bottom left corner; drag with the arrow keys",
+    ),
+    "corner_se": (
+        "Ecke unten rechts; mit den Pfeiltasten ziehen",
+        "Bottom right corner; drag with the arrow keys",
+    ),
+    "turn_left": ("Nach links drehen", "Turn left"),
+    "turn_right": ("Nach rechts drehen", "Turn right"),
+    "undo_edits": ("Zuschnitt und Drehung zurücksetzen", "Undo cropping and turning"),
     "strengths_help": (
         "Wie viel davon hat das Spiel? 0 = gar nichts, 5 = sehr viel.",
         "How much of this does the game have? 0 = none at all, 5 = a lot.",

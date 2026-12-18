@@ -58,6 +58,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 - [x] Login rate limit for PINs
 - [x] Login rate limit for the admin password
 - [x] Admin: add, edit and remove games by hand, including an uploaded box photo
+- [x] Crop and turn the box photo, also later (D77)
 - [x] Admin: edit the trait list, including the explanations, which tags count for each feature, and tag cleanup
   (rename, merge, delete)
 - [x] Expansions attached to a base game
@@ -366,6 +367,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D74 | 2026-12-18 | BGDB answers are kept in memory: searches and unknown barcodes 5 minutes, games and known barcodes a day, at most 500. Over a limit, nothing is asked until BGDB's wait is over; the page says how long to wait and offers entry by hand | BGDB asks for this caching; reopening a form then costs no lookup | Default |
 | D75 | 2026-12-18 | Barcodes are scanned by taking a photo, which the server reads (zxing-cpp, Apache 2.0); no live video scanning for now | Safari on the iPhone can't read barcodes in the browser by itself; a reading library in the page would add about 1 MB of script. A photo works the same on every phone. On phones the button opens the camera directly, so an older photo can't be chosen; typing the digits covers that. One photo is read at a time. Live scanning can come later for browsers that read barcodes themselves | Default |
 | D76 | 2026-12-18 | Scanning is tested on a real Android phone only; Safari on iPhone is covered by the WebKit browser tests | Only the admin scans, and the house has no iPhone | Michael |
+| D77 | 2026-12-18 | Own box photos can be cropped and turned in the game form, when chosen and later; it happens in the browser, which then sends the edited picture. BGG covers are never cropped or turned | Phone photos are often sideways or show the table around the box. BGG's terms forbid editing its covers (see BGG rules); a BGG cover can be replaced with an own photo | Michael (cropping and turning); BGG part by the terms |
 
 ## Open questions
 
@@ -389,6 +391,8 @@ Newest first.
 
 ### 2026-12-18
 
+- Box photos can be cropped and turned (D77), by touch, mouse or keyboard. Tested in WebKit and
+  Chromium on phone and desktop screens. Version 0.3.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

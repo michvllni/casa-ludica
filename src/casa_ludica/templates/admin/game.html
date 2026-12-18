@@ -34,11 +34,27 @@
     {% endif %}
     {% if game and game.cover %}
     <img class="cover" src="/covers/{{ game.cover }}" alt="">
+    <button type="button" class="secondary" data-edit-cover="/covers/{{ game.cover }}" hidden>{{ t('edit_photo') }}</button>
     <label class="check"><input type="checkbox" name="remove_photo" value="1"> {{ t('remove_photo') }}</label>
     {% endif %}
     <label>{{ t('new_photo') if game and game.cover else t('photo') }}
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-too-large="{{ t('photo_too_large') }}">
     </label>
+    <div class="cover-editor" data-cover-editor data-size="{{ t('crop_size') }}" hidden>
+      <p class="hint">{{ t('crop_hint') }}</p>
+      <div class="stage">
+        <canvas></canvas>
+        <div class="frame" tabindex="0" role="group" aria-label="{{ t('crop_area') }}">
+          {% for corner in ('nw', 'ne', 'sw', 'se') %}<span class="corner {{ corner }}" data-corner="{{ corner }}" tabindex="0" role="button" aria-label="{{ t('corner_' + corner) }}"></span>{% endfor %}
+        </div>
+      </div>
+      <p class="hint" role="status" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" class="secondary" data-turn="-1">{{ t('turn_left') }}</button>
+        <button type="button" class="secondary" data-turn="1">{{ t('turn_right') }}</button>
+        <button type="button" class="secondary" data-undo>{{ t('undo_edits') }}</button>
+      </div>
+    </div>
     {% if photo_again %}<p class="field-error" role="alert">{{ t('error_photo_again') }}</p>{% endif %}
     {% if not game and values.get('ean') %}<p class="hint">{{ t('barcode_kept', ean=values.ean) }}</p>{% endif %}
     {% if barcodes %}
@@ -93,4 +109,5 @@
 </form>
 {% set slug = game.bgdb_slug if game else values.get('bgdb_slug') %}{% if slug or (game.bgdb_id if game else values.get('bgdb_id')) %}{% include "_bgdb_credit.html" %}{% endif %}
 <script src="/static/sliders.js" type="module"></script>
+<script src="/static/cover-editor.js" type="module"></script>
 {% endblock %}
