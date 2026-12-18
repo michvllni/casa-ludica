@@ -86,7 +86,12 @@ def _find_page(
             if not context["local"]:
                 shown, verified, problem = _suggestions(request, database, code)
                 context |= {"suggestions": shown, "verified": verified, "upc_error": problem}
-                if not shown:  # BGDB is the fallback when GameUPC is off or knows nothing
+                if verified and not shown[0]["owner"]:
+                    # GameUPC is sure: its name goes straight to BGDB's title search
+                    chosen = shown[0]["s"]
+                    context |= {"suggestions": [], "chosen": chosen, "query": chosen.name}
+                    context["hits"] = client.search(chosen.name, importer.LANGUAGE)
+                elif not shown:  # BGDB is the fallback when GameUPC is off or knows nothing
                     context["hits"] = client.barcode(code)
                     context["unknown_barcode"] = not context["hits"]
         elif query:
@@ -110,22 +115,6 @@ def _find_page(
         lookups_limit=client.lookups_limit,
         **context,
     )
-
-
-@router.get("/games/upc-picture")
-def upc_picture(request: Request, ean: Typed = "", bgg: Typed = "") -> Response:
-    """The small cover of one of GameUPC's suggestions, fetched by the server: BGG's rules allow
-    only server-side requests (PROJECT.md), and only pictures GameUPC suggested are fetched."""
-    found = request.app.state.gameupc.kept(ean) if bgg.isdecimal() and len(bgg) <= 9 else None
-    suggestion = found.find(int(bgg)) if found else None
-    if not suggestion or not suggestion.thumbnail:
-        return Response(status_code=404)
-    try:
-        picture, ending = request.app.state.bgg.image(suggestion.thumbnail)
-    except bgg.BggError:
-        return Response(status_code=404)
-    kind = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[ending]
-    return Response(picture, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/games/scan")

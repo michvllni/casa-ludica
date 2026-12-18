@@ -1,17 +1,19 @@
-"""Keeping a barcode's GameUPC match for a game: BGG's covers, and a vote for GameUPC (D89).
+"""Keeping a barcode's GameUPC match for a game, and a vote for GameUPC (D89).
 
-This runs after the page is answered, since BGG's picture server and GameUPC may be slow.
+With a BGG key the game is then linked to BGG through its API, which brings the cover (D91).
+This runs after the page is answered, since BGG and GameUPC may be slow.
 """
 
 import hashlib
 import logging
+import sqlite3
 import threading
 from collections.abc import Callable
 from contextlib import closing
 
 from fastapi import FastAPI
 
-from casa_ludica import bgg_data, db, gameupc
+from casa_ludica import bgg, bgg_data, db, gameupc
 
 log = logging.getLogger("uvicorn.error")
 
@@ -31,6 +33,17 @@ def keep(app: FastAPI, game_id: int, ean: str, bgg_id: int) -> None:
     app.state.run_later(lambda: _keep(app, game_id, ean, bgg_id))
 
 
+def _link(app: FastAPI, database: sqlite3.Connection, game_id: int, bgg_id: int) -> None:
+    """Links the game to the BGG game when BGG has a key and the game has no link yet."""
+    client: bgg.Client = app.state.bgg
+    if not client.enabled or bgg_data.linked(database, game_id) is not None:
+        return
+    try:
+        bgg_data.link(database, app.state.covers, client, game_id, bgg_id)
+    except bgg.BggError as error:  # e.g. another game holds it; the admin can link by hand
+        log.warning("BGG: linking game %s to %s failed (%s)", game_id, bgg_id, error.kind)
+
+
 def _keep(app: FastAPI, game_id: int, ean: str, bgg_id: int) -> None:
     client: gameupc.Client = app.state.gameupc
     try:
@@ -39,16 +52,9 @@ def _keep(app: FastAPI, game_id: int, ean: str, bgg_id: int) -> None:
         if suggestion is None:  # never trust a choice GameUPC didn't offer
             return
         with closing(db.connect(app.state.database)) as database:
-            kept = bgg_data.save_upc_match(
-                database,
-                app.state.covers,
-                app.state.bgg,
-                game_id,
-                ean,
-                bgg_id,
-                suggestion.image,
-                suggestion.thumbnail,
-            )
+            kept = bgg_data.save_upc_match(database, game_id, ean, bgg_id)
+            if kept:
+                _link(app, database, game_id, bgg_id)
         token = client.token
         if kept and token:
             client.vote(ean, bgg_id, voter_id(token))

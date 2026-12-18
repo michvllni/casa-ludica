@@ -18,7 +18,6 @@ import re
 import threading
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -34,7 +33,6 @@ MAX_ANSWER = 1024 * 1024
 KEEP_SECONDS = 30 * 60  # an answer is kept this long, so choosing a game asks no second time
 MAX_KEPT = 200
 MAX_SUGGESTIONS = 8
-PICTURE_HOSTS = ("cf.geekdo-images.com",)
 BARCODE = re.compile(r"[0-9]{8,14}")
 
 
@@ -51,8 +49,6 @@ class Suggestion:
     bgg_id: int
     name: str
     year: int | None
-    thumbnail: str | None  # links to BGG's picture server, or None
-    image: str | None
     confidence: int | None  # 0 to 100, for matches not verified yet
 
 
@@ -93,13 +89,6 @@ def _open(request: urllib.request.Request, timeout: float) -> Any:
     return _OPENER.open(request, timeout=timeout)
 
 
-def _picture(value: Any) -> str | None:
-    if not isinstance(value, str) or len(value) > 1000:
-        return None
-    parts = urllib.parse.urlsplit(value)
-    return value if parts.scheme == "https" and parts.hostname in PICTURE_HOSTS else None
-
-
 def _suggestion(item: Any) -> Suggestion | None:
     if not isinstance(item, dict):
         return None
@@ -126,8 +115,6 @@ def _suggestion(item: Any) -> Suggestion | None:
         bgg_id=bgg_id,
         name=name,
         year=year or None,
-        thumbnail=_picture(item.get("thumbnail_url")),
-        image=_picture(item.get("image_url")),
         confidence=confidence,
     )
 

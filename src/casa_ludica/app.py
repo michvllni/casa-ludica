@@ -20,6 +20,7 @@ from casa_ludica import (
     bgdb,
     bgg,
     bgg_admin,
+    bgg_data,
     db,
     finder,
     games,
@@ -72,6 +73,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         lobbies.remove_old_guests(connection)
     covers = data_dir / "covers"
     covers.mkdir(exist_ok=True)
+    bgg_data.forget_upc_pictures(covers)
 
     app = FastAPI(
         title="Casa Ludica",

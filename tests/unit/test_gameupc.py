@@ -141,15 +141,11 @@ def test_suggestions_are_read_carefully():
         (300580, "Wingspan: Oceania"),
         (9, "Elsewhere"),
     ]
-    wings, oceania, elsewhere = found.suggestions
-    assert (wings.year, wings.confidence, wings.image, wings.thumbnail) == (
-        2019,
-        66,
-        PICTURE,
-        SMALL,
-    )
-    assert oceania.confidence == 100 and oceania.image is None
-    assert elsewhere.thumbnail is None  # only BGG's picture server
+    wings, oceania, _ = found.suggestions
+    assert (wings.year, wings.confidence) == (2019, 66)
+    assert oceania.confidence == 100
+    # GameUPC's links to BGG's pictures are not kept: covers come from BGG's API (D91)
+    assert not hasattr(wings, "thumbnail") and not hasattr(wings, "image")
     request = fake.requests[0]
     assert request.full_url == f"https://gameupc.test/v1/upc/{UPC_EAN}?search_mode=quality"
     assert request.get_header("X-api-key") == KEY
@@ -205,11 +201,12 @@ def test_a_vote_names_the_app_but_not_the_key():
 
 @pytest.fixture
 def upc(app):
-    """GameUPC with a key, BGDB and BGG's picture server faked, slow work done at once."""
+    """GameUPC with a key and BGG without one, both faked; slow work done at once."""
     fake = FakeGameUpc()
     app.state.gameupc = upc_client(fake)
     app.state.run_later = lambda work: work()
-    app.state.bgg = bgg_client(FakeBgg(), token=None)  # pictures need no BGG key
+    app.state.bgg_fake = FakeBgg()
+    app.state.bgg = bgg_client(app.state.bgg_fake, token=None)
     return fake
 
 
@@ -228,12 +225,7 @@ def test_gameupc_comes_first_and_bgdb_is_not_asked(app, admin, upc):
     bgdb = use_fake_bgdb(app, FakeBgdb())
     page = admin.get("/admin/games/find", params={"ean": UPC_EAN}).text
     assert "Suggestions from GameUPC" in page and "66% sure" in page
-    # BGG's small cover comes through the server (BGG rules: server-side requests only)
-    picture = f"/admin/games/upc-picture?ean={UPC_EAN}&amp;bgg={WINGS}"
-    assert f'src="{picture}"' in page and "cf.geekdo-images.com" not in page
-    shown = admin.get(picture.replace("&amp;", "&"))
-    assert shown.status_code == 200 and shown.headers["content-type"] == "image/jpeg"
-    assert admin.get(f"/admin/games/upc-picture?ean={UPC_EAN}&bgg=13").status_code == 404
+    assert "cf.geekdo-images.com" not in page and "upc-thumb" not in page
     assert f"/admin/games/find?q=Wingspan&amp;ean={UPC_EAN}&amp;bgg={WINGS}" in page
     assert "Barcode matches from" in page
     assert bgdb.requests == []
@@ -262,7 +254,7 @@ def test_without_a_key_gameupc_is_never_asked(app, admin):
     assert "Castle Builders" in page and fake.requests == [] and len(bgdb.requests) == 1
 
 
-def test_a_chosen_suggestion_becomes_a_game_with_bggs_cover(app, admin, upc, store, device):
+def test_a_chosen_suggestion_becomes_a_game_with_its_match(app, admin, upc, store, device):
     use_fake_bgdb(app, FakeBgdb())
     admin.get("/admin/games/find", params={"ean": UPC_EAN})
     chosen = admin.get(
@@ -274,24 +266,38 @@ def test_a_chosen_suggestion_becomes_a_game_with_bggs_cover(app, admin, upc, sto
     form = admin.get(by_hand.replace("&amp;", "&"))
     values = form_values(form.text)
     assert values["upc_bgg_id"] == str(WINGS) and values["title"] == "Wingspan"
-    assert "the cover from BoardGameGeek found for the barcode" in form.text
 
     saved = new_game(admin, title="Wingspan", ean=UPC_EAN, upc_bgg_id=str(WINGS))
     game_id = int(saved.url.path.rsplit("/", 1)[1])
     match = store.execute("SELECT * FROM upc_matches WHERE game_id = ?", (game_id,)).fetchone()
-    assert match["bgg_id"] == WINGS
-    assert (app.state.covers / match["cover"]).is_file()
-    assert (app.state.covers / match["thumbnail"]).is_file()
-    assert match["cover"].startswith("bgg/upc-")
+    assert (match["bgg_id"], match["ean"]) == (WINGS, UPC_EAN)
     assert len(upc.asked("POST")) == 1  # the choice is a vote for GameUPC
-    # Every page shows the cover where the game has no photo of its own, and credits BGG
-    guest = device()
-    assert f'src="/covers/{match["cover"]}"' in guest.get(f"/games/{game_id}").text
-    games_page = guest.get("/games").text
-    assert f"/covers/{match['thumbnail']}" in games_page and "Powered by BGG" in games_page
-    assert "found through the barcode" in admin.get(f"/admin/games/{game_id}").text
+    # No pictures from GameUPC's suggestion; without a BGG key nothing is asked of BGG (D91)
+    assert app.state.bgg_fake.requests == []
+    assert not (app.state.covers / "bgg").exists()
+    form = admin.get(f"/admin/games/{game_id}").text
+    assert f"boardgamegeek.com/boardgame/{WINGS}" in form
+    assert "With a BGG key, the game is linked to it and gets its cover." in form
+    assert "Barcodes powered by" in device().get("/games").text
     # The next scan of the barcode finds the game in the collection
     assert "Wingspan" in admin.get("/admin/games/find", params={"ean": UPC_EAN}).text
+
+
+def test_with_a_bgg_key_the_match_links_the_game_through_bggs_api(app, admin, upc, store, device):
+    upc.answers[EAN] = {
+        "bgg_info_status": "verified",
+        "bgg_info": [{"id": CASTLE_BGG_ID, "name": "Castle Builders"}],
+    }
+    app.state.bgg = bgg_client(app.state.bgg_fake)
+    form = admin.get("/admin/games/new", params={"ean": EAN, "bgg": CASTLE_BGG_ID}).text
+    assert "After saving, the game is linked to BoardGameGeek" in form
+    saved = new_game(admin, title="Castle", ean=EAN, upc_bgg_id=str(CASTLE_BGG_ID))
+    game_id = int(saved.url.path.rsplit("/", 1)[1])
+    link = store.execute("SELECT * FROM bgg_games WHERE game_id = ?", (game_id,)).fetchone()
+    assert link["bgg_id"] == CASTLE_BGG_ID and (app.state.covers / link["cover"]).is_file()
+    assert any("/thing" in r.full_url for r in app.state.bgg_fake.requests)
+    assert f'src="/covers/{link["cover"]}"' in device().get(f"/games/{game_id}").text
+    assert "GameUPC matched the barcode" not in admin.get(f"/admin/games/{game_id}").text
 
 
 def test_a_choice_gameupc_didnt_offer_is_not_kept(app, admin, upc, store):
@@ -315,23 +321,13 @@ def test_a_barcode_saved_for_a_game_in_the_collection_keeps_the_match(app, admin
     assert f'href="/games/{game_id}">Already in the collection' in page
 
 
-def test_own_photos_and_bgg_links_win_over_the_match(app, admin, upc, store, device):
-    saved = new_game(admin, title="Wingspan", ean=UPC_EAN, upc_bgg_id=str(WINGS))
-    game_id = int(saved.url.path.rsplit("/", 1)[1])
-    store.execute("UPDATE games SET cover = 'own.jpg' WHERE id = ?", (game_id,))
-    store.commit()
-    assert 'src="/covers/own.jpg"' in device().get(f"/games/{game_id}").text
-
-
 def test_deleting_the_game_or_all_bgg_data_removes_the_match(app, admin, upc, store):
     first = new_game(admin, title="Wingspan", ean=UPC_EAN, upc_bgg_id=str(WINGS))
     first_id = int(first.url.path.rsplit("/", 1)[1])
-    covers = sorted(p.name for p in (app.state.covers / "bgg").iterdir())
-    assert len(covers) == 2 and not any(name.endswith(".part") for name in covers)
+    assert store.execute("SELECT count(*) FROM upc_matches").fetchone()[0] == 1
     admin.post(f"/admin/games/{first_id}/delete")
-    assert list((app.state.covers / "bgg").iterdir()) == []
+    assert store.execute("SELECT count(*) FROM upc_matches").fetchone()[0] == 0
 
-    upc.answers[EAN]["bgg_info"][0]["thumbnail_url"] = SMALL
     second = new_game(admin, title="Castle", ean=EAN, upc_bgg_id="13")
     assert second.status_code == 200
     assert store.execute("SELECT count(*) FROM upc_matches").fetchone()[0] == 1
@@ -342,9 +338,19 @@ def test_deleting_the_game_or_all_bgg_data_removes_the_match(app, admin, upc, st
         assert copy.execute("SELECT count(*) FROM upc_matches").fetchone()[0] == 1
     bgg_data.delete_all(store, app.state.covers, backups)
     assert store.execute("SELECT count(*) FROM upc_matches").fetchone()[0] == 0
-    assert not (app.state.covers / "bgg").exists()
     with closing(sqlite3.connect(backups / "casa-ludica-2026-01-01.db")) as copy:
         assert copy.execute("SELECT count(*) FROM upc_matches").fetchone()[0] == 0
+
+
+def test_pictures_from_0_7_0_are_removed_on_start(tmp_path):
+    from casa_ludica.app import create_app
+
+    covers = tmp_path / "covers" / "bgg"
+    covers.mkdir(parents=True)
+    (covers / "upc-1-abcd1234.jpg").write_bytes(b"x")
+    (covers / "900001.jpg").write_bytes(b"x")
+    create_app(tmp_path)
+    assert sorted(p.name for p in covers.iterdir()) == ["900001.jpg"]
 
 
 def test_the_key_can_be_saved_in_the_admin_area(app, admin):
@@ -364,6 +370,25 @@ def test_the_migration_keeps_saved_keys(tmp_path):
     with closing(db.connect(path)) as new:
         assert new.execute("SELECT token FROM api_tokens").fetchone()[0] == "kept-key-123"
         new.execute("INSERT INTO api_tokens (service, token) VALUES ('gameupc', 'upc-key-123')")
+
+
+def test_matches_keep_only_the_bgg_id_after_0_7_0(tmp_path):
+    path = tmp_path / "old.db"
+    db.migrate(path, _until(21, tmp_path))
+    with closing(sqlite3.connect(path)) as old:
+        old.execute(
+            "INSERT INTO games (id, title, min_players, max_players, min_minutes, max_minutes)"
+            " VALUES (1, 'Wingspan', 1, 5, 40, 70)"
+        )
+        old.execute(
+            "INSERT INTO upc_matches (game_id, bgg_id, ean, cover, thumbnail)"
+            " VALUES (1, 266192, '4002051690359', 'bgg/upc-1-ab.jpg', NULL)"
+        )
+        old.commit()
+    db.migrate(path)
+    with closing(db.connect(path)) as new:
+        row = new.execute("SELECT * FROM upc_matches").fetchone()
+        assert dict(row) == {"game_id": 1, "bgg_id": 266192, "ean": "4002051690359"}
 
 
 def _until(version, tmp_path):
@@ -448,34 +473,22 @@ def _form(admin, game_id, **extra):
 
 
 def test_a_wrong_match_can_be_removed(app, admin, upc, store):
-    game_id, match = _game_with_match(admin, store)
-    assert "Wrong game: remove this cover and match" in admin.get(f"/admin/games/{game_id}").text
+    game_id, _ = _game_with_match(admin, store)
+    assert "Wrong game: remove this match" in admin.get(f"/admin/games/{game_id}").text
     _form(admin, game_id, remove_upc_match="1")
     assert store.execute("SELECT count(*) FROM upc_matches").fetchone()[0] == 0
-    assert not (app.state.covers / match["cover"]).exists()
     assert store.execute("SELECT count(*) FROM barcodes").fetchone()[0] == 1  # stays
 
 
 def test_removing_the_barcode_removes_its_match(app, admin, upc, store):
-    game_id, match = _game_with_match(admin, store)
+    game_id, _ = _game_with_match(admin, store)
     _form(admin, game_id, remove_barcode=UPC_EAN)
     assert store.execute("SELECT count(*) FROM upc_matches").fetchone()[0] == 0
-    assert not (app.state.covers / match["thumbnail"]).exists()
 
 
-def test_failed_pictures_keep_the_stored_ones(app, admin, upc, store):
-    game_id, match = _game_with_match(admin, store)
-    app.state.bgg = bgg_client(FakeBgg(pictures_fail=True), token=None)
-    admin.post("/admin/barcodes", data={"ean": UPC_EAN, "game_id": game_id, "bgg": WINGS})
-    again = store.execute("SELECT * FROM upc_matches WHERE game_id = ?", (game_id,)).fetchone()
-    assert (again["cover"], again["thumbnail"]) == (match["cover"], match["thumbnail"])
-    assert (app.state.covers / again["cover"]).is_file()
-
-
-def test_a_bgg_link_wins_over_the_match(app, admin, upc, store, device):
-    game_id, match = _game_with_match(admin, store)
-    app.state.bgg = bgg_client(FakeBgg())
-    admin.post(f"/admin/games/{game_id}/bgg", data={"bgg_id": CASTLE_BGG_ID})
-    page = device().get(f"/games/{game_id}").text
-    assert f"/covers/bgg/{CASTLE_BGG_ID}.jpg" in page and match["cover"] not in page
-    assert match["thumbnail"] not in device().get("/games").text
+def test_a_verified_match_searches_bgdb_by_its_name_at_once(app, admin, upc):
+    bgdb = use_fake_bgdb(app, FakeBgdb())
+    page = admin.get("/admin/games/find", params={"ean": EAN}).text
+    assert "Chosen: Castle Builders." in page and "Suggestions from GameUPC" not in page
+    assert any("Castle" in str(getattr(r, "full_url", r)) for r in bgdb.requests)
+    assert f"ean={EAN}&amp;bgg=13" in page  # adding from BGDB keeps the match

@@ -302,7 +302,7 @@ def _render_form(
         game=game,
         bgg_enabled=request.app.state.bgg.enabled,
         bgg_link=bgg_data.linked(database, game["id"]) if game else None,
-        upc_cover=bgg_data.upc_cover(database, game["id"]) if game else None,
+        upc_match=bgg_data.upc_match(database, game["id"]) if game else None,
         values=values,
         traits=games.all_traits(database),
         strengths=strengths,
@@ -523,9 +523,9 @@ def _save_game(
         delete_cover(old_cover, covers)
     # A match goes with its barcode (D89), and can be removed on its own
     for removed in removed_barcodes:
-        bgg_data.remove_upc_match(database, covers, game_id, removed)
+        bgg_data.remove_upc_match(database, game_id, removed)
     if game and text(form, "remove_upc_match"):
-        bgg_data.remove_upc_match(database, covers, game_id)
+        bgg_data.remove_upc_match(database, game_id)
     if ean and upc_bgg_id and owns_barcode:
         matches.keep(request.app, game_id, ean, int(upc_bgg_id))
     return redirect(f"/games/{game_id}")
@@ -557,9 +557,6 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
             bgg_cover = database.execute(
                 "SELECT cover, thumbnail FROM bgg_games WHERE game_id = ?", (game_id,)
             ).fetchone()
-            upc_cover = database.execute(
-                "SELECT cover, thumbnail FROM upc_matches WHERE game_id = ?", (game_id,)
-            ).fetchone()
             deleted = database.execute(
                 "DELETE FROM games WHERE id = ? RETURNING cover", (game_id,)
             ).fetchone()
@@ -569,7 +566,6 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
     if deleted:
         delete_cover(deleted["cover"], request.app.state.covers)
         bgg_data.forget_covers(request.app.state.covers, bgg_cover)
-        bgg_data.forget_covers(request.app.state.covers, upc_cover)
     return redirect("/games")
 
 

@@ -438,19 +438,22 @@ TEXTS: dict[str, tuple[str, str]] = {
         "GameUPC couldn't be reached; BGDB was searched instead.",
     ),
     "upc_credit": ("Barcode-Zuordnungen von", "Barcode matches from"),
-    "upc_cover_note": (
-        "Titelbild von BoardGameGeek, über den Barcode gefunden; ein eigenes Foto ersetzt es.",
-        "Cover from BoardGameGeek, found through the barcode; a photo of your own replaces it.",
+    "upc_match_note": (
+        "GameUPC hat den Barcode diesem Spiel zugeordnet:",
+        "GameUPC matched the barcode to",
+    ),
+    "upc_match_link_later": (
+        "Mit einem BGG-Schlüssel wird das Spiel damit verknüpft und bekommt sein Titelbild.",
+        "With a BGG key, the game is linked to it and gets its cover.",
     ),
     "upc_remove_match": (
-        "Falsches Spiel: Titelbild und Zuordnung entfernen",
-        "Wrong game: remove this cover and match",
+        "Falsches Spiel: Zuordnung entfernen",
+        "Wrong game: remove this match",
     ),
     "upc_cover_coming": (
-        "Ohne eigenes Foto bekommt das Spiel das Titelbild von BoardGameGeek, das zum Barcode"
-        " gefunden wurde.",
-        "Without a photo of your own, the game gets the cover from BoardGameGeek found for the"
-        " barcode.",
+        "Nach dem Speichern wird das Spiel mit BoardGameGeek verknüpft und bekommt dort sein"
+        " Titelbild.",
+        "After saving, the game is linked to BoardGameGeek and gets its cover from there.",
     ),
     "api_token_more": ("Wozu, und wie bekomme ich ihn?", "What for, and how to get one?"),
     "api_token_get": ("So bekommst du ihn:", "How to get one:"),
