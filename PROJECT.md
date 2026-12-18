@@ -7,7 +7,8 @@ This file is the single place for project status. Update it in the same commit a
 
 **Last updated:** 2026-12-18
 **Current phase:** 5 and 6, deployment and guest Wi-Fi (final checks)
-**Next step:** test from a guest phone, then phase 3 (BGDB now, BGG once the token arrives)
+**Next step:** check from the guest Wi-Fi that nothing else answers, then phase 3 (BGDB now, BGG
+once the token arrives)
 **Repository:** https://github.com/michvllni/casa-ludica
 
 ## Contents
@@ -137,13 +138,13 @@ repositories, not here.
   try to route through the server
 - [x] A separate reverse proxy for guests that only serves containers marked for guests (D67)
 - [x] A public DNS record points the app's name at the server's guest address (D65)
-- [ ] The router's own DNS lookups go to public DNS servers instead of the home DNS server, so
-  guests get the public record (D68)
+- [x] The router's own DNS lookups go to public DNS servers instead of the home DNS server, so
+  guests get the public record (D68); home devices still get the home address and ad blocking
 - [x] Casa Ludica deployed and marked for guests: through the guest proxy the app answers with a
   valid certificate, every other name is refused
-- [ ] Test from a guest phone: the app opens, and no other service or port on the server answers
-  (only a device on the guest Wi-Fi can show this; tests from the server itself bypass the
-  firewall)
+- [x] A phone on the guest Wi-Fi opens the app by name, with a valid certificate
+- [ ] From the guest Wi-Fi, no other service or port on the server answers (only a device on the
+  guest Wi-Fi can show this; tests from the server itself bypass the firewall)
 
 **Done when:** a guest phone reaches Casa Ludica and nothing else on the server.
 
@@ -374,6 +375,7 @@ Newest first.
 
 ### 2026-12-18
 
+- A phone on the guest Wi-Fi opens the app by name.
 - Guest phone test: the server is reachable from the guest Wi-Fi by address, but the name pointed
   guests to the home address, because the router passed lookups to the home DNS server. The router
   now asks public DNS servers (D68).
