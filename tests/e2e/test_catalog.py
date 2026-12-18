@@ -4,13 +4,37 @@ import re
 from PIL import Image
 from playwright.sync_api import Page, expect
 
+# The server allows 50 admin logins in 5 minutes, fewer than the browser tests need,
+# so the first test logs in with the form and the others reuse its session
+ADMIN_SESSIONS = {}
 
-def log_in(page: Page):
+
+def log_in_with_the_form(page: Page):
     page.goto("/")
     page.get_by_role("link", name="Admin").click()
     page.get_by_label("Password").fill("test-password")
     page.get_by_role("button", name="Log in").click()
     expect(page.get_by_role("button", name="Log out")).to_be_visible()
+
+
+def log_in(page: Page):
+    page.goto("/")
+    server = page.url
+    if server in ADMIN_SESSIONS:
+        page.context.add_cookies([ADMIN_SESSIONS[server]])
+        page.goto("/admin")
+    else:
+        log_in_with_the_form(page)
+        ADMIN_SESSIONS[server] = next(c for c in page.context.cookies() if c["name"] == "admin")
+    expect(page.get_by_role("button", name="Log out")).to_be_visible()
+
+
+def test_admin_logs_in_and_out(page: Page):
+    log_in_with_the_form(page)
+    page.get_by_role("button", name="Log out").click()
+    expect(page.get_by_role("link", name="Admin")).to_be_visible()
+    page.goto("/admin/games/new")
+    expect(page.get_by_label("Password")).to_be_visible()
 
 
 def photo():

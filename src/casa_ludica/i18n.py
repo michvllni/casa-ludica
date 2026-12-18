@@ -94,6 +94,26 @@ TEXTS: dict[str, tuple[str, str]] = {
     "barcode": ("Barcode (EAN)", "Barcode (EAN)"),
     "scan_barcode": ("Barcode fotografieren", "Photograph the barcode"),
     "scan_read": ("Foto lesen", "Read the photo"),
+    "scan_live": ("Barcode mit der Kamera scannen", "Scan the barcode with the camera"),
+    "scan_live_view": ("Kamerabild", "Camera picture"),
+    "scan_live_starting": ("Kamera wird geöffnet …", "Opening the camera …"),
+    "scan_live_looking": (
+        "Halte den Barcode ins Bild. Er wird erkannt, sobald er scharf ist.",
+        "Hold the barcode in view. It is read as soon as it is sharp.",
+    ),
+    # Filled in by the live scan script, so the braces stay
+    "scan_live_found": ("Barcode {{code}} erkannt", "Barcode {{code}} found"),
+    "scan_live_stop": ("Kamera schließen", "Close the camera"),
+    "camera_denied": (
+        "Der Zugriff auf die Kamera wurde nicht erlaubt. Fotografier den Barcode stattdessen, oder"
+        " tipp die Ziffern ein.",
+        "Camera access was not allowed. Photograph the barcode instead, or type the digits.",
+    ),
+    "camera_failed": (
+        "Die Kamera ließ sich nicht öffnen. Fotografier den Barcode stattdessen, oder tipp die"
+        " Ziffern ein.",
+        "The camera could not be opened. Photograph the barcode instead, or type the digits.",
+    ),
     "scan_hint": (
         "Die Kamera öffnet sich. Nimm den Barcode von nah und scharf auf, oder tipp die Ziffern"
         " unten ein.",

@@ -17,8 +17,6 @@ if (editor && photo) {
   let turn = 0; // quarter turns clockwise
   let crop = { x: 0, y: 0, w: 1, h: 1 }; // part of the turned picture, as fractions
   let edited = false;
-  let busy = false; // the edited picture is being made, or the form is on its way with it
-  let release = false; // lets our own submit through
 
   const turnedSize = (width, height) => (turn % 2 ? [height, width] : [width, height]);
 
@@ -174,22 +172,21 @@ if (editor && photo) {
   });
 
   // Saving: the edited picture replaces the chosen file, then the form is sent as usual
-  addEventListener("pageshow", () => {
-    busy = false;
-    release = false;
-  });
+  // A second tap on Save while the form is on its way is ignored, so nothing is saved twice
+  let submitted = false;
+  addEventListener("pageshow", () => { submitted = false; });
+  // If sending was stopped or failed, the page is still here: Save works again after a while
+  const again = () => setTimeout(() => { submitted = false; }, 10000);
   form.addEventListener("submit", (event) => {
-    if (release) {
-      release = false; // the form now leaves with the edited picture
+    if (submitted) {
+      event.preventDefault();
       return;
     }
-    if (busy) {
-      event.preventDefault(); // another tap on Save: the first one is still being handled
-      return;
-    }
-    if (!edited || !source || !form.checkValidity()) return;
-    event.preventDefault();
-    busy = true;
+    submitted = true;
+    again();
+    if (!edited || !source) return;
+    // The browser collects the form's values after this, so the edited picture goes along.
+    // toDataURL works right away; toBlob can wait long for an idle browser.
     const [width, height] = turnedSize(source.naturalWidth, source.naturalHeight);
     const area = { x: crop.x * width, y: crop.y * height, w: crop.w * width, h: crop.h * height };
     const scale = Math.min(1, MAX_SIDE / Math.max(area.w, area.h));
@@ -197,16 +194,12 @@ if (editor && photo) {
     result.width = Math.max(1, Math.round(area.w * scale));
     result.height = Math.max(1, Math.round(area.h * scale));
     draw(result, scale, area);
-    result.toBlob((blob) => {
-      // Without a picture (the browser ran out of memory), the photo is sent as it was chosen
-      if (blob) {
-        const files = new DataTransfer();
-        files.items.add(new File([blob], "cover.jpg", { type: "image/jpeg" }));
-        photo.files = files.files;
-        photo.setCustomValidity("");
-      }
-      release = true;
-      form.requestSubmit(event.submitter);
-    }, "image/jpeg", 0.92);
+    const url = result.toDataURL("image/jpeg", 0.92);
+    // Without a picture (the browser ran out of memory), the photo is sent as it was chosen
+    if (!url.startsWith("data:image/jpeg")) return;
+    const bytes = Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+    const files = new DataTransfer();
+    files.items.add(new File([bytes], "cover.jpg", { type: "image/jpeg" }));
+    photo.files = files.files;
   });
 }

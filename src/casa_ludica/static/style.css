@@ -369,5 +369,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 .cover-editor .sw { left: 0; bottom: 0; cursor: nesw-resize; }
 .cover-editor .se { right: 0; bottom: 0; cursor: nwse-resize; }
 
+/* Live barcode scanning */
+.live-scan { margin-bottom: 1rem; }
+.live-scan video { display: block; width: 100%; max-width: 32rem; max-height: 60vh; margin: 0.5rem 0; border-radius: 0.4rem; background: #000; object-fit: cover; }
+
 /* Buttons and links styled as buttons set their own display, which would show hidden ones */
 [hidden] { display: none !important; }
