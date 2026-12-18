@@ -7,8 +7,8 @@ This file is the single place for project status. Update it in the same commit a
 
 **Last updated:** 2026-12-18
 **Current phase:** 5 and 6, deployment and guest Wi-Fi (final checks)
-**Next step:** check from the guest Wi-Fi that nothing else answers, then phase 3 (BGDB now, BGG
-once the token arrives)
+**Next step:** phase 3 (BGDB now, BGG once the token arrives); the route test from a laptop when
+one is at hand
 **Repository:** https://github.com/michvllni/casa-ludica
 
 ## Contents
@@ -143,9 +143,9 @@ repositories, not here.
 - [x] Casa Ludica deployed and marked for guests: through the guest proxy the app answers with a
   valid certificate, every other name is refused
 - [x] A phone on the guest Wi-Fi opens the app by name, with a valid certificate
-- [ ] From the guest Wi-Fi, no other service or port on the server answers, also not through a
-  route via the server to its home address (only a device on the guest Wi-Fi can show this; tests
-  from the server itself bypass the firewall)
+- [x] From a phone on the guest Wi-Fi, other names and other ports on the server don't answer
+- [ ] From a laptop on the guest Wi-Fi with a route via the server to its home address, nothing
+  answers there either (the firewall is built for this, but a phone can't set such a route)
 
 **Done when:** a guest phone reaches Casa Ludica and nothing else on the server.
 
@@ -376,7 +376,8 @@ Newest first.
 
 ### 2026-12-18
 
-- A phone on the guest Wi-Fi opens the app by name, with a valid certificate.
+- A phone on the guest Wi-Fi opens the app by name, with a valid certificate; other names and
+  ports on the server don't answer from there.
 - Guest phone test: the server is reachable from the guest Wi-Fi by address, but the name pointed
   guests to the home address, because the router passed lookups to the home DNS server. The router
   now asks public DNS servers (D68).
