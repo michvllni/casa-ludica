@@ -176,14 +176,14 @@ PROFILES = [
     (
         "Ben",
         45,
-        {"dice": 4, "bluffing": 5},
+        {"dice": 4, "bluffing": 5, "conflict": 4},
         set(),
-        {"luck": 4, "conflict": 4, "fast": 4, "complexity": 1},
+        {"luck": 4, "fast": 4, "complexity": 1},
     ),
-    ("Clara", 60, {"cooperative": 5, "word-quiz": 4, "cards": 3}, set(), {"conflict": 0}),
+    ("Clara", 60, {"cooperative": 5, "word-quiz": 4, "cards": 3}, {"conflict"}, {}),
     ("David", 90, {"negotiation": 4, "board": 4, "dexterity": 2}, set(), {"planning": 3}),
     ("Emma", 30, {"cards": 4, "bluffing": 3}, {"dexterity"}, {"fast": 5, "luck": 2.5}),
-    ("Felix", None, {}, set(), {"theme": 3}),
+    ("Felix", None, {"theme": 3}, set(), {}),
 ]
 
 # Sample games use 0 to 5 for everything; a feature at 3 or more becomes its main BGG tag

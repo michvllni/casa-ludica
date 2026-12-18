@@ -134,11 +134,14 @@ def test_complexity_cannot_be_deleted(admin):
 
 
 def test_tags_rename_merge_and_delete(admin, device):
-    add(admin, title="A", new_tags="Dice rollling")  # typo, new tag 29
+    add(admin, title="A", new_tags="Dice rollling")  # typo, a new tag
     add(admin, title="B", tag="1")
     page = admin.get("/admin/tags").text
     assert "Dice rollling" in page and "1 game<" in page
-    admin.post("/admin/tags/29", data={"name": "Dice  Rolling"})  # merges into tag 1
+    typo = re.search(
+        r'action="/admin/tags/(\d+)">\s*<input name="name" value="Dice rollling"', page
+    )
+    admin.post(f"/admin/tags/{typo.group(1)}", data={"name": "Dice  Rolling"})  # merges into 1
     page = admin.get("/admin/tags?saved=merged").text
     assert "Merged." in page and "Dice rollling" not in page
     assert "Counts as: Dice" in device().get("/games/1").text
