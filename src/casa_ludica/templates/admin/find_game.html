@@ -33,6 +33,38 @@
 {% if local %}
 <p class="message" role="status">{{ t('barcode_known') }} <a href="/games/{{ local.id }}">{{ local.title }}</a></p>
 {% endif %}
+{% if suggestions %}
+<section class="stack" aria-labelledby="upc-heading">
+  <h2 id="upc-heading">{{ t('upc_verified') if verified else t('upc_suggestions') }}</h2>
+  {% if not verified %}<p class="hint">{{ t('upc_choose') }}</p>{% endif %}
+  <ul class="hits upc">
+    {% for entry in suggestions %}{% set s = entry.s %}
+    <li>
+      {% if s.thumbnail %}<img class="upc-thumb" src="/admin/games/upc-picture?ean={{ ean }}&amp;bgg={{ s.bgg_id }}" alt="" loading="lazy">{% endif %}
+      <span><strong>{{ s.name }}</strong>
+        <small class="facts">
+          {% if s.year %}<span>{{ s.year }}</span>{% endif %}
+          {% if not verified and s.confidence is not none %}<span>{{ t('upc_confidence', percent=s.confidence) }}</span>{% endif %}
+        </small>
+      </span>
+      {% if entry.owner %}
+      <span class="actions">
+        <a href="/games/{{ entry.owner.id }}">{{ t('in_collection') }}</a>
+        <form method="post" action="/admin/barcodes"><input type="hidden" name="ean" value="{{ ean }}"><input type="hidden" name="game_id" value="{{ entry.owner.id }}"><input type="hidden" name="bgg" value="{{ s.bgg_id }}"><button class="secondary">{{ t('save_barcode_here') }}</button></form>
+      </span>
+      {% else %}
+      <a class="button" href="/admin/games/find?q={{ s.name|urlencode }}&amp;ean={{ ean }}&amp;bgg={{ s.bgg_id }}" aria-label="{{ t('upc_this_one') }}: {{ s.name }}">{{ t('upc_this_one') }}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint">{{ t('upc_none_fits') }}</p>
+</section>
+{% endif %}
+{% if upc_error %}<p class="hint" role="status">{{ t('upc_failed_' + upc_error) }}</p>{% endif %}
+{% if chosen %}
+<p class="message upc-chosen" role="status">{% if chosen.thumbnail %}<img class="upc-thumb" src="/admin/games/upc-picture?ean={{ ean }}&amp;bgg={{ chosen.bgg_id }}" alt=""> {% endif %}{{ t('upc_chosen', name=chosen.name) }}</p>
+{% endif %}
 {% if unknown_barcode %}
 <p class="message" role="status">{{ t('barcode_unknown') }}</p>
 {% if collection %}
@@ -50,6 +82,7 @@
     <input name="q" type="search" value="{{ query }}" maxlength="100" autocomplete="off" enterkeyhint="search">
   </label>
   {% if ean %}<input type="hidden" name="ean" value="{{ ean }}">{% endif %}
+  {% if chosen %}<input type="hidden" name="bgg" value="{{ chosen.bgg_id }}">{% endif %}
   <button>{{ t('look_up') }}</button>
 </form>
 {% if ean and query and not unknown_barcode %}<p class="hint">{{ t('barcode_kept', ean=ean) }}</p>{% endif %}
@@ -70,19 +103,20 @@
     {% if hit.id in owned %}
     <span class="actions">
       <a href="/games/{{ owned[hit.id] }}">{{ t('in_collection') }}</a>
-      {% if ean %}<form method="post" action="/admin/barcodes"><input type="hidden" name="ean" value="{{ ean }}"><input type="hidden" name="game_id" value="{{ owned[hit.id] }}"><button class="secondary">{{ t('save_barcode_here') }}</button></form>{% endif %}
+      {% if ean %}<form method="post" action="/admin/barcodes"><input type="hidden" name="ean" value="{{ ean }}"><input type="hidden" name="game_id" value="{{ owned[hit.id] }}">{% if chosen %}<input type="hidden" name="bgg" value="{{ chosen.bgg_id }}">{% endif %}<button class="secondary">{{ t('save_barcode_here') }}</button></form>{% endif %}
     </span>
     {% else %}
-    <a class="button" href="/admin/games/new?bgdb_id={{ hit.id|urlencode }}{% if ean %}&amp;ean={{ ean }}{% endif %}" aria-label="{{ t('add_this') }}: {{ hit.name }}">{{ t('add_this') }}</a>
+    <a class="button" href="/admin/games/new?bgdb_id={{ hit.id|urlencode }}{% if ean %}&amp;ean={{ ean }}{% endif %}{% if chosen %}&amp;bgg={{ chosen.bgg_id }}{% endif %}" aria-label="{{ t('add_this') }}: {{ hit.name }}">{{ t('add_this') }}</a>
     {% endif %}
   </li>
   {% endfor %}
 </ul>
 {% elif not unknown_barcode %}<p>{{ t('no_hits') }}</p>{% endif %}
 {% endif %}
-<p><a href="/admin/games/new{% if ean %}?ean={{ ean }}{% endif %}">{{ t('add_by_hand') }}</a></p>
+<p><a href="/admin/games/new{% if ean %}?ean={{ ean }}{% if chosen %}&amp;bgg={{ chosen.bgg_id }}&amp;title={{ chosen.name|urlencode }}{% endif %}{% endif %}">{{ t('add_by_hand') }}</a></p>
 {% if lookups_left is not none %}<p class="hint">{{ t('lookups_left', left=lookups_left, limit=lookups_limit) }}</p>{% endif %}
 {% set slug = None %}{% include "_bgdb_credit.html" %}
+{% if suggestions or chosen %}<p class="hint credit">{{ t('upc_credit') }} <a href="https://gameupc.com" rel="noopener" target="_blank">GameUPC</a></p>{% endif %}
 <script src="/static/scan.js" type="module"></script>
 <script src="/static/live-scan.js" type="module"></script>
 {% endblock %}

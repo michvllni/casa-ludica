@@ -28,7 +28,8 @@ def create_key(page: Page) -> str:
 def test_admin_creates_an_api_key_that_feeds_a_game(page: Page, unique):
     log_in(page)
     page.get_by_role("link", name="API keys").click()
-    expect(page.get_by_text("In use: From the server settings")).to_have_count(1)  # BGG, in tests
+    # BGG and GameUPC, in tests
+    expect(page.get_by_text("In use: From the server settings")).to_have_count(2)
     page.check_width()
     key = create_key(page)
     assert len(key) > 30

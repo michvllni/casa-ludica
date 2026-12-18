@@ -210,6 +210,8 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Some covers and details come from BoardGameGeek.",
     ),
     "bgg_find": ("Auf BoardGameGeek suchen", "Find on BoardGameGeek"),
+    "credit_bgdb": ("Spieldaten von", "Game data powered by"),
+    "credit_gameupc": ("Barcodes über", "Barcodes powered by"),
     "bgg_find_help": (
         "Verknüpf „{title}“ mit dem passenden Spiel auf BoardGameGeek (BGG). Dann zeigt Casa Ludica"
         " BGGs Cover, wo du kein eigenes Foto hast, und Angaben wie die beste Spielerzahl. Deine"
@@ -398,6 +400,80 @@ TEXTS: dict[str, tuple[str, str]] = {
     "api_token_bgdb_hint": (
         "Optional: ohne Schlüssel gelten BGDBs niedrigere Grenzen.",
         "Optional: without a key, BGDB's lower limits apply.",
+    ),
+    "api_token_gameupc": ("GameUPC (Barcodes)", "GameUPC (barcodes)"),
+    "api_token_gameupc_hint": (
+        "Optional: Mit Schlüssel werden Barcodes zuerst bei GameUPC nachgeschlagen, dann bei"
+        " BGDB. GameUPCs öffentlicher Testschlüssel wird nicht verwendet.",
+        "Optional: with a key, barcodes are looked up at GameUPC first, then at BGDB. GameUPC's"
+        " public test key is not used.",
+    ),
+    "upc_verified": ("Dieser Barcode gehört zu", "This barcode belongs to"),
+    "upc_suggestions": ("Vorschläge von GameUPC", "Suggestions from GameUPC"),
+    "upc_choose": (
+        "Noch nicht bestätigt: Wähle das Spiel auf deiner Schachtel.",
+        "Not confirmed yet: choose the game on your box.",
+    ),
+    "upc_confidence": ("{percent} % sicher", "{percent}% sure"),
+    "upc_this_one": ("Dieses", "This one"),
+    "upc_none_fits": (
+        "Keins davon? Suche unten nach dem Titel.",
+        "None of these? Search for the title below.",
+    ),
+    "upc_chosen": (
+        "Gewählt: {name}. Wähle jetzt den Eintrag, aus dem die Angaben kommen sollen.",
+        "Chosen: {name}. Now choose the entry the details should come from.",
+    ),
+    "upc_failed_limit": (
+        "GameUPC hat heute genug Anfragen; es wurde bei BGDB gesucht.",
+        "GameUPC has had enough requests for today; BGDB was searched instead.",
+    ),
+    "upc_failed_refused": (
+        "GameUPC hat den Schlüssel abgelehnt; es wurde bei BGDB gesucht. Prüfe ihn unter"
+        " API-Schlüssel.",
+        "GameUPC refused the key; BGDB was searched instead. Check it under API keys.",
+    ),
+    "upc_failed_unavailable": (
+        "GameUPC war nicht erreichbar; es wurde bei BGDB gesucht.",
+        "GameUPC couldn't be reached; BGDB was searched instead.",
+    ),
+    "upc_credit": ("Barcode-Zuordnungen von", "Barcode matches from"),
+    "upc_cover_note": (
+        "Titelbild von BoardGameGeek, über den Barcode gefunden; ein eigenes Foto ersetzt es.",
+        "Cover from BoardGameGeek, found through the barcode; a photo of your own replaces it.",
+    ),
+    "upc_remove_match": (
+        "Falsches Spiel: Titelbild und Zuordnung entfernen",
+        "Wrong game: remove this cover and match",
+    ),
+    "upc_cover_coming": (
+        "Ohne eigenes Foto bekommt das Spiel das Titelbild von BoardGameGeek, das zum Barcode"
+        " gefunden wurde.",
+        "Without a photo of your own, the game gets the cover from BoardGameGeek found for the"
+        " barcode.",
+    ),
+    "api_token_more": ("Wozu, und wie bekomme ich ihn?", "What for, and how to get one?"),
+    "api_token_get": ("So bekommst du ihn:", "How to get one:"),
+    "api_token_gameupc_get": (
+        "GameUPC hat keine Anmeldung: Schreib eine E-Mail und bitte um einen Schlüssel für die"
+        " Produktionsdatenbank (v1), für eine kleine private App ohne kommerzielle Nutzung. Die"
+        " Adresse steht ganz unten auf gameupc.com.",
+        "GameUPC has no sign-up: write an email asking for a key for the production database"
+        " (v1), for a small private, non-commercial app. The address is at the very bottom of"
+        " gameupc.com.",
+    ),
+    "api_token_bgdb_get": (
+        "Lege auf theboardgamedb.com ein kostenloses Konto an und hol dir den Schlüssel dann"
+        " unter Konto → API:",
+        "Create a free account on theboardgamedb.com, then claim the key under Account → API:",
+    ),
+    "api_token_bgg_get": (
+        "Melde unter „Applications“ auf boardgamegeek.com eine Anwendung an (nicht kommerziell"
+        " ist kostenlos). Die Freigabe kann eine Woche oder länger dauern; danach erstellst du"
+        " dort unter „Tokens“ den Schlüssel.",
+        'Register an application under "Applications" on boardgamegeek.com (non-commercial use'
+        " is free). Approval can take a week or more; then create the key there under"
+        ' "Tokens".',
     ),
     "api_token_bgg": ("BoardGameGeek", "BoardGameGeek"),
     "api_token_bgg_hint": (

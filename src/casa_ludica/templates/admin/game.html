@@ -8,7 +8,7 @@
 {% if not game and values.get('bgdb_id') %}<p class="message" role="status">{{ t('imported_check') }}</p>{% endif %}
 <form data-sliders{% if error %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" method="post" enctype="multipart/form-data" action="/admin/games{% if game %}/{{ game.id }}{% endif %}">
   {% if not game %}
-  {% for field in ('bgdb_id', 'bgdb_slug', 'ean') if values.get(field) %}<input type="hidden" name="{{ field }}" value="{{ values[field] }}">{% endfor %}
+  {% for field in ('bgdb_id', 'bgdb_slug', 'ean', 'upc_bgg_id') if values.get(field) %}<input type="hidden" name="{{ field }}" value="{{ values[field] }}">{% endfor %}
   {% if category_tags %}<input type="hidden" name="category_tags" value="{{ category_tags }}">{% endif %}
   {% endif %}
   <div class="stack wide">
@@ -40,6 +40,12 @@
     {% if game and not game.cover and bgg_link and bgg_link.cover %}
     <img class="cover" src="/covers/{{ bgg_link.cover }}" alt="">
     <p class="hint">{{ t('bgg_cover_note') }}</p>
+    {% elif game and not game.cover and not bgg_link and upc_cover %}
+    <img class="cover" src="/covers/{{ upc_cover }}" alt="">
+    <p class="hint">{{ t('upc_cover_note') }}</p>
+    <label class="check"><input type="checkbox" name="remove_upc_match" value="1"> {{ t('upc_remove_match') }}</label>
+    {% elif not game and values.get('upc_bgg_id') %}
+    <p class="hint">{{ t('upc_cover_coming') }}</p>
     {% endif %}
     <label>{{ t('new_photo') if game and game.cover else t('photo') }}
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-too-large="{{ t('photo_too_large') }}">

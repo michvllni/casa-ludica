@@ -10,6 +10,8 @@ import uuid
 import pytest
 from fake_bgdb import serve_fake_bgdb
 from fake_bgg import serve_fake_bgg
+from fake_gameupc import KEY as GAMEUPC_KEY
+from fake_gameupc import serve_fake_gameupc
 
 
 @pytest.fixture(scope="session")
@@ -25,7 +27,13 @@ def fake_bgg():
 
 
 @pytest.fixture(scope="session")
-def base_url(tmp_path_factory, fake_bgdb, fake_bgg):
+def fake_gameupc():
+    with serve_fake_gameupc() as url:
+        yield url
+
+
+@pytest.fixture(scope="session")
+def base_url(tmp_path_factory, fake_bgdb, fake_bgg, fake_gameupc):
     """Run the real server on a free port with an empty database."""
     data_dir = tmp_path_factory.mktemp("data")
     log = data_dir / "server.log"
@@ -49,6 +57,10 @@ def base_url(tmp_path_factory, fake_bgdb, fake_bgg):
                 "CASA_LUDICA_BGG_URL": fake_bgg,
                 "CASA_LUDICA_BGG_TOKEN": "e2e-bgg-token",
                 "CASA_LUDICA_BGG_TOKEN_FILE": "",
+                # ... nor the real GameUPC
+                "CASA_LUDICA_GAMEUPC_URL": fake_gameupc,
+                "CASA_LUDICA_GAMEUPC_TOKEN": GAMEUPC_KEY,
+                "CASA_LUDICA_GAMEUPC_TOKEN_FILE": "",
             },
             stdout=output,
             stderr=subprocess.STDOUT,

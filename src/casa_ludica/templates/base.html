@@ -22,7 +22,11 @@
     {% block content %}{% endblock %}
   </main>
   <footer><a href="/games">{{ t('games') }}</a> <a href="/admin">{{ t('admin') }}</a>
-    {% if bgg_used %}<p class="hint credit">{{ t('bgg_some_data') }} <a class="powered" href="{{ bgg_site }}" rel="noopener" target="_blank"><img src="/static/powered-by-bgg.png" alt="Powered by BGG" width="200" height="59"></a></p>{% endif %}
+    <div class="credits">
+      <p class="hint credit">{{ t('credit_bgdb') }} <a href="https://theboardgamedb.com" rel="noopener" target="_blank">theboardgamedb.com</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noopener license" target="_blank">CC BY-NC 4.0</a>)</p>
+      {% if gameupc_used %}<p class="hint credit">{{ t('credit_gameupc') }} <a href="https://gameupc.com" rel="noopener" target="_blank">GameUPC</a></p>{% endif %}
+      {% if bgg_used %}<p class="hint credit">{{ t('bgg_some_data') }} <a class="powered" href="{{ bgg_site }}" rel="noopener" target="_blank"><img src="/static/powered-by-bgg.png" alt="Powered by BGG" width="200" height="59"></a></p>{% endif %}
+    </div>
   </footer>
 </body>
 </html>

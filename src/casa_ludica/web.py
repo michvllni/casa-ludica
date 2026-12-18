@@ -138,24 +138,37 @@ def text(form: FormData, field: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _bgg_covers(request: Request) -> tuple[dict[int, str], bool]:
-    """BGG's small covers by game, shown where a game has no photo of its own, and whether any game
-    has BGG data, which every page then credits (BGG rules in PROJECT.md)."""
+def _bgg_enabled(request: Request) -> bool:
+    client = getattr(request.app.state, "bgg", None)
+    return bool(client and client.enabled)
+
+
+def _bgg_covers(request: Request) -> tuple[dict[int, str], bool, bool]:
+    """BGG's small covers by game, shown where a game has no photo of its own; whether any game
+    has BGG data, which every page then credits (BGG rules in PROJECT.md); and whether a game
+    has a match from GameUPC (D89)."""
     try:
         with closing(db.connect(request.app.state.database)) as connection:
-            rows = connection.execute(
+            linked = connection.execute(
                 "SELECT game_id, coalesce(thumbnail, cover) AS small FROM bgg_games"
             ).fetchall()
+            # Covers that came through GameUPC, for games not linked to BGG
+            matched = connection.execute(
+                "SELECT game_id, coalesce(thumbnail, cover) AS small FROM upc_matches"
+                " WHERE game_id NOT IN (SELECT game_id FROM bgg_games)"
+            ).fetchall()
     except sqlite3.Error, AttributeError:  # no database yet
-        return {}, False
-    return {row["game_id"]: row["small"] for row in rows if row["small"]}, bool(rows)
+        return {}, False, False
+    small = {row["game_id"]: row["small"] for row in [*linked, *matched] if row["small"]}
+    return small, bool(linked) or any(row["small"] for row in matched), bool(matched)
 
 
 def render(request: Request, template: str, status: int = 200, **context: object) -> HTMLResponse:
     language = i18n.choose_language(
         request.cookies.get(LANGUAGE_COOKIE), request.headers.get("accept-language", "")
     )
-    bgg_covers, bgg_used = _bgg_covers(request)
+    bgg_covers, bgg_used, upc_matched = _bgg_covers(request)
+    upc = getattr(request.app.state, "gameupc", None)
     return templates.TemplateResponse(
         request,
         template,
@@ -165,7 +178,8 @@ def render(request: Request, template: str, status: int = 200, **context: object
             "number": i18n.number_formatter(language),
             "error": None,
             "bgg_covers": bgg_covers,
-            "bgg_used": bgg_used,
+            "bgg_used": bgg_used or _bgg_enabled(request),
+            "gameupc_used": upc_matched or bool(upc and upc.enabled),
             **context,
         },
         status_code=status,

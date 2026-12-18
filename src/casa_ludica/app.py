@@ -23,9 +23,11 @@ from casa_ludica import (
     db,
     finder,
     games,
+    gameupc,
     history,
     i18n,
     lobbies,
+    matches,
     profiles,
     suggest,
     traits_admin,
@@ -98,10 +100,18 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.admin_total_limiter = RateLimiter(attempts=50)
     app.state.api_limiter = RateLimiter(attempts=20)
     app.state.admin_password = _configured_admin_password()
-    app.state.server_tokens = {"bgdb": bgdb.configured_token(), "bgg": bgg.configured_token()}
+    app.state.server_tokens = {
+        "bgdb": bgdb.configured_token(),
+        "bgg": bgg.configured_token(),
+        "gameupc": gameupc.configured_token(),
+    }
     app.state.bgdb = bgdb.Client(os.environ.get("CASA_LUDICA_BGDB_URL") or bgdb.API)
     # Switched off without a token; then no page shows anything of BGG
     app.state.bgg = bgg.Client(os.environ.get("CASA_LUDICA_BGG_URL") or bgg.API)
+    # Barcodes go to GameUPC first, but only with an own key (D89)
+    app.state.gameupc = gameupc.Client(os.environ.get("CASA_LUDICA_GAMEUPC_URL") or gameupc.API)
+    # Slow work after a page is answered, such as fetching covers; tests run it at once
+    app.state.run_later = matches.run_in_background
     # A token saved in the admin area wins over the server's (D82)
     with closing(db.connect(database)) as connection:
         api_tokens.apply(app, connection)
