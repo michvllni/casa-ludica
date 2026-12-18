@@ -5,6 +5,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.parse
+from contextlib import closing
 from email.message import Message
 
 import pytest
@@ -573,5 +574,13 @@ def test_delete_all_also_removes_a_saved_bgg_key(app, store):
 
     api_tokens.save(store, "bgg", "bgg-key-4567")
     api_tokens.save(store, "bgdb", "bgdb-key-4567")
-    bgg_data.delete_all(store, app.state.covers, None)
+    backups = app.state.database.parent / "backups"
+    backups.mkdir(exist_ok=True)
+    store.execute(f"VACUUM INTO '{backups / 'now.db'}'")
+    with closing(sqlite3.connect(backups / "old.db")) as old:  # from before migration 16
+        old.execute("CREATE TABLE bgg_games (game_id INTEGER)")
+        old.execute("CREATE TABLE tags (bgg_id INTEGER)")
+    bgg_data.delete_all(store, app.state.covers, backups)
     assert api_tokens.saved(store) == {"bgdb": "bgdb-key-4567"}
+    with closing(sqlite3.connect(backups / "now.db")) as copy:
+        assert copy.execute("SELECT service FROM api_tokens").fetchall() == [("bgdb",)]

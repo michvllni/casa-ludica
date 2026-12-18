@@ -25,11 +25,22 @@ def save(database: sqlite3.Connection, service: str, token: str) -> None:
             " ON CONFLICT (service) DO UPDATE SET token = excluded.token",
             (service, token),
         )
+    _forget_old(database)
 
 
-def remove(database: sqlite3.Connection, service: str) -> None:
+def remove(database: sqlite3.Connection, service: str) -> bool:
+    """Whether a saved key was removed."""
     with database:
-        database.execute("DELETE FROM api_tokens WHERE service = ?", (service,))
+        removed = database.execute("DELETE FROM api_tokens WHERE service = ?", (service,)).rowcount
+    _forget_old(database)
+    return bool(removed)
+
+
+def _forget_old(database: sqlite3.Connection) -> None:
+    # A replaced or removed key would linger in the file's free space and in the write-ahead log,
+    # and so in the backups
+    database.execute("VACUUM")
+    database.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
 
 def source(app: FastAPI, database: sqlite3.Connection, service: str) -> str:

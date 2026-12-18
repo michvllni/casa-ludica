@@ -199,9 +199,9 @@ def save_token(request: Request, database: Database, form: Form, service: str) -
     if service not in api_tokens.SERVICES:
         raise HTTPException(404)
     if text(form, "action") == "remove":
-        api_tokens.remove(database, service)
+        removed = api_tokens.remove(database, service)
         api_tokens.apply(request.app, database)
-        return redirect("/admin/tokens?saved=removed")
+        return redirect("/admin/tokens?saved=removed" if removed else "/admin/tokens")
     token = text(form, "token").strip()
     if not api_tokens.TOKEN.fullmatch(token):
         return _tokens_page(request, database, status=422, bad_token=service)

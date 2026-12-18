@@ -252,3 +252,45 @@ def test_unusable_api_keys_are_refused(app, admin, store):
         assert "A key has 8 to 500 characters" in answer.text
     assert admin.post("/admin/tokens/other", data={"token": "abcdefgh1"}).status_code == 404
     assert api_tokens.saved(store) == {} and not app.state.bgg.enabled
+
+
+def test_a_refused_key_is_not_shown_and_other_sites_cant_set_keys(app, admin):
+    answer = admin.post("/admin/tokens/bgg", data={"token": "has space-secret"})
+    assert answer.status_code == 422 and "has space-secret" not in answer.text
+    answer = admin.post(
+        "/admin/tokens/bgg",
+        data={"token": "bgg-key-4567"},
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert answer.status_code == 403 and not app.state.bgg.enabled
+
+
+def test_a_new_key_ends_the_old_keys_limits(app):
+    from casa_ludica import bgdb, bgg
+
+    old = bgdb.Client("https://bgdb.test/v1", token="old-key-1234")
+    old._blocked_until = old.clock() + 999  # noqa: SLF001
+    old.lookups_left = 0
+    generation = old._generation  # noqa: SLF001
+    old.use_token("new-key-1234")
+    assert old.lookups_left is None and old._blocked_until == 0  # noqa: SLF001
+    # A late answer to a request made with the old key changes nothing
+    old._note_limits(  # noqa: SLF001
+        {"x-ratelimit-weekly-detail-remaining": "0", "x-ratelimit-weekly-detail-limit": "50"},
+        generation,
+    )
+    assert old.lookups_left is None
+    geek = bgg.Client(token="old-key-1234")
+    geek._blocked_until = geek.clock() + 999  # noqa: SLF001
+    geek.use_token("new-key-1234")
+    assert geek._blocked_until == 0  # noqa: SLF001
+
+
+def test_removed_keys_dont_linger_in_the_file(app, admin):
+    admin.post("/admin/tokens/bgg", data={"token": "linger-check-key-9876"})
+    admin.post("/admin/tokens/bgg", data={"action": "remove"})
+    for file in app.state.database.parent.glob(app.state.database.name + "*"):
+        assert b"linger-check-key-9876" not in file.read_bytes(), file
+    # Nothing saved: no "removed" message
+    page = admin.post("/admin/tokens/bgg", data={"action": "remove"}).text
+    assert "Saved key removed" not in page

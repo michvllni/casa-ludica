@@ -153,6 +153,7 @@ class Client:
     def use_token(self, token: str | None) -> None:
         with self._lock:
             self.token = token
+            self._blocked_until = 0.0
 
     def search(self, query: str) -> list[Hit]:
         query = " ".join(query.split())[:100]

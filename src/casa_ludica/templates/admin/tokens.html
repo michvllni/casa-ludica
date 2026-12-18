@@ -12,7 +12,7 @@
   <p class="hint">{{ t('api_token_' + service + '_hint') }}</p>
   <form class="stack" method="post" action="/admin/tokens/{{ service }}">
     <label>{{ t('api_token_new', service=t('api_token_' + service)) }}
-      <input name="token" type="password" required minlength="8" maxlength="500" autocomplete="off" spellcheck="false"{% if bad_token == service %} aria-invalid="true" aria-describedby="token-error-{{ service }}"{% endif %}>
+      <input name="token" type="password" required minlength="8" maxlength="500" autocomplete="new-password" spellcheck="false"{% if bad_token == service %} aria-invalid="true" aria-describedby="token-error-{{ service }}"{% endif %}>
     </label>
     {% if bad_token == service %}<p class="field-error" id="token-error-{{ service }}" role="alert">{{ t('error_api_token') }}</p>{% endif %}
     <div class="actions"><button>{{ t('save') }}</button></div>
