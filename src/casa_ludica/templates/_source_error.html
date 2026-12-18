@@ -1,0 +1,12 @@
+{# Says why BGDB couldn't answer; needs source_error #}
+{% if source_error %}
+{% set wait = source_error.wait_seconds or 0 %}
+<p class="message error" role="alert">
+{%- if source_error.kind == 'limit' -%}
+  {%- if not wait %}{{ t('bgdb_limit') }}
+  {%- elif wait < 7200 %}{{ t('bgdb_limit_minutes', count=[2, (wait / 60)|round(0, 'ceil')|int]|max) }}
+  {%- elif wait < 172800 %}{{ t('bgdb_limit_hours', count=(wait / 3600)|round(0, 'ceil')|int) }}
+  {%- else %}{{ t('bgdb_limit_days', count=(wait / 86400)|round(0, 'ceil')|int) }}{% endif -%}
+{%- else %}{{ t('bgdb_' + source_error.kind) }}{% endif -%}
+</p>
+{% endif %}

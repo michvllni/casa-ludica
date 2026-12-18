@@ -83,6 +83,93 @@ TEXTS: dict[str, tuple[str, str]] = {
     "games": ("Spiele", "Games"),
     "no_games": ("Noch keine Spiele vorhanden.", "No games yet."),
     "add_game": ("Spiel hinzufügen", "Add game"),
+    "find_game": ("Spiel hinzufügen", "Add a game"),
+    "find_help": (
+        "Gib den Barcode von der Schachtel ein oder such den Titel in The Board Game Database"
+        " (BGDB). Du prüfst die Angaben, bevor etwas gespeichert wird.",
+        "Type the barcode from the box, or search The Board Game Database (BGDB) by title."
+        " You check the details before anything is saved.",
+    ),
+    "search_title": ("Titel", "Title"),
+    "barcode": ("Barcode (EAN)", "Barcode (EAN)"),
+    "look_up": ("Suchen", "Look up"),
+    "add_by_hand": ("Ohne Suche von Hand eingeben", "Enter it by hand instead"),
+    "add_this": ("Übernehmen", "Add"),
+    "in_collection": ("Schon in der Sammlung", "Already in the collection"),
+    "expansion_short": ("Erweiterung", "Expansion"),
+    "no_hits": (
+        "BGDB kennt kein Spiel mit diesem Namen. Versuch einen anderen Namen oder gib es von"
+        " Hand ein.",
+        "BGDB knows no game by that name. Try another name, or enter it by hand.",
+    ),
+    "barcode_known": ("Dieser Barcode gehört zu", "This barcode belongs to"),
+    "barcode_unknown": (
+        "BGDB kennt diesen Barcode noch nicht. Such das Spiel über den Titel; der Barcode wird"
+        " mit dem Spiel gespeichert.",
+        "BGDB doesn't know this barcode yet. Search for the game by title; the barcode is saved"
+        " with the game.",
+    ),
+    "barcode_invalid": (
+        "Das ist kein gültiger Barcode. Ein EAN hat 13 Ziffern, ein UPC 12. Prüf die Ziffern"
+        " noch einmal.",
+        "That isn't a valid barcode. An EAN has 13 digits and a UPC 12. Check the digits again.",
+    ),
+    "barcode_kept": (
+        "Der Barcode {ean} wird mit dem Spiel gespeichert.",
+        "Barcode {ean} is saved with the game.",
+    ),
+    "barcode_for_collection": (
+        "Oder ist es ein Spiel aus der Sammlung?",
+        "Or is it a game from the collection?",
+    ),
+    "save_barcode": ("Barcode speichern", "Save barcode"),
+    "save_barcode_here": ("Barcode hier speichern", "Save the barcode here"),
+    "barcodes": ("Barcodes", "Barcodes"),
+    "remove_barcode": ("{ean} entfernen", "Remove {ean}"),
+    "lookups_left": (
+        "Noch {left} von {limit} Spiel-Abrufen bei BGDB diese Woche.",
+        "{left} of {limit} BGDB game lookups left this week.",
+    ),
+    "imported_check": (
+        "Aus BGDB übernommen. Prüf die Angaben, stell „Wie viel davon“ ein und speichere dann.",
+        "Filled in from BGDB. Check the details, set “How much of it”, then save.",
+    ),
+    "title_choices_hint": (
+        "BGDB kennt weitere Namen; tipp ins Feld, um einen auszuwählen.",
+        "BGDB knows other names too; type in the field to pick one.",
+    ),
+    "bgdb_limit": (
+        "BGDB nimmt gerade keine Anfragen mehr an. Versuch es später noch einmal oder gib das"
+        " Spiel von Hand ein.",
+        "BGDB isn't taking more requests right now. Try again later, or enter the game by hand.",
+    ),
+    "bgdb_limit_minutes": (
+        "BGDB nimmt gerade keine Anfragen mehr an. Versuch es in {count} Minuten noch einmal"
+        " oder gib das Spiel von Hand ein.",
+        "BGDB isn't taking more requests right now. Try again in {count} minutes, or enter the"
+        " game by hand.",
+    ),
+    "bgdb_limit_hours": (
+        "BGDB nimmt gerade keine Anfragen mehr an. Versuch es in {count} Stunden noch einmal"
+        " oder gib das Spiel von Hand ein.",
+        "BGDB isn't taking more requests right now. Try again in {count} hours, or enter the"
+        " game by hand.",
+    ),
+    "bgdb_limit_days": (
+        "Die Spiel-Abrufe bei BGDB für diese Woche sind aufgebraucht. Versuch es in {count}"
+        " Tagen noch einmal oder gib das Spiel von Hand ein.",
+        "This week's BGDB game lookups are used up. Try again in {count} days, or enter the"
+        " game by hand.",
+    ),
+    "bgdb_unavailable": (
+        "BGDB ist gerade nicht erreichbar. Versuch es später noch einmal oder gib das Spiel von"
+        " Hand ein.",
+        "BGDB can't be reached right now. Try again later, or enter the game by hand.",
+    ),
+    "bgdb_not_found": (
+        "BGDB hat dieses Spiel nicht mehr. Such es noch einmal oder gib es von Hand ein.",
+        "BGDB doesn't have this game any more. Search again, or enter it by hand.",
+    ),
     "edit": ("Bearbeiten", "Edit"),
     "delete": ("Löschen", "Delete"),
     "cancel": ("Abbrechen", "Cancel"),

@@ -13,7 +13,9 @@ from fastapi.staticfiles import StaticFiles
 from casa_ludica import (
     admin,
     backups,
+    bgdb,
     db,
+    finder,
     games,
     history,
     i18n,
@@ -77,6 +79,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.admin_limiter = RateLimiter()
     app.state.admin_total_limiter = RateLimiter(attempts=50)
     app.state.admin_password = _configured_admin_password()
+    app.state.bgdb = bgdb.Client(
+        os.environ.get("CASA_LUDICA_BGDB_URL") or bgdb.API, bgdb.configured_token()
+    )
     # How long one live-update connection stays open before the browser reconnects
     app.state.lobby_stream_seconds = 300
     app.state.setup_code = secrets.token_hex(4)
@@ -90,6 +95,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.include_router(lobbies.router)
     app.include_router(history.router)
     app.include_router(admin.public)
+    # Before the admin routes, whose /admin/games/{game_id} would take /admin/games/find
+    app.include_router(finder.router)
     app.include_router(admin.router)
     app.include_router(traits_admin.router)
 

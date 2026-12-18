@@ -84,6 +84,7 @@ def save_game(
     trait_strengths: dict[int, float],
     tag_ids: set[int] = frozenset(),
     new_tags: tuple[str, ...] = (),
+    category_tags: set[str] = frozenset(),
 ) -> int:
     """Insert or update a game, its levels and its tags. The caller commits."""
     if game_id is None:
@@ -106,8 +107,8 @@ def save_game(
     )
     # Tags typed in by the admin; the import fills in whether they are mechanics or categories
     database.executemany(
-        "INSERT INTO tags (name, kind) VALUES (?, 'mechanic') ON CONFLICT (name) DO NOTHING",
-        [(name,) for name in new_tags],
+        "INSERT INTO tags (name, kind) VALUES (?, ?) ON CONFLICT (name) DO NOTHING",
+        [(name, "category" if name in category_tags else "mechanic") for name in new_tags],
     )
     database.execute("DELETE FROM game_tags WHERE game_id = ?", (game_id,))
     database.executemany(

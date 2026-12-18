@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from starlette.datastructures import FormData, UploadFile
 
-from casa_ludica import games, lobbies
+from casa_ludica import bgdb, games, importer, lobbies
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, new_token, verify_secret
 from casa_ludica.web import (
@@ -36,6 +36,7 @@ NUMBER_FIELDS = {  # field: (lowest, highest)
 }
 
 RowId = Annotated[int, Path(ge=1, lt=2**63)]
+SOURCE_FIELDS = ("bgdb_id", "bgdb_slug")
 
 
 def _require_admin(is_admin: IsAdmin) -> None:
@@ -207,8 +208,22 @@ def _render_form(
     chosen_tags: set[int],
     **context: object,
 ) -> Response:
-    context = {"photo_again": False, "new_tags": "", **context}
+    context = {
+        "photo_again": False,
+        "new_tags": "",
+        "category_tags": "",
+        "title_choices": [],
+        "source_error": None,
+        **context,
+    }
     groups, other_tags = games.tag_groups(database)
+    barcodes = (
+        database.execute(
+            "SELECT ean FROM barcodes WHERE game_id = ? ORDER BY ean", (game["id"],)
+        ).fetchall()
+        if game
+        else []
+    )
     return render(
         request,
         "admin/game.html",
@@ -221,6 +236,7 @@ def _render_form(
         other_tags=other_tags,
         bases=_possible_bases(database, game["id"] if game else None),
         limits=NUMBER_FIELDS,
+        barcodes=[row["ean"] for row in barcodes],
         **context,
     )
 
@@ -231,9 +247,28 @@ def reopened_game_form() -> Response:
 
 
 @router.get("/games/new")
-def new_game(request: Request, database: Database) -> Response:
-    values = dict.fromkeys((*NUMBER_FIELDS, "title", "description_de", "description_en"), "")
-    return _render_form(request, database, None, {**values, "base_game_id": ""}, {}, set())
+def new_game(request: Request, database: Database, bgdb_id: str = "", ean: str = "") -> Response:
+    """An empty form, or one filled in from BGDB for the admin to check."""
+    values = dict.fromkeys((*NUMBER_FIELDS, *SOURCE_FIELDS, "title", "description_de"), "")
+    values |= {"description_en": "", "base_game_id": "", "ean": bgdb.valid_ean(ean) or ""}
+    if not bgdb_id:
+        return _render_form(request, database, None, values, {}, set())
+    try:
+        game = request.app.state.bgdb.game(bgdb_id, importer.LANGUAGE)
+    except bgdb.BgdbError as error:
+        return _render_form(request, database, None, values, {}, set(), source_error=error)
+    imported = importer.from_bgdb(database, game)
+    return _render_form(
+        request,
+        database,
+        None,
+        values | imported.values,
+        imported.strengths,
+        imported.chosen_tags,
+        new_tags="\n".join(imported.new_tags),
+        category_tags="\n".join(imported.category_tags),
+        title_choices=imported.title_choices,
+    )
 
 
 @router.get("/games/{game_id}")
@@ -270,6 +305,16 @@ def _save_game(
         field: text(form, field).strip().replace("\r\n", "\n")
         for field in (*NUMBER_FIELDS, "title", "description_de", "description_en", "base_game_id")
     }
+    # Only new games take their source and barcode from the form
+    sources = {field: text(form, field) for field in SOURCE_FIELDS} if not game else {}
+    if not all(bgdb.GAME_ID.fullmatch(value) for value in sources.values() if value):
+        sources = dict.fromkeys(sources, "")
+    values |= sources
+    ean = bgdb.valid_ean(text(form, "ean")) if not game else None
+    values["ean"] = ean or ""
+    removed_barcodes = {v for v in form.getlist("remove_barcode") if isinstance(v, str)}
+    category_text = text(form, "category_tags")
+    categories = _tag_names(category_text) or ()
     strengths = {}
     for trait in games.all_traits(database):
         strength = text(form, f"trait-{trait['id']}")
@@ -294,6 +339,7 @@ def _save_game(
             chosen_tags,
             status=422,
             new_tags=typed,
+            category_tags=category_text,
             error=error,
             photo_again=photo is not None,
         )
@@ -324,7 +370,8 @@ def _save_game(
         except CoverError:
             return failed("error_photo")
     remove_cover = bool(text(form, "remove_photo")) and not new_cover
-    row = {
+    row: dict[str, object] = {field: value or None for field, value in sources.items()}
+    row |= {
         "title": title,
         **numbers,
         "description_de": values["description_de"],
@@ -347,7 +394,22 @@ def _save_game(
             row["base_game_id"] = int(base) if base else None
             row["cover"] = None if remove_cover else new_cover or old_cover
             game_id = games.save_game(
-                database, game["id"] if game else None, row, strengths, chosen_tags, new_tags
+                database,
+                game["id"] if game else None,
+                row,
+                strengths,
+                chosen_tags,
+                new_tags,
+                category_tags=set(categories) & set(new_tags),
+            )
+            if ean:  # a barcode already saved for another game stays with that one
+                database.execute(
+                    "INSERT INTO barcodes (ean, game_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+                    (ean, game_id),
+                )
+            database.executemany(
+                "DELETE FROM barcodes WHERE ean = ? AND game_id = ?",
+                [(value, game_id) for value in removed_barcodes],
             )
     except BaseException as error:
         delete_cover(new_cover, covers)
