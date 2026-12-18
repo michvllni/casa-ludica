@@ -232,7 +232,8 @@ def test_odd_game_data_still_gives_a_form(admin, app):
         "players": [2],
         "playtime": "long",
         "credits": {"mechanics": "Dice", "categories": [None, {"name": "Ok"}]},
-        "complexity": {"average": float("nan"), "votes": 9},
+        "complexity": {"average": 10**400, "votes": 9},
+        "description": ["not", "text"],
         "relations": None,
         "kind": "expansion",
         "translated": True,
@@ -243,6 +244,7 @@ def test_odd_game_data_still_gives_a_form(admin, app):
     assert imported.values["title"] == "Odd Game"
     assert imported.new_tags == ["Ok"] and imported.strengths == {}
     assert imported.values["min_players"] == "" and imported.values["base_game_id"] == ""
+    assert imported.values["description_de"] == ""
 
 
 def test_editing_never_changes_the_source(admin, app):

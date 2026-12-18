@@ -1,6 +1,5 @@
 """Turns a BGDB game into the values of the game form, for the admin to check before saving."""
 
-import math
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
@@ -35,6 +34,10 @@ def _dict(value: Any) -> dict[str, Any]:
 
 def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
 
 
 def _usable_name(name: Any) -> bool:
@@ -78,8 +81,8 @@ def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
         "min_minutes": _number(min_minutes, 1, 1440),
         "max_minutes": _number(max_minutes, 1, 1440),
         "min_age": _number(game.get("minAge"), 0, 99),
-        "description_de": str(description_de)[:MAX_DESCRIPTION],
-        "description_en": str(description_en)[:MAX_DESCRIPTION],
+        "description_de": _text(description_de)[:MAX_DESCRIPTION],
+        "description_en": _text(description_en)[:MAX_DESCRIPTION],
         "base_game_id": _base_game(database, game),
         "bgdb_id": str(game.get("id") or ""),
         "bgdb_slug": str(game.get("slug") or ""),
@@ -110,7 +113,7 @@ def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
     if (
         trait
         and isinstance(average, int | float)
-        and math.isfinite(average)
+        and 0 <= average <= 5  # also refuses NaN and huge numbers
         and isinstance(votes, int)
         and votes >= MIN_COMPLEXITY_VOTES
     ):
