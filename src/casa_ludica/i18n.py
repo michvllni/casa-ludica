@@ -367,6 +367,7 @@ TEXTS: dict[str, tuple[str, str]] = {
         "How much of this does the game have? 0 = none at all, 5 = a lot.",
     ),
     "not_at_all": ("Gar nicht", "Not at all"),
+    "not_rated": ("Nicht bewertet", "Not rated"),
     "delete_game": ("„{title}“ löschen?", "Delete “{title}”?"),
     "cannot_undo": (
         "Das lässt sich nicht rückgängig machen.",

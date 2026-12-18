@@ -36,13 +36,13 @@ def cover_of(page):
 
 
 def test_add_game_and_show_it_to_everyone(admin, device):
-    response = add(admin, **{"trait-1": "2.5", "trait-2": "0"})
+    response = add(admin, **{"trait-1": "2.5", "trait-2": "1", "unrated-2": "1"})
     assert response.url.path == "/games/1"
     page = device().get("/games/1").text
     for expected in ("Catan", "3–4 players", "60–120 min", "age 10+", "Handeln und bauen."):
         assert expected in page
     assert "Luck" in page and "2.5 out of 5" in page
-    assert "Planning" not in page
+    assert "Planning" not in page  # "not rated" wins over the slider (D86)
     assert "/admin/games/1" not in page
     assert "/admin/games/1" in admin.get("/games/1").text
 
@@ -286,3 +286,17 @@ def test_unusable_new_tags_are_refused(admin, typed):
     assert response.status_code == 422
     assert "At most 20 new tags" in response.text
     assert 'value="1" checked>' in response.text
+
+
+def test_a_level_can_be_rated_zero_or_left_unrated(admin, device):
+    add(admin, **{"trait-1": "0", "trait-2": "0", "unrated-2": "1"})
+    page = device().get("/games/1").text
+    assert "Luck" in page and "0 out of 5" in page  # rated: not at all
+    assert "Planning" not in page
+    form = admin.get("/admin/games/1").text
+    luck = re.search(r'name="unrated-1"[^>]*>', form)[0]
+    planning = re.search(r'name="unrated-2"[^>]*>', form)[0]
+    assert "checked" not in luck and "checked" in planning
+    # Unrated again: the value goes away
+    admin.post("/admin/games/1", data={**GAME, "trait-1": "3", "unrated-1": "1"})
+    assert "Luck" not in device().get("/games/1").text

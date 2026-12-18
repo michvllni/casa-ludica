@@ -383,6 +383,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D83 | 2026-12-18 | A JSON API at `/api/v1` reads, adds and changes games, also from a BGDB id; Claude uses it to fill in games Michael names. One key, created in the admin area, shown once and kept only as a hash; replacing or turning it off ends the old one. Wrong keys are limited to 20 per 5 minutes per address. No deleting, covers or BGG linking through the API | Michael wants to hand over entering games. Deleting and pictures stay in the admin area, where they can be checked | Requested by Michael; scope is a Default |
 | D84 | 2026-12-18 | Two more levels: communication and creativity, since most game boxes rate them. Existing games get no value; like every level, a game without one counts as 0 for players who chose a preferred level, so they should be filled in (through the API) before players start using the new levels | Box ratings can be copied directly; the API fills them in for existing games | Requested by Michael; descriptions are a Default |
 | D85 | 2026-12-18 | Direct conflict and theme are features from tags instead of levels. Conflict: Take That (main), Player Elimination, Fighting. Theme: Thematic (main; not a BGG tag, set by the admin or the API), Storytelling, Narrative Choice / Paragraph, Adventure. Games rated 3 or more get the main tag; a player's preferred level becomes a liking of the same size, 0 becomes "no thanks" | Michael: game boxes never rate them, unlike communication and creativity. Tags say plainly whether a game has them | Requested by Michael; the tags are a Default |
+| D86 | 2026-12-18 | A game's level can be "not rated" (a checkbox next to its slider, ticked until the slider is moved), apart from 0, "not at all". The ranking skips levels a game wasn't rated for. Migration 20 removes the zeros saved so far, since the form used to save every untouched slider as 0 | Michael: a 0 the admin never chose must not count against a game; the form implied "not at all" for untouched sliders | Requested by Michael |
 
 ## Open questions
 
@@ -421,6 +422,7 @@ Newest first.
 - API keys can be entered in the admin area, with the server's setting as fallback (D82).
 - A JSON API for scripts (D83), and the levels communication and creativity (D84).
 - Direct conflict and theme became features from tags (D85).
+- 0.5.0 released. Levels a game wasn't rated for no longer count as 0 (D86), version 0.5.1.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

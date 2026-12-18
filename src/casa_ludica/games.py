@@ -259,10 +259,12 @@ def show_game(
     if not game:
         return redirect("/games")
     game_strengths = strengths(database, game_id)
+    # Levels show when rated, also at 0 ("not at all"); features only when present
     traits = [
         (trait, game_strengths[trait["id"]])
         for trait in all_traits(database)
-        if game_strengths.get(trait["id"])
+        if trait["id"] in game_strengths
+        and (trait["kind"] == "level" or game_strengths[trait["id"]])
     ]
     levels = [(trait, strength) for trait, strength in traits if trait["kind"] == "level"]
     tags = database.execute(
