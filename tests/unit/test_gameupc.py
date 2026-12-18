@@ -17,7 +17,7 @@ from test_bgg import FakeBgg, Response
 from test_bgg import client as bgg_client
 from test_import import form_values, use_fake_bgdb
 
-from casa_ludica import bgg_data, db, gameupc, matches
+from casa_ludica import bgg, bgg_data, db, gameupc, matches
 
 KEY = "upc-key-12345"
 UPC_EAN = "4002051690359"  # GameUPC suggests games for it; BGDB doesn't know it
@@ -277,7 +277,7 @@ def test_a_chosen_suggestion_becomes_a_game_with_its_match(app, admin, upc, stor
     assert not (app.state.covers / "bgg").exists()
     form = admin.get(f"/admin/games/{game_id}").text
     assert f"boardgamegeek.com/boardgame/{WINGS}" in form
-    assert "With a BGG key, the game is linked to it and gets its cover." in form
+    assert "With a BGG key, it can be linked here in one click" in form
     assert "Barcodes powered by" in device().get("/games").text
     # The next scan of the barcode finds the game in the collection
     assert "Wingspan" in admin.get("/admin/games/find", params={"ean": UPC_EAN}).text
@@ -290,7 +290,7 @@ def test_with_a_bgg_key_the_match_links_the_game_through_bggs_api(app, admin, up
     }
     app.state.bgg = bgg_client(app.state.bgg_fake)
     form = admin.get("/admin/games/new", params={"ean": EAN, "bgg": CASTLE_BGG_ID}).text
-    assert "After saving, the game is linked to BoardGameGeek" in form
+    assert "After saving, the game is linked to this BoardGameGeek game" in form
     saved = new_game(admin, title="Castle", ean=EAN, upc_bgg_id=str(CASTLE_BGG_ID))
     game_id = int(saved.url.path.rsplit("/", 1)[1])
     link = store.execute("SELECT * FROM bgg_games WHERE game_id = ?", (game_id,)).fetchone()
@@ -490,5 +490,77 @@ def test_a_verified_match_searches_bgdb_by_its_name_at_once(app, admin, upc):
     bgdb = use_fake_bgdb(app, FakeBgdb())
     page = admin.get("/admin/games/find", params={"ean": EAN}).text
     assert "Chosen: Castle Builders." in page and "Suggestions from GameUPC" not in page
-    assert any("Castle" in str(getattr(r, "full_url", r)) for r in bgdb.requests)
+    asked = [urllib.parse.urlsplit(r.full_url) for r in bgdb.requests]
+    assert [url.path for url in asked] == ["/v1/search"], asked
+    assert dict(urllib.parse.parse_qsl(asked[0].query))["q"] == "Castle Builders"
     assert f"ean={EAN}&amp;bgg=13" in page  # adding from BGDB keeps the match
+
+
+def test_a_verified_match_already_in_the_collection_is_shown_as_such(app, admin, upc, store):
+    use_fake_bgdb(app, FakeBgdb())
+    saved = new_game(admin, title="Castle")
+    game_id = int(saved.url.path.rsplit("/", 1)[1])
+    store.execute(
+        "INSERT INTO upc_matches (game_id, bgg_id, ean) VALUES (?, 13, '0000000000000')",
+        (game_id,),
+    )
+    store.commit()
+    page = admin.get("/admin/games/find", params={"ean": EAN}).text
+    assert f'href="/games/{game_id}">Already in the collection' in page
+    assert "Chosen:" not in page
+
+
+def _castle_match(upc, app):
+    upc.answers[EAN] = {
+        "bgg_info_status": "verified",
+        "bgg_info": [{"id": CASTLE_BGG_ID, "name": "Castle Builders"}],
+    }
+
+
+def test_a_match_kept_without_a_bgg_key_is_linked_in_one_click_later(app, admin, upc, store):
+    _castle_match(upc, app)
+    saved = new_game(admin, title="Castle", ean=EAN, upc_bgg_id=str(CASTLE_BGG_ID))
+    game_id = int(saved.url.path.rsplit("/", 1)[1])
+    assert "it can be linked here in one click" in admin.get(f"/admin/games/{game_id}").text
+    app.state.bgg = bgg_client(app.state.bgg_fake)  # the key arrives
+    form = admin.get(f"/admin/games/{game_id}").text
+    assert f"Link to this BGG game (#{CASTLE_BGG_ID})" in form
+    admin.post(f"/admin/games/{game_id}/bgg", data={"bgg_id": CASTLE_BGG_ID})
+    assert bgg_data.linked(store, game_id).bgg_id == CASTLE_BGG_ID
+
+
+def test_a_bgg_game_another_game_holds_is_not_taken(app, admin, upc, store):
+    _castle_match(upc, app)
+    app.state.bgg = bgg_client(app.state.bgg_fake)
+    first = new_game(admin, title="Castle")
+    first_id = int(first.url.path.rsplit("/", 1)[1])
+    admin.post(f"/admin/games/{first_id}/bgg", data={"bgg_id": CASTLE_BGG_ID})
+    second = new_game(admin, title="Castle again", ean=EAN, upc_bgg_id=str(CASTLE_BGG_ID))
+    second_id = int(second.url.path.rsplit("/", 1)[1])
+    assert bgg_data.linked(store, first_id).bgg_id == CASTLE_BGG_ID
+    assert bgg_data.linked(store, second_id) is None
+    assert store.execute("SELECT game_id FROM upc_matches").fetchone()[0] == second_id
+    assert len(upc.asked("POST")) == 1  # the vote still went out
+
+
+def test_a_game_linked_by_hand_keeps_its_link(app, admin, upc, store):
+    app.state.bgg = bgg_client(app.state.bgg_fake)
+    saved = new_game(admin, title="Castle")
+    game_id = int(saved.url.path.rsplit("/", 1)[1])
+    admin.post(f"/admin/games/{game_id}/bgg", data={"bgg_id": CASTLE_BGG_ID})
+    asked = len(app.state.bgg_fake.requests)
+    admin.post("/admin/barcodes", data={"ean": EAN, "game_id": game_id, "bgg": 13})
+    assert bgg_data.linked(store, game_id).bgg_id == CASTLE_BGG_ID
+    assert len(app.state.bgg_fake.requests) == asked  # BGG wasn't asked again
+
+
+def test_a_link_from_a_match_gone_meanwhile_stores_nothing(app, admin, upc, store):
+    """E.g. "delete all BGG data" ran while BGG was being asked."""
+    saved = new_game(admin, title="Castle")
+    game_id = int(saved.url.path.rsplit("/", 1)[1])
+    client = bgg_client(app.state.bgg_fake)
+    with pytest.raises(bgg.BggError) as error:
+        bgg_data.link(store, app.state.covers, client, game_id, CASTLE_BGG_ID, from_match=True)
+    assert error.value.kind == "changed"
+    assert bgg_data.linked(store, game_id) is None
+    assert list((app.state.covers / "bgg").iterdir()) == []

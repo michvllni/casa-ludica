@@ -443,17 +443,22 @@ TEXTS: dict[str, tuple[str, str]] = {
         "GameUPC matched the barcode to",
     ),
     "upc_match_link_later": (
-        "Mit einem BGG-Schlüssel wird das Spiel damit verknüpft und bekommt sein Titelbild.",
-        "With a BGG key, the game is linked to it and gets its cover.",
+        "Mit einem BGG-Schlüssel lässt es sich hier mit einem Klick verknüpfen, samt Titelbild.",
+        "With a BGG key, it can be linked here in one click, cover included.",
+    ),
+    "upc_link_match": (
+        "Mit diesem BGG-Spiel verknüpfen (#{id})",
+        "Link to this BGG game (#{id})",
     ),
     "upc_remove_match": (
         "Falsches Spiel: Zuordnung entfernen",
         "Wrong game: remove this match",
     ),
     "upc_cover_coming": (
-        "Nach dem Speichern wird das Spiel mit BoardGameGeek verknüpft und bekommt dort sein"
-        " Titelbild.",
-        "After saving, the game is linked to BoardGameGeek and gets its cover from there.",
+        "Nach dem Speichern wird das Spiel mit diesem BoardGameGeek-Spiel verknüpft, wenn es"
+        " noch frei ist.",
+        "After saving, the game is linked to this BoardGameGeek game, unless another game"
+        " already is.",
     ),
     "api_token_more": ("Wozu, und wie bekomme ich ihn?", "What for, and how to get one?"),
     "api_token_get": ("So bekommst du ihn:", "How to get one:"),

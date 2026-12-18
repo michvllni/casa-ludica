@@ -32,7 +32,9 @@ def test_a_barcode_found_by_gameupc_becomes_a_game(page: Page, unique):
     # The fake BGDB knows a game by that name, so its details can be used
     page.get_by_role("link", name=re.compile(rf"^Add: {name}")).click()
     expect(page).to_have_url(re.compile(rf"bgg={suggested_id(ean)}"))
-    expect(page.get_by_text("After saving, the game is linked to BoardGameGeek")).to_be_visible()
+    expect(
+        page.get_by_text("After saving, the game is linked to this BoardGameGeek game")
+    ).to_be_visible()
     page.get_by_role("button", name="Save").click()
     expect(page).to_have_url(re.compile(r"/games/\d+$"))
     game_page = page.url

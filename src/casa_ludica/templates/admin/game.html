@@ -142,6 +142,9 @@
   {% set bgg_id = bgg_link.bgg_id %}{% include "_bgg_credit.html" %}
   {% else %}
   <p class="hint">{{ t('bgg_not_linked') }}</p>
+  {% if upc_match %}
+  <form method="post" action="/admin/games/{{ game.id }}/bgg"><input type="hidden" name="bgg_id" value="{{ upc_match }}"><button>{{ t('upc_link_match', id=upc_match) }}</button></form>
+  {% endif %}
   <a class="button secondary" href="/admin/games/{{ game.id }}/bgg">{{ t('bgg_find') }}</a>
   {% endif %}
 </section>

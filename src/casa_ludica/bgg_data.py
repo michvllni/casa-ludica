@@ -163,12 +163,19 @@ def _fetch_picture(client: bgg.Client, url: str | None) -> tuple[bytes, str] | N
 
 
 def link(
-    database: sqlite3.Connection, covers_dir: Path, client: bgg.Client, game_id: int, bgg_id: int
+    database: sqlite3.Connection,
+    covers_dir: Path,
+    client: bgg.Client,
+    game_id: int,
+    bgg_id: int,
+    from_match: bool = False,
 ) -> None:
     """Fetches the BGG game and its covers and stores them for our game, replacing an older link.
 
     Raises BggError when BGG can't answer, or with kind "taken" when another game holds this BGG
-    game; then nothing changes.
+    game; then nothing changes. With from_match, the link is made only while the game still has
+    this GameUPC match and no BGG link, checked when it is stored (kind "changed" otherwise):
+    "delete all BGG data", a link by hand or a deleted game meanwhile win.
     """
     answer, game = client.game(bgg_id)
     pictures = {
@@ -195,6 +202,8 @@ def link(
             old = database.execute(
                 "SELECT bgg_id, cover, thumbnail FROM bgg_games WHERE game_id = ?", (game_id,)
             ).fetchone()
+            if from_match and (old is not None or upc_match(database, game_id) != bgg_id):
+                raise bgg.BggError("changed")
             other = owner(database, bgg_id)
             if other is not None and other != game_id:
                 raise bgg.BggError("taken")

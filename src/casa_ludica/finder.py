@@ -160,7 +160,7 @@ def save_barcode(request: Request, database: Database, form: Form) -> Response:
             (ean, int(game_id)),
         )
     owner = importer.game_with_barcode(database, ean)
-    # The game GameUPC suggested is noted for it, with BGG's cover (D89)
+    # The game GameUPC suggested is noted for it, and linked to BGG with a key (D89, D91)
     chosen = bgg_id.isdecimal() and len(bgg_id) <= 9 and int(bgg_id) > 0
     if owner and owner["id"] == int(game_id) and chosen and request.app.state.gameupc.enabled:
         matches.keep(request.app, owner["id"], ean, int(bgg_id))
