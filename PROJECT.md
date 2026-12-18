@@ -7,7 +7,7 @@ This file is the single place for project status. Update it in the same commit a
 
 **Last updated:** 2026-12-18
 **Current phase:** 3, BGDB, BGG and barcode scanning
-**Next step:** BGG once the token arrives (it can be built against sample data before); the guest
+**Next step:** BGG once the token arrives (it can be built against sample data before then); the guest
 route test from a laptop when one is at hand
 **Repository:** https://github.com/michvllni/casa-ludica
 
@@ -181,7 +181,7 @@ the server to its home address leads nowhere.
 | Database | SQLite, one file |
 | Live updates | Server-sent events |
 | Interface | Lightweight, mobile first, installable on the home screen |
-| Scanner | Bundled browser library, because it has to work on iPhones |
+| Scanner | A photo of the barcode, read on the server with zxing-cpp (D75) |
 | Packaging | One container, versioned image on GHCR |
 | Hosting | OpenTofu in the homelab repositories, behind a reverse proxy |
 
@@ -393,7 +393,7 @@ Newest first.
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable
   barcode. The database was upgraded on start and its file and backups were kept; it held no
-  games yet, so data surviving an update is still to be seen with real data.
+  games yet, so an update with real games is still untested.
 - Version 0.2.0 (BGDB import and barcode photos). The first try at the release stopped because
   the version in the project file still said 0.1.0; the release check caught it, nothing was
   published.
