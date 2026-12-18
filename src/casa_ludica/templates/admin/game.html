@@ -40,11 +40,11 @@
     {% if game and not game.cover and bgg_link and bgg_link.cover %}
     <img class="cover" src="/covers/{{ bgg_link.cover }}" alt="">
     <p class="hint">{{ t('bgg_cover_note') }}</p>
-    {% elif game and not game.cover and not bgg_link and upc_cover %}
-    <img class="cover" src="/covers/{{ upc_cover }}" alt="">
-    <p class="hint">{{ t('upc_cover_note') }}</p>
+    {% endif %}
+    {% if game and upc_match %}
+    <p class="hint">{{ t('upc_match_note') }} <a href="{{ bgg_page(upc_match) }}" rel="noopener" target="_blank">BoardGameGeek #{{ upc_match }}</a>.{% if not bgg_enabled %} {{ t('upc_match_link_later') }}{% endif %}</p>
     <label class="check"><input type="checkbox" name="remove_upc_match" value="1"> {{ t('upc_remove_match') }}</label>
-    {% elif not game and values.get('upc_bgg_id') %}
+    {% elif not game and values.get('upc_bgg_id') and bgg_enabled %}
     <p class="hint">{{ t('upc_cover_coming') }}</p>
     {% endif %}
     <label>{{ t('new_photo') if game and game.cover else t('photo') }}
@@ -142,6 +142,9 @@
   {% set bgg_id = bgg_link.bgg_id %}{% include "_bgg_credit.html" %}
   {% else %}
   <p class="hint">{{ t('bgg_not_linked') }}</p>
+  {% if upc_match %}
+  <form method="post" action="/admin/games/{{ game.id }}/bgg"><input type="hidden" name="bgg_id" value="{{ upc_match }}"><button>{{ t('upc_link_match', id=upc_match) }}</button></form>
+  {% endif %}
   <a class="button secondary" href="/admin/games/{{ game.id }}/bgg">{{ t('bgg_find') }}</a>
   {% endif %}
 </section>

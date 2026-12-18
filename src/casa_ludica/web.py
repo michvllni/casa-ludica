@@ -152,15 +152,11 @@ def _bgg_covers(request: Request) -> tuple[dict[int, str], bool, bool]:
             linked = connection.execute(
                 "SELECT game_id, coalesce(thumbnail, cover) AS small FROM bgg_games"
             ).fetchall()
-            # Covers that came through GameUPC, for games not linked to BGG
-            matched = connection.execute(
-                "SELECT game_id, coalesce(thumbnail, cover) AS small FROM upc_matches"
-                " WHERE game_id NOT IN (SELECT game_id FROM bgg_games)"
-            ).fetchall()
+            matched = connection.execute("SELECT 1 FROM upc_matches LIMIT 1").fetchone()
     except sqlite3.Error, AttributeError:  # no database yet
         return {}, False, False
-    small = {row["game_id"]: row["small"] for row in [*linked, *matched] if row["small"]}
-    return small, bool(linked) or any(row["small"] for row in matched), bool(matched)
+    small = {row["game_id"]: row["small"] for row in linked if row["small"]}
+    return small, bool(linked), matched is not None
 
 
 def render(request: Request, template: str, status: int = 200, **context: object) -> HTMLResponse:

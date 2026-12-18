@@ -5,7 +5,6 @@ so deleting the bgg_games rows and the bgg covers folder removes every trace (se
 """
 
 import os
-import secrets
 import shutil
 import sqlite3
 import sys
@@ -114,94 +113,44 @@ def known_as(database: sqlite3.Connection, bgg_id: int) -> int | None:
     return row["game_id"] if row else None
 
 
-def upc_cover(database: sqlite3.Connection, game_id: int) -> str | None:
+def upc_match(database: sqlite3.Connection, game_id: int) -> int | None:
+    """The BGG game GameUPC matched this game's barcode to, when the game isn't linked to BGG."""
     row = database.execute(
-        "SELECT coalesce(cover, thumbnail) AS cover FROM upc_matches WHERE game_id = ?", (game_id,)
+        "SELECT bgg_id FROM upc_matches WHERE game_id = ?"
+        " AND game_id NOT IN (SELECT game_id FROM bgg_games)",
+        (game_id,),
     ).fetchone()
-    return row["cover"] if row else None
+    return row["bgg_id"] if row else None
 
 
-# "Delete all BGG data" and keeping a match must not overlap, or a match could survive it
-_files_lock = threading.Lock()
-
-
-def save_upc_match(
-    database: sqlite3.Connection,
-    covers_dir: Path,
-    client: bgg.Client,
-    game_id: int,
-    ean: str,
-    bgg_id: int,
-    image: str | None,
-    thumbnail: str | None,
-) -> bool:
-    """Notes the BGG game GameUPC matched and stores BGG's covers from its suggestion, replacing
-    an older match. When a picture can't be fetched for the same BGG game, the one stored stays.
-    False when the game is gone meanwhile; then nothing is kept.
-    """
-    pictures = {
-        "cover": _fetch_picture(client, image),
-        "thumbnail": _fetch_picture(client, thumbnail),
-    }
-    with _files_lock:
-        folder = covers_dir / COVERS
-        folder.mkdir(exist_ok=True)
-        # New names each time, written before the database agrees: a page never points at a
-        # file that isn't there, and a refused match removes only its own files
-        names: dict[str, str | None] = {}
-        for kind, picture in pictures.items():
-            if picture is None:
-                names[kind] = None
-                continue
-            token = secrets.token_hex(4)
-            suffix = "-small" if kind == "thumbnail" else ""
-            names[kind] = f"{COVERS}/upc-{game_id}-{token}{suffix}{picture[1]}"
-            (covers_dir / names[kind]).write_bytes(picture[0])
-        written = [name for name in names.values() if name]
-        try:
-            with database:
-                database.execute("BEGIN IMMEDIATE")
-                if not database.execute("SELECT 1 FROM games WHERE id = ?", (game_id,)).fetchone():
-                    raise LookupError
-                old = database.execute(
-                    "SELECT bgg_id, cover, thumbnail FROM upc_matches WHERE game_id = ?",
-                    (game_id,),
-                ).fetchone()
-                kept = dict(names)
-                if old is not None and old["bgg_id"] == bgg_id:
-                    for kind in kept:
-                        kept[kind] = kept[kind] or old[kind]
-                database.execute(
-                    "INSERT INTO upc_matches (game_id, bgg_id, ean, cover, thumbnail)"
-                    " VALUES (?, ?, ?, ?, ?) ON CONFLICT (game_id) DO UPDATE SET"
-                    " bgg_id = excluded.bgg_id, ean = excluded.ean, cover = excluded.cover,"
-                    " thumbnail = excluded.thumbnail",
-                    (game_id, bgg_id, ean, kept["cover"], kept["thumbnail"]),
-                )
-        except BaseException as error:
-            for name in written:
-                _remove(covers_dir, name)
-            if isinstance(error, LookupError):
-                return False
-            raise
-        if old is not None:
-            for kind in ("cover", "thumbnail"):
-                if old[kind] and old[kind] not in kept.values():
-                    _remove(covers_dir, old[kind])
+def save_upc_match(database: sqlite3.Connection, game_id: int, ean: str, bgg_id: int) -> bool:
+    """Notes the BGG game GameUPC matched a barcode to, replacing an older match. No pictures:
+    those come from BGG's own API once the game is linked (D91). False when the game is gone."""
+    with database:
+        if not database.execute("SELECT 1 FROM games WHERE id = ?", (game_id,)).fetchone():
+            return False
+        database.execute(
+            "INSERT INTO upc_matches (game_id, bgg_id, ean) VALUES (?, ?, ?)"
+            " ON CONFLICT (game_id) DO UPDATE SET bgg_id = excluded.bgg_id, ean = excluded.ean",
+            (game_id, bgg_id, ean),
+        )
     return True
 
 
-def remove_upc_match(
-    database: sqlite3.Connection, covers_dir: Path, game_id: int, ean: str | None = None
-) -> None:
-    """Forgets a game's match, or only the one from this barcode, with its covers."""
-    with _files_lock, database:
-        row = database.execute(
-            "DELETE FROM upc_matches WHERE game_id = ? AND (? IS NULL OR ean = ?)"
-            " RETURNING cover, thumbnail",
+def remove_upc_match(database: sqlite3.Connection, game_id: int, ean: str | None = None) -> None:
+    """Forgets a game's match, or only the one from this barcode."""
+    with database:
+        database.execute(
+            "DELETE FROM upc_matches WHERE game_id = ? AND (? IS NULL OR ean = ?)",
             (game_id, ean, ean),
-        ).fetchone()
-    forget_covers(covers_dir, row)
+        )
+
+
+def forget_upc_pictures(covers_dir: Path) -> None:
+    """Removes the covers 0.7.0 stored from GameUPC's suggestions (D91)."""
+    folder = covers_dir / COVERS
+    for picture in folder.glob("upc-*") if folder.is_dir() else ():
+        picture.unlink(missing_ok=True)
 
 
 def _fetch_picture(client: bgg.Client, url: str | None) -> tuple[bytes, str] | None:
@@ -214,12 +163,19 @@ def _fetch_picture(client: bgg.Client, url: str | None) -> tuple[bytes, str] | N
 
 
 def link(
-    database: sqlite3.Connection, covers_dir: Path, client: bgg.Client, game_id: int, bgg_id: int
+    database: sqlite3.Connection,
+    covers_dir: Path,
+    client: bgg.Client,
+    game_id: int,
+    bgg_id: int,
+    from_match: bool = False,
 ) -> None:
     """Fetches the BGG game and its covers and stores them for our game, replacing an older link.
 
     Raises BggError when BGG can't answer, or with kind "taken" when another game holds this BGG
-    game; then nothing changes.
+    game; then nothing changes. With from_match, the link is made only while the game still has
+    this GameUPC match and no BGG link, checked when it is stored (kind "changed" otherwise):
+    "delete all BGG data", a link by hand or a deleted game meanwhile win.
     """
     answer, game = client.game(bgg_id)
     pictures = {
@@ -246,6 +202,8 @@ def link(
             old = database.execute(
                 "SELECT bgg_id, cover, thumbnail FROM bgg_games WHERE game_id = ?", (game_id,)
             ).fetchone()
+            if from_match and (old is not None or upc_match(database, game_id) != bgg_id):
+                raise bgg.BggError("changed")
             other = owner(database, bgg_id)
             if other is not None and other != game_id:
                 raise bgg.BggError("taken")
@@ -319,7 +277,7 @@ def _clear(database: sqlite3.Connection) -> int:
     with database:
         count = database.execute("DELETE FROM bgg_games").rowcount
         database.execute("UPDATE tags SET bgg_id = NULL")
-        # BGG ids and BGG's covers that came through GameUPC (D89)
+        # BGG ids that came through GameUPC (D89)
         if _has_table(database, "upc_matches"):
             database.execute("DELETE FROM upc_matches")
         # A key saved in the admin area (D82) would switch BGG on again
@@ -338,11 +296,10 @@ def delete_all(database: sqlite3.Connection, covers_dir: Path, backups_dir: Path
 
     Returns how many games were linked.
     """
-    with _files_lock:
-        count = _clear(database)
-        folder = covers_dir / COVERS
-        if folder.is_dir():
-            shutil.rmtree(folder)
+    count = _clear(database)
+    folder = covers_dir / COVERS
+    if folder.is_dir():
+        shutil.rmtree(folder)
     for backup in sorted(backups_dir.glob("*.db")) if backups_dir and backups_dir.is_dir() else []:
         with closing(sqlite3.connect(backup)) as copy:
             copy.row_factory = sqlite3.Row

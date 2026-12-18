@@ -40,7 +40,6 @@
   <ul class="hits upc">
     {% for entry in suggestions %}{% set s = entry.s %}
     <li>
-      {% if s.thumbnail %}<img class="upc-thumb" src="/admin/games/upc-picture?ean={{ ean }}&amp;bgg={{ s.bgg_id }}" alt="" loading="lazy">{% endif %}
       <span><strong>{{ s.name }}</strong>
         <small class="facts">
           {% if s.year %}<span>{{ s.year }}</span>{% endif %}
@@ -63,7 +62,7 @@
 {% endif %}
 {% if upc_error %}<p class="hint" role="status">{{ t('upc_failed_' + upc_error) }}</p>{% endif %}
 {% if chosen %}
-<p class="message upc-chosen" role="status">{% if chosen.thumbnail %}<img class="upc-thumb" src="/admin/games/upc-picture?ean={{ ean }}&amp;bgg={{ chosen.bgg_id }}" alt=""> {% endif %}{{ t('upc_chosen', name=chosen.name) }}</p>
+<p class="message upc-chosen" role="status">{{ t('upc_chosen', name=chosen.name) }}</p>
 {% endif %}
 {% if unknown_barcode %}
 <p class="message" role="status">{{ t('barcode_unknown') }}</p>
