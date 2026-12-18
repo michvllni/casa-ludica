@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import StrictUndefined, pass_context
 from starlette.datastructures import FormData
 
-from casa_ludica import db, i18n
+from casa_ludica import bgdb, db, i18n
 from casa_ludica.security import hash_token
 
 SESSION_COOKIE = "session"
@@ -49,6 +49,7 @@ def _day(context, iso: str) -> str:
 templates.env.filters["trait_name"] = pass_context(_trait_name)
 templates.env.filters["day"] = pass_context(_day)
 templates.env.filters["id"] = id
+templates.env.globals["bgdb_page"] = bgdb.game_page
 # Player ids to their names, given the page's players by id
 templates.env.filters["names"] = lambda ids, players: ", ".join(players[i].name for i in ids)
 

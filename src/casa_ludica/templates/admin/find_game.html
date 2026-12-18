@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "macros.html" import span %}
+{% block title %}{{ t('find_game') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('find_game') }}</h1>
+<p>{{ t('find_help') }}</p>
+{% include "_source_error.html" %}
+<form class="stack wide search" method="get" action="/admin/games/find" role="search">
+  <label>{{ t('barcode') }}
+    <input name="ean" value="{{ typed_ean if not query else '' }}" inputmode="numeric" maxlength="40" autocomplete="off" enterkeyhint="search">
+  </label>
+  {% if invalid_barcode %}<p class="field-error" role="alert">{{ t('barcode_invalid') }}</p>{% endif %}
+  <button class="secondary">{{ t('look_up') }}</button>
+</form>
+
+{% if local %}
+<p class="message" role="status">{{ t('barcode_known') }} <a href="/games/{{ local.id }}">{{ local.title }}</a></p>
+{% endif %}
+{% if unknown_barcode %}
+<p class="message" role="status">{{ t('barcode_unknown') }}</p>
+{% if collection %}
+<form class="stack wide" method="post" action="/admin/barcodes">
+  <input type="hidden" name="ean" value="{{ ean }}">
+  <label>{{ t('barcode_for_collection') }}
+    <select name="game_id">{% for game in collection %}<option value="{{ game.id }}">{{ game.title }}</option>{% endfor %}</select>
+  </label>
+  <button class="secondary">{{ t('save_barcode') }}</button>
+</form>
+{% endif %}
+{% endif %}
+<form class="stack wide search" method="get" action="/admin/games/find" role="search">
+  <label>{{ t('search_title') }}
+    <input name="q" type="search" value="{{ query }}" maxlength="100" autocomplete="off" enterkeyhint="search">
+  </label>
+  {% if ean %}<input type="hidden" name="ean" value="{{ ean }}">{% endif %}
+  <button>{{ t('look_up') }}</button>
+</form>
+{% if ean and query and not unknown_barcode %}<p class="hint">{{ t('barcode_kept', ean=ean) }}</p>{% endif %}
+
+{% if hits is not none %}
+{% if hits %}
+<ul class="hits">
+  {% for hit in hits %}
+  <li>
+    <span><strong>{{ hit.name }}</strong>
+      <small class="facts">
+        {% if hit.original_name and hit.original_name != hit.name %}<span>{{ hit.original_name }}</span>{% endif %}
+        {% if hit.year %}<span>{{ hit.year }}</span>{% endif %}
+        {% if hit.min_players %}<span>{{ t('players', range=span(hit.min_players, hit.max_players or hit.min_players)) }}</span>{% endif %}
+        {% if hit.expansion %}<span>{{ t('expansion_short') }}</span>{% endif %}
+      </small>
+    </span>
+    {% if hit.id in owned %}
+    <span class="actions">
+      <a href="/games/{{ owned[hit.id] }}">{{ t('in_collection') }}</a>
+      {% if ean %}<form method="post" action="/admin/barcodes"><input type="hidden" name="ean" value="{{ ean }}"><input type="hidden" name="game_id" value="{{ owned[hit.id] }}"><button class="secondary">{{ t('save_barcode_here') }}</button></form>{% endif %}
+    </span>
+    {% else %}
+    <a class="button" href="/admin/games/new?bgdb_id={{ hit.id|urlencode }}{% if ean %}&amp;ean={{ ean }}{% endif %}" aria-label="{{ t('add_this') }}: {{ hit.name }}">{{ t('add_this') }}</a>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% elif not unknown_barcode %}<p>{{ t('no_hits') }}</p>{% endif %}
+{% endif %}
+<p><a href="/admin/games/new{% if ean %}?ean={{ ean }}{% endif %}">{{ t('add_by_hand') }}</a></p>
+{% if lookups_left is not none %}<p class="hint">{{ t('lookups_left', left=lookups_left, limit=lookups_limit) }}</p>{% endif %}
+{% set slug = None %}{% include "_bgdb_credit.html" %}
+{% endblock %}

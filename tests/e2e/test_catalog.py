@@ -21,6 +21,7 @@ def photo():
 def test_admin_adds_edits_and_deletes_a_game(page: Page, unique):
     log_in(page)
     page.get_by_role("link", name="Add game").click()
+    page.get_by_role("link", name="Enter it by hand instead").click()
     page.check_width()
     page.get_by_label("Title").fill(unique)
     page.get_by_label("Players, at least").fill("2")
@@ -69,6 +70,7 @@ def test_game_form_fits_the_screen_in_german(page: Page):
     log_in(page)
     page.get_by_role("button", name="Deutsch").click()
     page.get_by_role("link", name="Spiel hinzufügen").click()
+    page.get_by_role("link", name="Ohne Suche von Hand eingeben").click()
     expect(page.get_by_label("Personen, mindestens")).to_be_visible()
     page.check_width()
 
@@ -81,7 +83,7 @@ def test_visitors_see_no_admin_links(page: Page):
 
 def test_language_switch_asks_before_losing_changes(page: Page):
     log_in(page)
-    page.get_by_role("link", name="Add game").click()
+    page.goto("/admin/games/new")
     page.get_by_label("Title").fill("Not saved yet")
     questions = []
     page.once("dialog", lambda dialog: (questions.append(dialog.message), dialog.dismiss()))
@@ -96,7 +98,7 @@ def test_language_switch_asks_before_losing_changes(page: Page):
 
 def test_too_large_photo_is_reported_before_sending(page: Page):
     log_in(page)
-    page.get_by_role("link", name="Add game").click()
+    page.goto("/admin/games/new")
     field = page.get_by_label("Photo of the box")
     field.set_input_files({**photo(), "buffer": b"x" * (24 * 1024 * 1024 + 1)})
     assert "larger than 24 MB" in field.evaluate("field => field.validationMessage")

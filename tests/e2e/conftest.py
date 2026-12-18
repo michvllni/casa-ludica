@@ -8,10 +8,17 @@ import urllib.request
 import uuid
 
 import pytest
+from fake_bgdb import serve_fake_bgdb
 
 
 @pytest.fixture(scope="session")
-def base_url(tmp_path_factory):
+def fake_bgdb():
+    with serve_fake_bgdb() as url:
+        yield url
+
+
+@pytest.fixture(scope="session")
+def base_url(tmp_path_factory, fake_bgdb):
     """Run the real server on a free port with an empty database."""
     data_dir = tmp_path_factory.mktemp("data")
     log = data_dir / "server.log"
@@ -27,6 +34,10 @@ def base_url(tmp_path_factory):
                 **os.environ,
                 "CASA_LUDICA_DATA": str(data_dir),
                 "CASA_LUDICA_ADMIN_PASSWORD": "test-password",
+                # Browser tests never ask the real BGDB
+                "CASA_LUDICA_BGDB_URL": fake_bgdb,
+                "CASA_LUDICA_BGDB_TOKEN": "",
+                "CASA_LUDICA_BGDB_TOKEN_FILE": "",
             },
             stdout=output,
             stderr=subprocess.STDOUT,

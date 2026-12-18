@@ -3,11 +3,20 @@
 {% block title %}{{ heading }} – Casa Ludica{% endblock %}
 {% block content %}
 <h1>{{ heading }}</h1>
+{% include "_source_error.html" %}
+{% if already_owned %}<p class="message error" role="alert">{{ t('already_imported') }} <a href="/games/{{ already_owned.id }}">{{ already_owned.title }}</a></p>{% endif %}
+{% if not game and values.get('bgdb_id') %}<p class="message" role="status">{{ t('imported_check') }}</p>{% endif %}
 <form data-sliders{% if error %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" method="post" enctype="multipart/form-data" action="/admin/games{% if game %}/{{ game.id }}{% endif %}">
+  {% if not game %}
+  {% for field in ('bgdb_id', 'bgdb_slug', 'ean') if values.get(field) %}<input type="hidden" name="{{ field }}" value="{{ values[field] }}">{% endfor %}
+  {% if category_tags %}<input type="hidden" name="category_tags" value="{{ category_tags }}">{% endif %}
+  {% endif %}
   <div class="stack wide">
     <label>{{ t('game_title') }}
-      <input name="title" value="{{ values.title }}" required maxlength="120" autocomplete="off">
+      <input name="title" value="{{ values.title }}" required maxlength="120" autocomplete="off"{% if title_choices|length > 1 %} list="title-choices"{% endif %}>
     </label>
+    {% if title_choices|length > 1 %}<datalist id="title-choices">{% for name in title_choices %}<option value="{{ name }}">{% endfor %}</datalist>
+    <p class="hint">{{ t('title_choices_hint') }}</p>{% endif %}
     <div class="pairs">
       {% for field, (lowest, highest) in limits.items() %}
       <label>{{ t(field) }}
@@ -31,6 +40,13 @@
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-too-large="{{ t('photo_too_large') }}">
     </label>
     {% if photo_again %}<p class="field-error" role="alert">{{ t('error_photo_again') }}</p>{% endif %}
+    {% if not game and values.get('ean') %}<p class="hint">{{ t('barcode_kept', ean=values.ean) }}</p>{% endif %}
+    {% if barcodes %}
+    <fieldset>
+      <legend>{{ t('barcodes') }}</legend>
+      {% for ean in barcodes %}<label class="check"><input type="checkbox" name="remove_barcode" value="{{ ean }}"> {{ t('remove_barcode', ean=ean) }}</label>{% endfor %}
+    </fieldset>
+    {% endif %}
     {% for field in ('description_de', 'description_en') %}
     <label>{{ t(field) }}
       <textarea name="{{ field }}" rows="4" maxlength="5000" lang="{{ field[-2:] }}">{{ values[field] }}</textarea>
@@ -75,5 +91,6 @@
     <a href="/games{% if game %}/{{ game.id }}{% endif %}">{{ t('back') }}</a>
   </div>
 </form>
+{% set slug = game.bgdb_slug if game else values.get('bgdb_slug') %}{% if slug or (game.bgdb_id if game else values.get('bgdb_id')) %}{% include "_bgdb_credit.html" %}{% endif %}
 <script src="/static/sliders.js" type="module"></script>
 {% endblock %}

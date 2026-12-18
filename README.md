@@ -46,6 +46,9 @@ publishes `ghcr.io/michvllni/casa-ludica:0.2.0`.
 | `CASA_LUDICA_ADMIN_PASSWORD` | - | Admin password |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of the reverse proxy. Needed behind HTTPS, otherwise cookies are not marked secure |
 | `CASA_LUDICA_DATA` | `data` (`/data` in the image) | Folder for the SQLite database and uploads |
+| `CASA_LUDICA_BGDB_TOKEN_FILE` | - | File with a free token from theboardgamedb.com, for higher limits. Wins over the next one |
+| `CASA_LUDICA_BGDB_TOKEN` | - | The same token as a variable. Without one, BGDB allows 50 game lookups a week |
+| `CASA_LUDICA_BGDB_URL` | BGDB's API | Only for tests, which point it at a fake BGDB |
 
 ### Admin password
 

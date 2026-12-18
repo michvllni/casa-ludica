@@ -6,9 +6,9 @@ votes on a shortlist from the games in the house.
 This file is the single place for project status. Update it in the same commit as the work it describes.
 
 **Last updated:** 2026-12-18
-**Current phase:** 5 and 6, deployment and guest Wi-Fi (final checks)
-**Next step:** phase 3 (BGDB now, BGG once the token arrives); the route test from a laptop when
-one is at hand
+**Current phase:** 3, BGDB, BGG and barcode scanning
+**Next step:** barcode scanning with the phone camera; BGG once the token arrives; the guest route
+test from a laptop when one is at hand
 **Repository:** https://github.com/michvllni/casa-ludica
 
 ## Contents
@@ -30,7 +30,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 | 0 | Project setup | done | - |
 | 1 | Profiles, manual catalog, ranking | done | 0 |
 | 2 | Live lobby and voting | done | 1 |
-| 3 | BGDB, BGG and barcode scanning | todo | 1; BGG token for the BGG part |
+| 3 | BGDB, BGG and barcode scanning | in progress | 1; BGG token for the BGG part |
 | 4 | History and ratings | done | 2 |
 | 5 | Deployment to the homelab | in progress | 2 |
 | 6 | Guest Wi-Fi access | in progress | 5, Wi-Fi adapter |
@@ -90,18 +90,20 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 
 ### Phase 3: BGDB, BGG and barcode scanning
 
-- [ ] Title search and import from BGDB, in German and English
+- [x] Title search and import from BGDB, in German and English (D69, D70)
 - [ ] BGG import for covers and missing data, following the [BGG rules](#bgg-rules)
 - [ ] Delete all BGG data with one command, in case BGG ends the license
-- [ ] Barcode scanning in the browser, with typed entry as a fallback
-- [ ] Lookup chain: local, BGDB, GameUPC (if a key is available), title search
-- [ ] Confirmed barcode matches saved locally
+- [ ] Barcode scanning in the browser, with typed entry as a fallback (typed entry done)
+- [ ] Lookup chain: local, BGDB, GameUPC (if a key is available), title search (done except GameUPC,
+  which has no key)
+- [x] Confirmed barcode matches saved locally; admin can remove one in the game's form
 - [ ] Tags imported 1:1 from BGG/BGDB mechanics and categories (kind and `bgg_id` filled in), complexity
-  from the BGG weight; admin can correct everything
+  from the BGG weight; admin can correct everything (BGDB part done: names and kind, complexity
+  from BGDB's votes, D71; `bgg_id` waits for BGG)
 - [ ] Ideas from the BGG data model (seen in richengo/Board-Games-Recommender, nothing reused): best player count
   from the BGG community poll to sharpen the ranking; language dependence for English-only games
-- [ ] Source credits and links in the interface
-- [ ] Respect request limits; show a clear message when one is reached
+- [x] Source credits and links in the interface (BGDB; BGG follows with its import)
+- [x] Respect request limits; show a clear message when one is reached (D74)
 
 **Done when:** a game can be added by scanning its box on an iPhone and on an Android phone.
 
@@ -155,7 +157,7 @@ the server to its home address leads nowhere.
 | What | Who | Needed for | Status |
 |---|---|---|---|
 | BGG API token: register at boardgamegeek.com/applications | Michael | Phase 3, BGG import and covers | application text ready |
-| BGDB account and free API token | Michael | Phase 3, higher request limits | not confirmed |
+| BGDB account and free API token | Michael | Phase 3, higher request limits | done; the token goes into the secret store for the deployment (D73) |
 | GameUPC: ask how to get a real API key | open | Phase 3, optional barcode fallback | not started |
 
 ## Plan
@@ -354,6 +356,12 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D66 | 2026-12-18 | (Replaced by D67) A guest entry point on the main reverse proxy | | Default |
 | D67 | 2026-12-18 | Guests go through a second reverse proxy that only listens on the guest address, is only connected to a separate container network, and only serves containers marked for guests | A network boundary instead of configuration; the main proxy stays unchanged, and another guest service only needs the network and the mark | Michael |
 | D68 | 2026-12-18 | The router asks public DNS servers instead of the home DNS server; home devices keep asking the home DNS server directly | Guests ask the router, and the home DNS server answers every name in the domain with the home address, which guests can't reach. It can't tell guests apart, because their queries all come from the router. Guests lose ad blocking; a small DNS forwarder on the guest address would keep it, at the cost of one more container | Michael |
+| D69 | 2026-12-18 | An import only fills in the "Add game" form; the admin checks it and saves | Nothing from outside lands in the catalog unseen, and the levels still need a person | Default |
+| D70 | 2026-12-18 | Imports use BGDB's German names and texts; the English text goes into the English description. The title is the plain name when BGDB lists it in German ("Catan", not "Catan – Jubiläumsausgabe"); the other names are offered while typing | The house speaks German; BGDB's main German name is sometimes one edition's | Default |
+| D71 | 2026-12-18 | Complexity is filled in from BGDB's members' votes, rounded to half points, when at least 3 voted | Its 1-to-5 scale matches ours closely enough; with fewer votes it is noise | Default |
+| D72 | 2026-12-18 | BGDB descriptions are kept exactly as received, including invisible characters they contain. Names and tags with characters that can't be shown are left out | The invisible characters look like a mark that traces copies; removing it could look like hiding the source. The credit is shown anyway | Default |
+| D73 | 2026-12-18 | The app reads the BGDB token from a mounted file (or a variable). This repo and its CI never hold it: tests use a fake BGDB. The deployment keeps it like its other secrets (a secret of the private deployment repo, stored in the secret store) | Fewer places to leak it | Default |
+| D74 | 2026-12-18 | BGDB answers are kept in memory: searches and unknown barcodes 5 minutes, games and known barcodes a day, at most 500. Over a limit, nothing is asked until BGDB's wait is over; the page says how long to wait and offers entry by hand | BGDB asks for this caching; reopening a form then costs no lookup | Default |
 
 ## Open questions
 
@@ -365,7 +373,7 @@ None at the moment.
 |---|---|---|
 | BGG token is delayed or refused | No BGG covers or fallback data | Own photos, BGDB and manual entry still work |
 | Barcode coverage has gaps; the Catan code in BGDB's own docs was not found | Some scans find nothing | Fall back to title search and save the match |
-| BGDB's weekly limit | Low: the collection has about 50 games, which fits in one week with a free token | Store imported data |
+| BGDB's weekly limit | Low: the collection has about 50 games; the free token allows 250 game lookups a week | Store imported data, keep answers in memory (D74), show the lookups left |
 | Estimated trait scores are wrong | Poor recommendations | Admin can correct them |
 | Guest network set up incorrectly | Guests reach private services, also by routing through the server | Firewall by interface, block by default, and test from a guest phone before use, including a route through the server to the home address |
 | The reverse proxy buffers the live updates, or several open tabs use up the browser's connections per host | Lobby pages stop updating | Check in phase 5; HTTP/2 avoids the connection limit |
@@ -377,6 +385,10 @@ Newest first.
 
 ### 2026-12-18
 
+- BGDB import: title search, typed barcodes, the form filled in from BGDB, barcodes saved with the
+  game, credits, limits and the lookups left this week. Tested against a fake BGDB; three real
+  requests checked the format. The free token works (90 requests a minute, 1,500 a week, 250 game
+  lookups a week).
 - A phone on the guest Wi-Fi opens the app by name, with a valid certificate; other names and
   ports on the server don't answer from there.
 - Guest phone test: the server is reachable from the guest Wi-Fi by address, but the name pointed

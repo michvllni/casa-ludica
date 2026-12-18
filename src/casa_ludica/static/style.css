@@ -339,3 +339,11 @@ button:disabled { opacity: 0.4; cursor: default; }
 .plays p { margin: 0.25rem 0; }
 .play-rating { margin: 1rem 0; }
 .play-rating h3 { margin-bottom: 0.5rem; }
+
+/* Games found at BGDB, each with its action */
+.hits { margin: 1rem 0; padding: 0; list-style: none; }
+.hits li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+.hits li > span:first-child { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.hits strong { display: block; }
+.hits .actions { margin: 0; }
+.credit { margin-top: 1.5rem; }
