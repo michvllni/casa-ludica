@@ -350,4 +350,24 @@ button:disabled { opacity: 0.4; cursor: default; }
 .scan { margin: 1rem 0; }
 .scan label.button { position: relative; }
 .scan label.button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
-.scan [hidden] { display: none; }
+
+/* Cropping and turning the box photo */
+.cover-editor .stage { position: relative; width: fit-content; max-width: calc(100% - 1.5rem); margin: 1rem 0.75rem; touch-action: none; user-select: none; }
+.cover-editor .picture { position: relative; overflow: hidden; border-radius: 0.4rem; }
+.cover-editor canvas { display: block; max-width: 100%; max-height: 24rem; }
+/* Darkens what is cut away; the frame on top of it can reach past the picture's edge */
+.cover-editor .shade { position: absolute; box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45); pointer-events: none; }
+.cover-editor .frame { position: absolute; box-sizing: border-box; border: 2px solid #fff; outline: 2px solid var(--accent); cursor: move; }
+.cover-editor .frame:focus-visible { outline-width: 4px; }
+/* 44 px to touch, centred on the corner point, with a smaller visible dot */
+.cover-editor .corner { position: absolute; width: 2.75rem; height: 2.75rem; margin: -1.375rem; display: grid; place-items: center; }
+.cover-editor .corner::after { content: ""; width: 1.25rem; height: 1.25rem; background: #fff; border: 2px solid var(--accent); border-radius: 50%; }
+.cover-editor .corner:focus-visible { outline: none; }
+.cover-editor .corner:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cover-editor .nw { left: 0; top: 0; cursor: nwse-resize; }
+.cover-editor .ne { right: 0; top: 0; cursor: nesw-resize; }
+.cover-editor .sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.cover-editor .se { right: 0; bottom: 0; cursor: nwse-resize; }
+
+/* Buttons and links styled as buttons set their own display, which would show hidden ones */
+[hidden] { display: none !important; }

@@ -120,3 +120,12 @@ def no_page_problems(page):
 def unique():
     """A name no other test uses, because all browser tests share one database."""
     return f"T{uuid.uuid4().hex[:8]}"
+
+
+@pytest.fixture(scope="session")
+def browser_type_launch_args(browser_type_launch_args, browser_name):
+    """Headless Chromium draws canvases on a software GPU here, which can stall for seconds after
+    the photo editor ran and then block the next test; drawing without it is steady."""
+    if browser_name == "chromium":
+        return {**browser_type_launch_args, "args": ["--disable-gpu"]}
+    return browser_type_launch_args
