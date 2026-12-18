@@ -4,7 +4,7 @@ from html.parser import HTMLParser
 from bgdb_sample import CASTLE_ID, EAN, TOWER_ID, UNKNOWN_EAN
 from test_bgdb import FakeBgdb
 
-from casa_ludica import bgdb
+from casa_ludica import bgdb, db
 
 
 def use_fake_bgdb(app, fake=None):
@@ -100,8 +100,6 @@ def test_saving_keeps_the_source_tags_and_barcode(admin, app):
 
 
 def test_new_tags_get_their_kind(admin, app):
-    from casa_ludica import db
-
     add_castle(admin, app)
     with db.connect(app.state.database) as connection:
         kinds = dict(connection.execute("SELECT name, kind FROM tags").fetchall())
@@ -168,21 +166,86 @@ def test_limits_are_explained(admin, app):
     assert 'name="title" value=""' in page  # the empty form still works
 
 
-def test_only_admins_can_search(device, app):
+def test_only_admins_can_search_or_save_barcodes(admin, device, app):
+    game_id = add_castle(admin, app)
     fake = use_fake_bgdb(app)
-    response = device().get("/admin/games/find?q=castle", follow_redirects=False)
-    assert response.status_code == 303 and fake.requests == []
-    assert (
-        device()
-        .post("/admin/barcodes", data={"ean": EAN, "game_id": "1"}, follow_redirects=False)
-        .status_code
-        == 303
+    visitor = device()
+    for path in ("/admin/games/find?q=castle", f"/admin/games/new?bgdb_id={CASTLE_ID}"):
+        response = visitor.get(path, follow_redirects=False)
+        assert (response.status_code, response.headers["location"]) == (303, "/admin")
+    response = visitor.post(
+        "/admin/barcodes",
+        data={"ean": UNKNOWN_EAN, "game_id": str(game_id)},
+        follow_redirects=False,
     )
+    assert response.headers["location"] == "/admin"
+    assert fake.requests == []
+    with db.connect(app.state.database) as connection:
+        assert connection.execute("SELECT count(*) FROM barcodes").fetchone()[0] == 0
+
+
+def test_a_barcode_stays_with_the_game_that_has_it(admin, app):
+    first = add_castle(admin, app, ean=EAN)
+    values = form_values(admin.get(f"/admin/games/new?bgdb_id={TOWER_ID}&ean={EAN}").text)
+    second = admin.post("/admin/games", data=values, follow_redirects=False)
+    assert second.status_code == 303
+    admin.post("/admin/barcodes", data={"ean": EAN, "game_id": "999"})
+    with db.connect(app.state.database) as connection:
+        rows = connection.execute("SELECT ean, game_id FROM barcodes").fetchall()
+    assert [tuple(row) for row in rows] == [(EAN, first)]
+
+
+def test_a_game_already_imported_is_pointed_out(admin, app):
+    game_id = add_castle(admin, app)
+    page = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text
+    assert "This game is already in the collection" in page and f"/games/{game_id}" in page
+
+
+def test_games_without_a_source_show_no_credit(admin, app):
+    values = form_values(admin.get("/admin/games/new").text)
+    values |= {"title": "Own game", "min_players": "2", "max_players": "4"}
+    values |= {"min_minutes": "10", "max_minutes": "20"}
+    response = admin.post("/admin/games", data=values, follow_redirects=False)
+    page = admin.get(response.headers["location"]).text
+    assert "Own game" in page and "theboardgamedb" not in page
+
+
+def test_an_unusable_link_name_keeps_the_source_and_credit(admin, app):
+    use_fake_bgdb(app)
+    values = form_values(admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text)
+    values["bgdb_slug"] = "../bad"
+    response = admin.post("/admin/games", data=values, follow_redirects=False)
+    page = admin.get(response.headers["location"]).text
+    assert '<a href="https://theboardgamedb.com" ' in page
+    with db.connect(app.state.database) as connection:
+        row = connection.execute("SELECT bgdb_id, bgdb_slug FROM games").fetchone()
+    assert tuple(row) == (CASTLE_ID, None)
+
+
+def test_odd_game_data_still_gives_a_form(admin, app):
+    from casa_ludica import importer
+
+    odd = {
+        "id": "x",
+        "name": "Odd\u200bGame",
+        "names": [3, {"name": None}, {"name": "Odd Game", "language": "de"}],
+        "players": [2],
+        "playtime": "long",
+        "credits": {"mechanics": "Dice", "categories": [None, {"name": "Ok"}]},
+        "complexity": {"average": float("nan"), "votes": 9},
+        "relations": None,
+        "kind": "expansion",
+        "translated": True,
+        "original": "x",
+    }
+    with db.connect(app.state.database) as connection:
+        imported = importer.from_bgdb(connection, odd)
+    assert imported.values["title"] == "Odd Game"
+    assert imported.new_tags == ["Ok"] and imported.strengths == {}
+    assert imported.values["min_players"] == "" and imported.values["base_game_id"] == ""
 
 
 def test_editing_never_changes_the_source(admin, app):
-    from casa_ludica import db
-
     game_id = add_castle(admin, app)
     values = form_values(admin.get(f"/admin/games/{game_id}").text)
     values |= {"bgdb_id": "other", "bgdb_slug": "other", "ean": UNKNOWN_EAN}

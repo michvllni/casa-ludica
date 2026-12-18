@@ -1,5 +1,6 @@
 """Turns a BGDB game into the values of the game form, for the admin to check before saving."""
 
+import math
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
@@ -28,33 +29,45 @@ def _number(value: Any, lowest: int, highest: int) -> str:
     return ""
 
 
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _usable_name(name: Any) -> bool:
+    return isinstance(name, str) and bool(name.strip()) and name.isprintable()
+
+
 def _usable_tag(name: Any) -> bool:
     return isinstance(name, str) and 1 <= len(name) <= 60 and name.isprintable()
 
 
 def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
-    names = [
-        n["name"]
-        for n in game.get("names") or []
-        if isinstance(n, dict) and isinstance(n.get("name"), str) and n["name"].isprintable()
-    ]
-    local = [
-        n["name"]
-        for n in game.get("names") or []
-        if isinstance(n, dict) and n.get("language") == LANGUAGE and n.get("name") in names
-    ]
-    # The plain name ("Catan") beats the name of one edition ("Catan – Jubiläumsausgabe")
-    original = game.get("originalName")
-    title = original if original in local else str(game.get("name") or "")
+    entries = [_dict(n) for n in _list(game.get("names"))]
+    names = [n["name"] for n in entries if _usable_name(n.get("name"))]
+    local = [n["name"] for n in entries if n.get("language") == LANGUAGE and n.get("name") in names]
+    # The plain name ("Catan") beats the name of one edition ("Catan – Jubiläumsausgabe");
+    # names with characters that can't be shown are left out, like in the list of choices
+    original, name = game.get("originalName"), game.get("name")
+    if original in local:
+        title = original
+    elif _usable_name(name):
+        title = name
+    else:
+        title = (local or names or [""])[0]
     choices = list(dict.fromkeys(name for name in [title, *local, *names] if len(name) <= 120))
 
-    players = game.get("players") or {}
-    playtime = game.get("playtime") or {}
+    players = _dict(game.get("players"))
+    playtime = _dict(game.get("playtime"))
     min_minutes = playtime.get("min") or playtime.get("max")
     max_minutes = playtime.get("max") or playtime.get("min")
-    if game.get("translated"):
+    # Texts are kept exactly as BGDB sends them (D72)
+    if game.get("translated") is True:
         description_de = game.get("description") or ""
-        description_en = (game.get("original") or {}).get("description") or ""
+        description_en = _dict(game.get("original")).get("description") or ""
     else:
         description_de, description_en = "", game.get("description") or ""
 
@@ -75,10 +88,10 @@ def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
 
     # Tags 1:1 from BGDB's mechanics and categories, which use BGG's names
     known = {tag["name"].casefold(): tag["id"] for tag in games.all_tags(database)}
-    credits = game.get("credits") or {}
+    credits = _dict(game.get("credits"))
     for kind in ("mechanics", "categories"):
-        for entry in credits.get(kind) or []:
-            name = entry.get("name") if isinstance(entry, dict) else None
+        for entry in _list(credits.get(kind)):
+            name = _dict(entry).get("name")
             if not _usable_tag(name):
                 continue
             name = " ".join(name.split())
@@ -89,7 +102,7 @@ def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
                 if kind == "categories":
                     imported.category_tags.append(name)
 
-    complexity = game.get("complexity") or {}
+    complexity = _dict(game.get("complexity"))
     average, votes = complexity.get("average"), complexity.get("votes")
     trait = database.execute(
         "SELECT id FROM traits WHERE slug = 'complexity' AND kind = 'level'"
@@ -97,6 +110,7 @@ def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
     if (
         trait
         and isinstance(average, int | float)
+        and math.isfinite(average)
         and isinstance(votes, int)
         and votes >= MIN_COMPLEXITY_VOTES
     ):
@@ -108,9 +122,8 @@ def _base_game(database: sqlite3.Connection, game: dict[str, Any]) -> str:
     """The game in the collection this one expands, if it is there."""
     if game.get("kind") != "expansion":
         return ""
-    relations = game.get("relations") or {}
-    for base in relations.get("expansionOf") or []:
-        base_id = base.get("id") if isinstance(base, dict) else None
+    for base in _list(_dict(game.get("relations")).get("expansionOf")):
+        base_id = _dict(base).get("id")
         if not isinstance(base_id, str):
             continue
         row = database.execute(

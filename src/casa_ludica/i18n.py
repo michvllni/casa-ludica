@@ -130,6 +130,10 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Noch {left} von {limit} Spiel-Abrufen bei BGDB diese Woche.",
         "{left} of {limit} BGDB game lookups left this week.",
     ),
+    "already_imported": (
+        "Dieses Spiel ist schon in der Sammlung:",
+        "This game is already in the collection:",
+    ),
     "imported_check": (
         "Aus BGDB übernommen. Prüf die Angaben, stell „Wie viel davon“ ein und speichere dann.",
         "Filled in from BGDB. Check the details, set “How much of it”, then save.",

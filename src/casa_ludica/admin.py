@@ -214,6 +214,7 @@ def _render_form(
         "category_tags": "",
         "title_choices": [],
         "source_error": None,
+        "already_owned": None,
         **context,
     }
     groups, other_tags = games.tag_groups(database)
@@ -258,6 +259,7 @@ def new_game(request: Request, database: Database, bgdb_id: str = "", ean: str =
     except bgdb.BgdbError as error:
         return _render_form(request, database, None, values, {}, set(), source_error=error)
     imported = importer.from_bgdb(database, game)
+    owned = importer.collection_ids(database).get(imported.values["bgdb_id"])
     return _render_form(
         request,
         database,
@@ -268,6 +270,7 @@ def new_game(request: Request, database: Database, bgdb_id: str = "", ean: str =
         new_tags="\n".join(imported.new_tags),
         category_tags="\n".join(imported.category_tags),
         title_choices=imported.title_choices,
+        already_owned=games.find_game(database, owned) if owned else None,
     )
 
 
@@ -307,8 +310,7 @@ def _save_game(
     }
     # Only new games take their source and barcode from the form
     sources = {field: text(form, field) for field in SOURCE_FIELDS} if not game else {}
-    if not all(bgdb.GAME_ID.fullmatch(value) for value in sources.values() if value):
-        sources = dict.fromkeys(sources, "")
+    sources = {f: v if bgdb.GAME_ID.fullmatch(v) else "" for f, v in sources.items()}
     values |= sources
     ean = bgdb.valid_ean(text(form, "ean")) if not game else None
     values["ean"] = ean or ""

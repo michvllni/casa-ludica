@@ -26,6 +26,7 @@ MAX_ANSWER = 2 * 1024 * 1024
 SEARCH_SECONDS = 5 * 60  # BGDB: keep search results for a few minutes
 GAME_SECONDS = 24 * 3600  # BGDB: read a game you show again after a day
 GAME_ID = re.compile(r"[A-Za-z0-9-]{1,100}")
+MAX_KEPT = 500  # answers kept in memory at most
 
 
 class BgdbError(Exception):
@@ -78,8 +79,26 @@ def configured_token() -> str | None:
 Opener = Callable[[urllib.request.Request, float], Any]
 
 
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """BGDB answers directly; following a redirect could carry the token to another host."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirects)
+
+
 def _open(request: urllib.request.Request, timeout: float) -> Any:
-    return urllib.request.urlopen(request, timeout=timeout)  # noqa: S310 - fixed https base
+    return _OPENER.open(request, timeout=timeout)
+
+
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _no_constants(name: str) -> None:
+    raise ValueError(f"{name} is not a number")
 
 
 class Client:
@@ -99,28 +118,39 @@ class Client:
         # Game lookups left this week, from the last answer that said so
         self.lookups_left: int | None = None
         self.lookups_limit: int | None = None
+        # After a refusal over a limit, nothing is asked until then
+        self._blocked_until = 0.0
 
     def search(self, query: str, language: str) -> list[Hit]:
         params = {"q": query, "lang": language, "limit": "20"}
         answer = self._get("/search?" + urllib.parse.urlencode(params), SEARCH_SECONDS)
-        return [_hit(game) for game in answer.get("data", []) if isinstance(game, dict)]
+        data = answer.get("data")
+        games = data if isinstance(data, list) else []
+        return _usable([_hit(game) for game in games if isinstance(game, dict)])
 
     def game(self, game_id: str, language: str) -> dict[str, Any]:
         if not GAME_ID.fullmatch(game_id):
             raise BgdbError("not_found")
         path = f"/games/{game_id}?" + urllib.parse.urlencode({"lang": language})
-        return self._get(path, GAME_SECONDS)["data"]
+        game = self._get(path, GAME_SECONDS).get("data")
+        if not isinstance(game, dict):
+            raise BgdbError("unavailable")
+        return game
 
     def barcode(self, ean: str) -> list[Hit]:
         """Games printed with this barcode; empty when BGDB doesn't know it yet."""
+        path = "/editions?" + urllib.parse.urlencode({"ean": ean})
         try:
-            answer = self._get("/editions?" + urllib.parse.urlencode({"ean": ean}), GAME_SECONDS)
+            answer = self._get(path, GAME_SECONDS)
         except BgdbError as error:
-            if error.kind == "not_found":
-                return []
-            raise
-        hits = [_hit(row["game"]) for row in answer.get("data", []) if isinstance(row, dict)]
-        return list({hit.id: hit for hit in hits}.values())
+            if error.kind != "not_found":
+                raise
+            # Unknown barcodes are kept too, so scanning the box again costs no lookup
+            answer = {"data": []}
+            self._keep(path, answer, self.clock() + SEARCH_SECONDS)
+        rows = answer.get("data") if isinstance(answer.get("data"), list) else []
+        hits = [_hit(_dict(row).get("game")) for row in rows if _dict(_dict(row).get("game"))]
+        return list({hit.id: hit for hit in _usable(hits)}.values())
 
     def _get(self, path: str, keep_seconds: float) -> Any:
         now = self.clock()
@@ -128,6 +158,8 @@ class Client:
             kept = self._cache.get(path)
             if kept and kept[0] > now:
                 return kept[1]
+            if now < self._blocked_until:
+                raise BgdbError("limit", int(self._blocked_until - now) + 1)
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
@@ -139,7 +171,10 @@ class Client:
         except urllib.error.HTTPError as error:
             self._note_limits(error.headers)
             if error.code == 429:
-                raise BgdbError("limit", _seconds(error.headers.get("retry-after"))) from error
+                wait = _seconds(error.headers.get("retry-after") if error.headers else None)
+                with self._lock:
+                    self._blocked_until = now + (wait if wait is not None else 60)
+                raise BgdbError("limit", wait) from error
             if error.code in (404, 410):
                 raise BgdbError("not_found") from error
             raise BgdbError("unavailable") from error
@@ -148,15 +183,22 @@ class Client:
         if len(body) > MAX_ANSWER:
             raise BgdbError("unavailable")
         try:
-            answer = json.loads(body)
-        except ValueError as error:
+            answer = json.loads(body, parse_constant=_no_constants)
+        except (ValueError, RecursionError) as error:
             raise BgdbError("unavailable") from error
         if not isinstance(answer, dict):
             raise BgdbError("unavailable")
-        with self._lock:
-            self._cache = {k: v for k, v in self._cache.items() if v[0] > now}
-            self._cache[path] = (now + keep_seconds, answer)
+        self._keep(path, answer, now + keep_seconds)
         return answer
+
+    def _keep(self, path: str, answer: Any, until: float) -> None:
+        now = self.clock()
+        with self._lock:
+            kept = {k: v for k, v in self._cache.items() if v[0] > now}
+            if len(kept) >= MAX_KEPT:  # drop the answers that would expire first
+                kept = dict(sorted(kept.items(), key=lambda item: item[1][0])[-(MAX_KEPT - 1) :])
+            kept[path] = (until, answer)
+            self._cache = kept
 
     def _note_limits(self, headers: Any) -> None:
         if headers is None:
@@ -175,13 +217,18 @@ def _number(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _usable(hits: list[Hit]) -> list[Hit]:
+    """Only games that can be shown and imported."""
+    return [hit for hit in hits if GAME_ID.fullmatch(hit.id) and hit.name.strip()]
+
+
 def _hit(game: dict[str, Any]) -> Hit:
-    players = game.get("players") or {}
+    players = _dict(game.get("players"))
     return Hit(
         id=str(game.get("id", "")),
         slug=str(game.get("slug", "")),
         name=str(game.get("name", "")),
-        original_name=game.get("originalName") or None,
+        original_name=str(game.get("originalName") or "") or None,
         year=_number(game.get("yearPublished")),
         min_players=_number(players.get("min")),
         max_players=_number(players.get("max")),

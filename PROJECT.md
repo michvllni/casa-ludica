@@ -359,9 +359,9 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D69 | 2026-12-18 | An import only fills in the "Add game" form; the admin checks it and saves | Nothing from outside lands in the catalog unseen, and the levels still need a person | Default |
 | D70 | 2026-12-18 | Imports use BGDB's German names and texts; the English text goes into the English description. The title is the plain name when BGDB lists it in German ("Catan", not "Catan – Jubiläumsausgabe"); the other names are offered while typing | The house speaks German; BGDB's main German name is sometimes one edition's | Default |
 | D71 | 2026-12-18 | Complexity is filled in from BGDB's members' votes, rounded to half points, when at least 3 voted | Its 1-to-5 scale matches ours closely enough; with fewer votes it is noise | Default |
-| D72 | 2026-12-18 | BGDB texts are kept exactly as received, including invisible characters they contain | They look like a mark that traces copies; removing it could look like hiding the source. The credit is shown anyway | Default |
-| D73 | 2026-12-18 | The BGDB token is read from a mounted file (or a variable), stored in the deployment's secret store, not in GitHub | Tests and CI use a fake BGDB and need no token; fewer places to leak it | Default |
-| D74 | 2026-12-18 | BGDB answers are kept in memory: searches 5 minutes, games and barcodes a day. Over a limit, the page says how long to wait and offers entry by hand | BGDB asks for exactly this caching; reopening a form then costs no lookup | Default |
+| D72 | 2026-12-18 | BGDB descriptions are kept exactly as received, including invisible characters they contain. Names and tags with characters that can't be shown are left out | The invisible characters look like a mark that traces copies; removing it could look like hiding the source. The credit is shown anyway | Default |
+| D73 | 2026-12-18 | The app reads the BGDB token from a mounted file (or a variable). This repo and its CI never hold it: tests use a fake BGDB. The deployment keeps it like its other secrets (a secret of the private deployment repo, stored in the secret store) | Fewer places to leak it | Default |
+| D74 | 2026-12-18 | BGDB answers are kept in memory: searches and unknown barcodes 5 minutes, games and known barcodes a day, at most 500. Over a limit, nothing is asked until BGDB's wait is over; the page says how long to wait and offers entry by hand | BGDB asks for this caching; reopening a form then costs no lookup | Default |
 
 ## Open questions
 

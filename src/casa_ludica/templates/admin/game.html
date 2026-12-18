@@ -4,6 +4,7 @@
 {% block content %}
 <h1>{{ heading }}</h1>
 {% include "_source_error.html" %}
+{% if already_owned %}<p class="message error" role="alert">{{ t('already_imported') }} <a href="/games/{{ already_owned.id }}">{{ already_owned.title }}</a></p>{% endif %}
 {% if not game and values.get('bgdb_id') %}<p class="message" role="status">{{ t('imported_check') }}</p>{% endif %}
 <form data-sliders{% if error %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" method="post" enctype="multipart/form-data" action="/admin/games{% if game %}/{{ game.id }}{% endif %}">
   {% if not game %}
@@ -90,6 +91,6 @@
     <a href="/games{% if game %}/{{ game.id }}{% endif %}">{{ t('back') }}</a>
   </div>
 </form>
-{% set slug = game.bgdb_slug if game else values.get('bgdb_slug') %}{% if slug %}{% include "_bgdb_credit.html" %}{% endif %}
+{% set slug = game.bgdb_slug if game else values.get('bgdb_slug') %}{% if slug or (game.bgdb_id if game else values.get('bgdb_id')) %}{% include "_bgdb_credit.html" %}{% endif %}
 <script src="/static/sliders.js" type="module"></script>
 {% endblock %}

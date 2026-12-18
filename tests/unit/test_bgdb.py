@@ -143,3 +143,118 @@ def test_the_token_can_come_from_a_file(tmp_path, monkeypatch):
     secret.write_text("\n")
     with pytest.raises(ValueError, match="empty"):
         bgdb.configured_token()
+
+
+class Raw:
+    """Answers every request with the same raw body."""
+
+    def __init__(self, body):
+        self.body = body
+        self.requests = []
+
+    def __call__(self, request, timeout):
+        self.requests.append(request)
+        return Response(self.body, headers())
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"x" * (bgdb.MAX_ANSWER + 1),
+        b"[1, 2]",
+        b"not json",
+        b'{"data": NaN}',
+        b'{"data": [1, 2]}',
+        b'{"data": "a game"}',
+    ],
+)
+def test_odd_answers_count_as_unavailable(body):
+    with pytest.raises(bgdb.BgdbError) as caught:
+        client(Raw(body)).game(CASTLE_ID, "de")
+    assert caught.value.kind == "unavailable"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'{"data": "x"}',
+        b'{"data": [1, {"game": 2}, {"id": "", "name": "x"}, {"game": {"players": 3}}]}',
+        b'{"data": [{"id": "a/b", "name": "x"}, {"id": "ok", "name": " "}]}',
+        b"{}",
+    ],
+)
+def test_odd_lists_give_nothing_to_show(body):
+    found = client(Raw(body))
+    assert found.search("castle", "de") == []
+    assert found.barcode(EAN) == []
+
+
+def test_after_a_limit_nothing_is_asked_until_the_wait_is_over():
+    fake = FakeBgdb(status=429, retry_after=600)
+    now = [0.0]
+    source = client(fake, clock=lambda: now[0])
+    with pytest.raises(bgdb.BgdbError):
+        source.search("castle", "de")
+    now[0] = 300
+    with pytest.raises(bgdb.BgdbError) as caught:
+        source.search("other", "de")
+    assert (caught.value.kind, caught.value.wait_seconds) == ("limit", 301)
+    assert len(fake.requests) == 1
+    now[0] = 601
+    fake.status = None
+    assert source.search("castle", "de")
+
+
+def test_unknown_barcodes_are_kept_for_a_while():
+    fake = FakeBgdb()
+    source = client(fake)
+    source.barcode(UNKNOWN_EAN)
+    source.barcode(UNKNOWN_EAN)
+    assert len(fake.requests) == 1
+
+
+def test_answers_in_different_languages_are_kept_apart():
+    fake = FakeBgdb()
+    source = client(fake)
+    source.game(CASTLE_ID, "de")
+    source.game(CASTLE_ID, "en")
+    assert len(fake.requests) == 2
+
+
+def test_the_memory_has_a_limit(monkeypatch):
+    monkeypatch.setattr(bgdb, "MAX_KEPT", 3)
+    fake = FakeBgdb()
+    source = client(fake)
+    for word in ("a", "b", "c", "d"):
+        source.search(word, "de")
+    assert len(source._cache) == 3
+
+
+def test_redirects_are_not_followed():
+    """A redirect could carry the token to another host, so it is refused."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            seen.append((self.path, self.headers.get("Authorization")))
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        source = bgdb.Client(f"http://127.0.0.1:{server.server_address[1]}/v1", token="bgdb_x")
+        with pytest.raises(bgdb.BgdbError) as caught:
+            source.search("castle", "de")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert caught.value.kind == "unavailable"
+    assert [path for path, _ in seen] == ["/v1/search?q=castle&lang=de&limit=20"]

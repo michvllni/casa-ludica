@@ -31,7 +31,7 @@
 <h2>{{ t('expansions') }}</h2>
 {{ game_list(expansions, t) }}
 {% endif %}
-{% set slug = game.bgdb_slug %}{% if slug %}{% include "_bgdb_credit.html" %}{% endif %}
+{% set slug = game.bgdb_slug %}{% if slug or game.bgdb_id %}{% include "_bgdb_credit.html" %}{% endif %}
 <div class="actions">
   {% if is_admin %}<a class="button" href="/admin/games/{{ game.id }}">{{ t('edit') }}</a>{% endif %}
   <a href="/games">{{ t('back') }}</a>
