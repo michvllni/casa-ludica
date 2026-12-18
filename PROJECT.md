@@ -31,7 +31,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 | 2 | Live lobby and voting | todo | 1 |
 | 3 | BGDB, BGG and barcode scanning | todo | 1; BGG token for the BGG part |
 | 4 | History and ratings | todo | 2 |
-| 5 | Deployment to the homelab | todo | 2 |
+| 5 | Deployment to the homelab | done, except the replacement check | 2 |
 | 6 | Guest Wi-Fi access | todo | 5, second network connection |
 
 ### Phase 0: project setup
@@ -124,7 +124,9 @@ repositories, not here.
 - [x] Container memory of at least 1 GB: a 60-megapixel photo briefly needs about 750 MB
 - [x] Image published to GHCR by the release workflow and pullable by the server (`v0.1.0`)
 - [x] Nightly database backup, keeping 14 copies; restore tested once (D62)
-- [ ] Deployed, and data survives a container replacement
+- [x] Deployed: `https://ludica.villani.casa` answers from the home network, the session cookie is
+  marked `Secure`, and the first nightly backup was written on start
+- [ ] Data survives a container replacement (checked with the next image update)
 
 **Done when:** the app runs at `https://ludica.villani.casa` and data survives a container replacement.
 
@@ -135,8 +137,11 @@ repositories, not here.
   try to route through the server
 - [x] A separate reverse proxy for guests that only serves containers marked for guests (D67)
 - [x] A public DNS record points the app's name at the server's guest address (D65)
-- [ ] Casa Ludica deployed and marked for guests
-- [ ] Test from a guest phone that no other service is reachable
+- [x] Casa Ludica deployed and marked for guests: through the guest proxy the app answers with a
+  valid certificate, every other name gets nothing
+- [ ] Test from a guest phone: the app opens, and no other service or port on the server answers
+  (only a device on the guest Wi-Fi can show this; tests from the server itself bypass the
+  firewall)
 
 **Done when:** a guest phone reaches Casa Ludica and nothing else on the server.
 
@@ -365,6 +370,8 @@ None at the moment.
 Newest first.
 
 ### 2026-12-18
+
+- Deployed to the homelab (`v0.1.0`). The guest proxy got its own certificate a minute after the first start; until then guests would have seen a certificate warning.
 
 - Guest Wi-Fi set up: the server is on the guest network with its firewall, a separate guest reverse proxy is deployed (D67), and the public DNS record is in place. Released `v0.1.0`; the image is public on GHCR.
 - History reset to a single commit before making the repository public (it described the homelab in detail).
