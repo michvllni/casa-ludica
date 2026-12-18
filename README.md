@@ -63,11 +63,15 @@ shown again.
 ### API for scripts
 
 Under "API keys", the admin can create one key for scripts (shown once, only its hash is kept).
-With it, `/api/v1` reads and feeds the catalog:
+Buttons copy the key, or the address and key as lines for an env file. "Rotate the key" makes a
+new one after asking; the old one stops working at once. With the key, `/api/v1` reads and feeds
+the catalog:
 
 | Request | What it does |
 |---|---|
 | `GET /api/v1/levels` | The levels a game can have (slug, names, meaning) |
+| `GET /api/v1/features` | What players like or refuse (conflict, theme, dice ...) and the tags that give a game each one |
+| `GET /api/v1/tags` | Every tag, spelled as on BGG, with how many games have it |
 | `GET /api/v1/games`, `GET /api/v1/games/{id}` | Games with their levels and tags |
 | `GET /api/v1/bgdb/search?q=…` | Games on BGDB, and which are in the collection already |
 | `POST /api/v1/games` | Adds a game: from `bgdb_id`, or from title, players and minutes. Fields given win over BGDB's |
@@ -84,6 +88,21 @@ curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
 ```
 
 Twenty wrong keys within five minutes from one address get 429 for a while.
+
+### Rating games with Claude Code
+
+The project skill `rate-games` (in `.claude/skills/`) lets Claude Code research games you name,
+propose their levels and tags with the source of each value, and send them once you agree. It
+reads the address and key from an env file, by default `~/.config/casa-ludica/api.env`:
+
+```sh
+CASA_LUDICA_URL=https://ludica.example
+CASA_LUDICA_API_KEY=<the key>
+```
+
+Keep the file readable only by you (`chmod 600`). The skill's helper,
+`.claude/skills/rate-games/scripts/casa_ludica_api.py`, needs only Python 3.10 or newer, never
+prints the key, refuses plain http to other machines and doesn't follow redirects.
 
 ### Admin password
 

@@ -1,0 +1,159 @@
+---
+name: rate-games
+description: Rate board games in Casa Ludica. Researches each game the user names (the box's own player-type ratings, BGG, reviews), proposes values for every level (complexity, luck, planning, little waiting, communication, creativity) plus tags such as conflict and theme, and after the user agrees sends them to the app through its API with a key from an env file. Use whenever the user names games to rate, tag, fill in or add to Casa Ludica, sends a photo of a game box or its info box, or says "bewerte", "trag ein", "rate these games", "fill in the levels" — even if the skill isn't named.
+---
+
+# Rate games in Casa Ludica
+
+The user names games (or sends box photos). For each one you research it, propose level values
+and tags with where each value comes from, let the user agree or change them, and then send them
+to the app. The user decides; nothing is sent before they agree.
+
+All calls go through `scripts/casa_ludica_api.py` next to this file (Python standard library
+only). It reads the address and key from an env file and never prints the key. Below, `API`
+stands for `python3 <this skill's folder>/scripts/casa_ludica_api.py --env <env file>`.
+
+## 1. Connect (once per session)
+
+1. Ask the user for the env file that holds the key, unless they named it already. Suggest
+   `~/.config/casa-ludica/api.env`; the script also uses that path when none is given.
+2. Run `API check`. Never read, print or `cat` the env file, and never put the key in a command
+   line, a file you write elsewhere, or the chat.
+3. If the file is missing or the check fails, tell the user what the script said and how to
+   fix it:
+   - The key comes from the app: Admin → API keys → "Create a key" under API access. It is
+     shown only once; creating a new one ends the old one.
+   - The file needs two lines, and only the user should be able to read it (`chmod 600`):
+     ```
+     CASA_LUDICA_URL=https://<the site's address>
+     CASA_LUDICA_API_KEY=<the key>
+     ```
+   - Offer to create the file with the URL line and an empty key line, so the user only pastes
+     the key in with an editor. If the user pastes the key in the chat anyway, write it into the
+     file for them without repeating it, and suggest creating a new key later, since the old one
+     is now in the chat history.
+   - 401 means the key is wrong or was replaced; 429 means too many wrong tries, wait 5 minutes.
+
+## 2. Load what the app knows
+
+Run these once and keep the answers in mind:
+
+- `API get /api/v1/levels` — the levels with their meaning. Rate exactly these slugs.
+- `API get /api/v1/features` — the features players like or refuse, and the tags that give a
+  game each of them (`main_tag` is the general one).
+- `API get /api/v1/tags` — every tag in use, spelled as on BGG.
+- `API get /api/v1/games` — the collection, with each game's current levels and tags.
+
+Games that are rated already are the yardstick: a new game's planning 3 should mean as much
+planning as the other games at 3. Mention it when your proposal changes an existing value.
+
+## 3. Find the game
+
+Match the user's name against the collection's titles (ignore case, articles, and edition
+words; German and English titles can differ). If several match, ask which one. If none
+matches, offer to add it:
+
+- `API get "/api/v1/bgdb/search?q=<title, URL-encoded>"`, pick the right edition with the user,
+  then `API post /api/v1/games` with `{"bgdb_id": "...", "levels": {...}, "tags": [...]}`. Each
+  BGDB lookup counts against a small weekly limit, so search once per game.
+- Without a BGDB match, send title, min/max players, min/max minutes and min_age from the box or
+  your research.
+
+## 4. Research
+
+Look for, in this order, and note what you found where:
+
+1. **The box's own ratings.** Many publishers print a player-type box, for example KOSMOS's
+   info box, Ravensburger's or HABA's bars, or a "Spielertyp" scale. Search for the game's
+   name with "Info-Box", "Spielertyp" or the publisher's product page, and use the user's photo
+   when they sent one. These win over everything else, since most of the collection is rated
+   from them.
+2. **BoardGameGeek:** weight (complexity), mechanics and categories, the player-count poll, and
+   the description.
+3. **Reviews and rules summaries** for what the ratings don't say: how much players talk, wait,
+   or attack each other.
+
+Search in German and English. Don't rate from the title alone; if you can't find a game, say so
+and ask the user about it.
+
+## 5. Propose values
+
+Each level is 0 to 5 in steps of 0.5, or **not rated** when your research doesn't support a
+value. Never fill a level with 0 just because nothing was found: 0 means "not at all" and
+counts in the ranking; not rated is skipped.
+
+**From a box rating:** scale its bars to 0–5 (3 of 5 bars → 3; 2 of 4 → 2.5) and say so. Box
+labels map like this:
+
+| On the box | Level |
+|---|---|
+| Planer, Taktiker, Strategie, Planung | planning |
+| Glückspilz, Glück, Zufall | luck |
+| Kommunikation, Kommunikator, Absprache | communication |
+| Kreativität, Kreativer, Fantasie | creativity |
+| Komplexität, Regelaufwand, Anspruch | complexity |
+| Sofort-Losspieler, Einstieg | low complexity (a high bar means low complexity); confirm with BGG weight |
+| Riskierer, Risiko | no level: suggests the tag "Push Your Luck" and some luck |
+
+A label you don't know: describe it and ask which level it fits, instead of guessing.
+
+**Derived from research**, when the box says nothing:
+
+- **complexity** — from BGG weight: about (weight − 1) × 1.25, rounded to 0.5 (weight 1.5 → 0.5,
+  2.0 → 1.5, 2.5 → 2, 3.0 → 2.5, 4.0 → 4). Adjust by at most 0.5 for what reviews say.
+- **luck** — how much dice, card draws or hidden information decide who wins (pure dice race 5,
+  card shuffle with choices 2–3, open-information abstract 0).
+- **planning** — how far ahead you plan and how much choices matter (none 0, tactical turn by
+  turn 2–3, long strategy 4–5).
+- **fast** (little waiting) — 5 when everybody plays at once, 4 for very short turns, 2 for long
+  turns with nothing to do meanwhile, 0–1 for long downtime. It counts against the most players
+  the game allows.
+- **communication** — 0 when players never need to talk, 2–3 for open table talk or trading,
+  4–5 when talking is the game (party, cooperative discussion, negotiation, explaining words).
+- **creativity** — 0 for none, 2–3 for building something of your own (a picture, a story
+  piece), 4–5 when drawing, describing, acting or inventing is the game.
+
+**Tags:** propose the features the game clearly has, using tag names from `/api/v1/tags` and
+`/api/v1/features` spelled exactly as listed:
+
+- Conflict (attacking others or taking their things): "Take That", or "Player Elimination" /
+  "Fighting" when they fit.
+- Theme (getting drawn into a world or story): "Thematic" when the theme carries the game;
+  "Storytelling", "Narrative Choice / Paragraph" or "Adventure" when they fit.
+- The game's main BGG mechanics and categories for the other features (dice, cards,
+  cooperative, bluffing, negotiation, word and quiz, dexterity, ...). Only add a tag that isn't
+  in the list yet if BGG uses that exact name, and say that it's new.
+
+Show the proposal per game as a short table: each level with its value (or "not rated") and
+its source in a few words ("KOSMOS box: 3 of 5", "BGG weight 2.3", "dice decide most turns"),
+then the tags to add and to remove. Then ask the user to agree or change values. Several games
+can be proposed together.
+
+## 6. Send
+
+After the user agrees, for each game:
+
+- Levels: `API patch /api/v1/games/<id>` with `{"levels": {"planning": 3, "luck": null, ...}}`
+  on standard input. Only the levels given change; `null` makes a level not rated again.
+- Tags: `API tags <id> --add "Take That" --add "Thematic" --remove "..."`. This keeps the game's
+  other tags. Don't PATCH `tags` directly: that replaces all of them.
+
+Send JSON with a quoted heredoc so the shell changes nothing:
+
+```bash
+API patch /api/v1/games/7 <<'JSON'
+{"levels": {"complexity": 2, "luck": 1.5, "planning": 3.5, "fast": 3, "communication": 1, "creativity": null}}
+JSON
+```
+
+The answer is the saved game. Check that it shows your values, then tell the user what changed,
+with the link `<CASA_LUDICA_URL><page>` for each game (the `page` field). You may not know the
+address; then name the game page path. A 422 names what the app refused; fix that value, don't
+retry blindly.
+
+## Don't
+
+- Don't send anything the user hasn't agreed to.
+- Don't change title, players, times or descriptions of an existing game unless the user asks.
+- Don't delete games or change covers; the API can't, and that stays in the admin area.
+- Don't show, log or store the key anywhere but the env file.

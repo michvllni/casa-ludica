@@ -1,7 +1,28 @@
+import json
 import re
+import subprocess
+import sys
+from pathlib import Path
 
 from playwright.sync_api import Page, expect
 from test_catalog import log_in
+
+GAME_FIELDS = {"min_players": 2, "max_players": 4, "min_minutes": 30, "max_minutes": 30}
+COPIED = """
+window.__copied = [];
+Object.defineProperty(navigator, "clipboard", {
+  configurable: true,
+  value: { writeText: async (text) => { window.__copied.push(text); } },
+});
+"""
+
+
+def create_key(page: Page) -> str:
+    """A new key from the API keys page; rotating an existing one asks first."""
+    page.goto("/admin/tokens")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name=re.compile(r"^(Create a key|Rotate the key)$")).click()
+    return page.locator("code.api-key").inner_text()
 
 
 def test_admin_creates_an_api_key_that_feeds_a_game(page: Page, unique):
@@ -9,8 +30,7 @@ def test_admin_creates_an_api_key_that_feeds_a_game(page: Page, unique):
     page.get_by_role("link", name="API keys").click()
     expect(page.get_by_text("In use: From the server settings")).to_have_count(1)  # BGG, in tests
     page.check_width()
-    page.get_by_role("button", name=re.compile(r"Create (a|a new) key")).click()
-    key = page.locator("code.api-key").inner_text()
+    key = create_key(page)
     assert len(key) > 30
     page.check_width()
 
@@ -36,3 +56,91 @@ def test_admin_creates_an_api_key_that_feeds_a_game(page: Page, unique):
     expect(page.get_by_label(re.compile("^Communication"))).to_have_value(re.compile(r"^1(\.0)?$"))
     expect(page.get_by_label(re.compile("^Planning"))).to_have_value("3.5")
     page.check_width()
+
+
+SCRIPT = Path(__file__).parents[2] / ".claude/skills/rate-games/scripts/casa_ludica_api.py"
+
+
+def test_the_rate_games_skill_script_feeds_a_game(page: Page, base_url, unique, tmp_path):
+    """The skill's helper script, with the key from an env file, against the real server."""
+    log_in(page)
+    key = create_key(page)
+    env = tmp_path / "api.env"
+    env.write_text(f"CASA_LUDICA_URL={base_url}\nCASA_LUDICA_API_KEY={key}\n")
+    env.chmod(0o600)
+
+    def run(*args, body=None):
+        result = subprocess.run(  # noqa: S603
+            [sys.executable, str(SCRIPT), "--env", str(env), *args],
+            input=None if body is None else json.dumps(body),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert key not in result.stdout + result.stderr
+        return result
+
+    check = run("check")
+    assert check.returncode == 0 and check.stdout.startswith(f"OK: {base_url} accepts the key")
+    game = json.loads(
+        run(
+            "post",
+            "/api/v1/games",
+            body={**GAME_FIELDS, "title": unique, "tags": ["Dice Rolling", "Card Game"]},
+        ).stdout
+    )
+    rated = json.loads(
+        run(
+            "patch", f"/api/v1/games/{game['id']}", body={"levels": {"luck": 4, "fast": 4.5}}
+        ).stdout
+    )
+    assert rated["levels"] == {"luck": 4.0, "fast": 4.5}
+    tagged = json.loads(
+        run("tags", str(game["id"]), "--add", "Take That", "--remove", "card game").stdout
+    )
+    assert tagged["tags"] == ["Dice Rolling", "Take That"]
+
+    refused = run("patch", f"/api/v1/games/{game['id']}", body={"levels": {"luck": 7}})
+    assert refused.returncode == 1 and "422" in refused.stderr
+    env.write_text(f"CASA_LUDICA_URL={base_url}\nCASA_LUDICA_API_KEY=wrong-key-1234\n")
+    assert "401" in run("check").stderr
+
+
+def test_the_key_can_be_copied_and_rotated(page: Page, base_url):
+    log_in(page)
+    page.add_init_script(COPIED)
+    first = create_key(page)
+    page.get_by_role("button", name="Copy the key").click()
+    expect(page.get_by_role("button", name="Copied")).to_be_visible()
+    page.get_by_role("button", name="Copy as env file (address and key)").click()
+    copied = page.evaluate("window.__copied")
+    assert copied == [first, f"CASA_LUDICA_URL={base_url}\nCASA_LUDICA_API_KEY={first}\n"]
+    expect(page.get_by_role("button", name="Copy the key")).to_be_visible()  # label is back
+    page.check_width()
+
+    # Saying no to the question keeps the key
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.get_by_role("button", name="Rotate the key").click()
+    expect(page.locator("code.api-key")).to_have_text(first)
+
+    second = create_key(page)
+    assert second != first
+    expect(page.get_by_text("Key rotated: the old one no longer works.")).to_be_visible()
+
+    def status(key):
+        return page.request.get("/api/v1/levels", headers={"Authorization": f"Bearer {key}"}).status
+
+    assert (status(first), status(second)) == (401, 200)
+
+
+def test_without_a_clipboard_the_key_is_selected_for_copying(page: Page):
+    log_in(page)
+    page.add_init_script(
+        'Object.defineProperty(navigator, "clipboard", {configurable: true, value: undefined});'
+    )
+    create_key(page)
+    page.get_by_role("button", name="Copy as env file (address and key)").click()
+    expect(page.get_by_text("Copying didn't work")).to_be_visible()
+    expect(page.locator("pre.api-key-env")).to_be_visible()
+    assert "CASA_LUDICA_API_KEY=" in page.evaluate("String(window.getSelection())")
