@@ -2,7 +2,8 @@
 {% block title %}{{ t('api_tokens') }} – Casa Ludica{% endblock %}
 {% block content %}
 {% if saved == 'saved' %}<p class="message" role="status">{{ t('api_token_was_saved') }}</p>
-{% elif saved == 'removed' %}<p class="message" role="status">{{ t('api_token_was_removed') }}</p>{% endif %}
+{% elif saved == 'removed' %}<p class="message" role="status">{{ t('api_token_was_removed') }}</p>
+{% elif saved == 'revoked' %}<p class="message" role="status">{{ t('api_access_was_revoked') }}</p>{% endif %}
 <h1>{{ t('api_tokens') }}</h1>
 <p>{{ t('api_tokens_help') }}</p>
 {% for service in ['bgdb', 'bgg'] %}
@@ -25,5 +26,23 @@
   {% endif %}
 </section>
 {% endfor %}
+<section class="stack" aria-labelledby="api-access">
+  <h2 id="api-access">{{ t('api_access') }}</h2>
+  <p>{{ t('api_access_help') }}</p>
+  {% if new_api_key %}
+  <div class="message" role="status">
+    <p>{{ t('api_access_new_key') }}</p>
+    <p><code class="api-key">{{ new_api_key }}</code></p>
+  </div>
+  {% elif api_access_since %}
+  <p>{{ t('api_access_on', since=api_access_since) }}</p>
+  {% else %}
+  <p>{{ t('api_access_off') }}</p>
+  {% endif %}
+  <div class="actions">
+    <form method="post" action="/admin/api-access"><button>{{ t('api_access_create') if not api_access_since else t('api_access_replace') }}</button></form>
+    {% if api_access_since %}<form method="post" action="/admin/api-access/revoke"><button class="secondary">{{ t('api_access_revoke') }}</button></form>{% endif %}
+  </div>
+</section>
 <p><a href="/admin">{{ t('back') }}</a></p>
 {% endblock %}

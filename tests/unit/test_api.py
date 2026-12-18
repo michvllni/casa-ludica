@@ -1,0 +1,148 @@
+"""The JSON API for scripts (D83)."""
+
+import re
+
+import pytest
+from bgdb_sample import CASTLE_ID, TOWER_ID
+from test_import import use_fake_bgdb
+
+from casa_ludica import db
+
+GAME = {
+    "title": "Dice Tower",
+    "min_players": 2,
+    "max_players": 4,
+    "min_minutes": 20,
+    "max_minutes": 30,
+}
+
+
+@pytest.fixture
+def key(admin):
+    page = admin.post("/admin/api-access").text
+    return re.search(r'<code class="api-key">([^<]+)</code>', page).group(1)
+
+
+@pytest.fixture
+def api(device, key):
+    client = device()
+    client.headers["Authorization"] = f"Bearer {key}"
+    return client
+
+
+def test_the_api_needs_the_key(app, device, admin, key):
+    stranger = device()
+    assert stranger.get("/api/v1/games").status_code == 401
+    stranger.headers["Authorization"] = "Bearer wrong"
+    assert stranger.get("/api/v1/games").status_code == 401
+    assert stranger.post("/api/v1/games", json=GAME).status_code == 401
+    stranger.headers["Authorization"] = f"Bearer {key}"
+    assert stranger.get("/api/v1/games").status_code == 200
+    # A new key replaces the old one; turning access off ends it
+    admin.post("/admin/api-access")
+    assert stranger.get("/api/v1/games").status_code == 401
+    admin.post("/admin/api-access/revoke")
+    assert "Access turned off" in admin.get("/admin/tokens?saved=revoked").text
+    with db.connect(app.state.database) as database:
+        assert database.execute("SELECT count(*) FROM api_access").fetchone()[0] == 0
+
+
+def test_the_key_is_shown_once_and_only_its_hash_is_kept(app, admin, key):
+    page = admin.get("/admin/tokens").text
+    assert key not in page and "On, key from" in page
+    with db.connect(app.state.database) as database:
+        stored = database.execute("SELECT key_hash FROM api_access").fetchone()[0]
+    assert key not in stored
+
+
+def test_guessing_keys_is_limited(device, key):
+    guesser = device()
+    guesser.headers["Authorization"] = "Bearer wrong"
+    codes = [guesser.get("/api/v1/games").status_code for _ in range(21)]
+    assert codes[:20] == [401] * 20 and codes[20] == 429
+
+
+def test_create_read_and_change_a_game(api):
+    levels = {row["slug"] for row in api.get("/api/v1/levels").json()}
+    assert {"complexity", "luck", "planning", "communication", "creativity"} <= levels
+    created = api.post(
+        "/api/v1/games",
+        json={**GAME, "levels": {"luck": 3.5, "planning": 2}, "tags": ["Dice Rolling", "New One"]},
+    )
+    assert created.status_code == 201
+    game = created.json()
+    assert game["levels"] == {"luck": 3.5, "planning": 2.0}
+    assert game["tags"] == ["Dice Rolling", "New One"]
+    assert game["min_age"] == 0 and not game["has_cover"]
+
+    changed = api.patch(
+        f"/api/v1/games/{game['id']}",
+        json={"min_age": 8, "levels": {"luck": None, "complexity": 1.5}},
+    ).json()
+    assert changed["min_age"] == 8 and changed["title"] == "Dice Tower"
+    assert changed["levels"] == {"complexity": 1.5, "planning": 2.0}
+    assert changed["tags"] == ["Dice Rolling", "New One"]  # untouched without "tags"
+    assert api.patch(f"/api/v1/games/{game['id']}", json={"tags": []}).json()["tags"] == []
+    assert api.get("/api/v1/games").json() == [api.get(f"/api/v1/games/{game['id']}").json()]
+    # The game page shows what the API saved
+    assert "Dice Tower" in api.get(game["page"]).text
+
+
+@pytest.mark.parametrize(
+    "change, status",
+    [
+        ({"levels": {"luck": 2.3}}, 422),
+        ({"levels": {"luck": 6}}, 422),
+        ({"levels": {"nonsense": 1}}, 422),
+        ({"min_players": 5}, 422),  # more than max_players
+        ({"title": "  "}, 422),
+        ({"title": "Bell\x07"}, 422),
+        ({"surprise": 1}, 422),
+        ({"base_game_id": 999}, 422),
+        ({"tags": ["x" * 61]}, 422),
+    ],
+)
+def test_bad_changes_are_refused_and_change_nothing(api, change, status):
+    game = api.post("/api/v1/games", json=GAME).json()
+    assert api.patch(f"/api/v1/games/{game['id']}", json=change).status_code == status
+    assert api.get(f"/api/v1/games/{game['id']}").json() == game
+
+
+def test_missing_fields_and_games(api):
+    assert api.post("/api/v1/games", json={"title": "Only a title"}).status_code == 422
+    assert api.get("/api/v1/games/999").status_code == 404
+    assert api.patch("/api/v1/games/999", json={"min_age": 1}).status_code == 404
+
+
+def test_expansions_name_their_base_game(api):
+    base = api.post("/api/v1/games", json=GAME).json()
+    expansion = api.post(
+        "/api/v1/games", json={**GAME, "title": "More", "base_game_id": base["id"]}
+    )
+    assert expansion.json()["base_game_id"] == base["id"]
+    # A game with expansions can't become an expansion itself
+    other = api.post("/api/v1/games", json={**GAME, "title": "Other"}).json()
+    answer = api.patch(f"/api/v1/games/{base['id']}", json={"base_game_id": other["id"]})
+    assert answer.status_code == 422
+
+
+def test_games_from_bgdb_with_our_own_changes(app, api):
+    use_fake_bgdb(app)
+    hits = api.get("/api/v1/bgdb/search", params={"q": "Castle"}).json()
+    assert {hit["bgdb_id"] for hit in hits} >= {CASTLE_ID}
+    assert all(hit["game_id"] is None for hit in hits)
+    game = api.post(
+        "/api/v1/games", json={"bgdb_id": CASTLE_ID, "min_age": 12, "levels": {"luck": 4}}
+    ).json()
+    assert game["title"] == "Castle Builders" and game["min_players"] == 2
+    assert game["min_age"] == 12  # ours wins over BGDB's 10
+    assert game["levels"] == {"complexity": 2.0, "luck": 4.0}
+    assert "Dice Rolling" in game["tags"] and game["bgdb_id"] == CASTLE_ID
+    hits = api.get("/api/v1/bgdb/search", params={"q": "Castle"}).json()
+    assert {hit["bgdb_id"]: hit["game_id"] for hit in hits}[CASTLE_ID] == game["id"]
+    assert api.post("/api/v1/games", json={"bgdb_id": CASTLE_ID}).status_code == 409
+    # The expansion finds its base game in the collection
+    tower = api.post("/api/v1/games", json={"bgdb_id": TOWER_ID}).json()
+    assert tower["base_game_id"] == game["id"]
+    assert api.post("/api/v1/games", json={"bgdb_id": "not an id"}).status_code == 422
+    assert api.post("/api/v1/games", json={"bgdb_id": "unknown-game"}).status_code == 404

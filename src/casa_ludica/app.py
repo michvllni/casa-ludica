@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from casa_ludica import (
     admin,
+    api,
     api_tokens,
     backups,
     bgdb,
@@ -81,6 +82,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.pin_limiter = RateLimiter()
     app.state.admin_limiter = RateLimiter()
     app.state.admin_total_limiter = RateLimiter(attempts=50)
+    app.state.api_limiter = RateLimiter(attempts=20)
     app.state.admin_password = _configured_admin_password()
     app.state.server_tokens = {"bgdb": bgdb.configured_token(), "bgg": bgg.configured_token()}
     app.state.bgdb = bgdb.Client(os.environ.get("CASA_LUDICA_BGDB_URL") or bgdb.API)
@@ -96,6 +98,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         _announce_setup(database, app.state.setup_code)
     app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
     app.mount("/covers", StaticFiles(directory=covers), name="covers")
+    app.include_router(api.router)
     app.include_router(profiles.router)
     app.include_router(games.router)
     app.include_router(suggest.router)

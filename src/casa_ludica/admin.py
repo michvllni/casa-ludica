@@ -10,7 +10,7 @@ from starlette.datastructures import FormData, UploadFile
 
 from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies
 from casa_ludica.covers import CoverError, delete_cover, save_cover
-from casa_ludica.security import hash_secret, new_token, verify_secret
+from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
     ADMIN_COOKIE,
     ADMIN_SESSION_DAYS,
@@ -186,12 +186,36 @@ def _tokens_page(
     sources = {s: api_tokens.source(request.app, database, s) for s in api_tokens.SERVICES}
     context.setdefault("bad_token", "")
     context.setdefault("saved", "")
+    context.setdefault("new_api_key", "")
+    access = database.execute("SELECT created_at FROM api_access").fetchone()
+    context["api_access_since"] = access["created_at"] if access else None
     return render(request, "admin/tokens.html", status=status, sources=sources, **context)
 
 
 @router.get("/tokens")
 def tokens_page(request: Request, database: Database, saved: str = "") -> Response:
-    return _tokens_page(request, database, saved=saved if saved in ("saved", "removed") else "")
+    messages = ("saved", "removed", "revoked")
+    return _tokens_page(request, database, saved=saved if saved in messages else "")
+
+
+@router.post("/api-access")
+def create_api_key(request: Request, database: Database) -> Response:
+    """A new key for scripts (D83); it replaces the old one and is shown only this once."""
+    key = new_token()
+    with database:
+        database.execute(
+            "INSERT INTO api_access (id, key_hash) VALUES (1, ?) ON CONFLICT (id) DO UPDATE"
+            " SET key_hash = excluded.key_hash, created_at = CURRENT_TIMESTAMP",
+            (hash_token(key),),
+        )
+    return _tokens_page(request, database, new_api_key=key)
+
+
+@router.post("/api-access/revoke")
+def revoke_api_key(database: Database) -> Response:
+    with database:
+        database.execute("DELETE FROM api_access")
+    return redirect("/admin/tokens?saved=revoked")
 
 
 @router.post("/tokens/{service}")

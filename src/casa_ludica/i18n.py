@@ -412,6 +412,26 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Gespeicherter Schlüssel entfernt; es gilt wieder die Servereinstellung.",
         "Saved key removed; the server setting applies again.",
     ),
+    "api_access": ("Zugang für Skripte (API)", "Access for scripts (API)"),
+    "api_access_help": (
+        "Mit diesem Schlüssel können Skripte über /api/v1 Spiele lesen, anlegen und ändern,"
+        " wie in der Verwaltung. Es gibt nur einen; ein neuer ersetzt den alten.",
+        "With this key, scripts can read, add and change games through /api/v1, as in the admin"
+        " area. There is only one; a new one replaces the old one.",
+    ),
+    "api_access_new_key": (
+        "Neuer Schlüssel. Kopiere ihn jetzt, er wird nicht wieder angezeigt:",
+        "New key. Copy it now, it won't be shown again:",
+    ),
+    "api_access_on": ("An, Schlüssel vom {since} (UTC).", "On, key from {since} (UTC)."),
+    "api_access_off": ("Aus: Es gibt keinen Schlüssel.", "Off: there is no key."),
+    "api_access_create": ("Schlüssel erstellen", "Create a key"),
+    "api_access_replace": ("Neuen Schlüssel erstellen", "Create a new key"),
+    "api_access_revoke": ("Zugang beenden", "Turn access off"),
+    "api_access_was_revoked": (
+        "Zugang beendet; der Schlüssel gilt nicht mehr.",
+        "Access turned off; the key no longer works.",
+    ),
     "error_api_token": (
         "Ein Schlüssel hat 8 bis 500 Zeichen, ohne Leerzeichen und Umlaute.",
         "A key has 8 to 500 characters, without spaces or accented letters.",
