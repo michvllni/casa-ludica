@@ -9,6 +9,10 @@ SEARCH = """<?xml version="1.0" encoding="utf-8"?>
     <name type="primary" value="Castle Builders"/>
     <yearpublished value="2001"/>
   </item>
+  <item type="boardgame" id="900002">
+    <name type="alternate" value="Burgbauer: Der Turm"/>
+    <yearpublished value="2003"/>
+  </item>
   <item type="boardgameexpansion" id="900002">
     <name type="primary" value="Castle Builders: The Tower"/>
     <yearpublished value="2003"/>
@@ -33,17 +37,26 @@ def numplayers(count, best, recommended, not_recommended):
     )
 
 
-def thing(image="https://cf.geekdo-images.com/castle/pic1.jpg"):
+# BGG escapes its descriptions twice: "&amp;quot;" in the XML for a quotation mark
+DESCRIPTION = (
+    "Build a castle together.&#10;&#10;"
+    "Players take turns &amp;amp; &amp;quot;stack&amp;quot; walls."
+)
+
+
+def thing(
+    image="https://cf.geekdo-images.com/castle/pic1.jpg",
+    thumbnail="https://cf.geekdo-images.com/castle/thumb.jpg",
+):
     image_element = f"<image>{image}</image>" if image else ""
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <items termsofuse="https://boardgamegeek.com/xmlapi/termsofuse">
   <item type="boardgame" id="900001">
-    <thumbnail>https://cf.geekdo-images.com/castle/thumb.jpg</thumbnail>
+    <thumbnail>{thumbnail}</thumbnail>
     {image_element}
     <name type="primary" sortindex="1" value="Castle Builders"/>
     <name type="alternate" sortindex="1" value="Burgbauer"/>
-    <description
-      >Build a castle together.&#10;&#10;Players take turns &amp; stack walls.</description>
+    <description>{DESCRIPTION}</description>
     <yearpublished value="2001"/>
     <minplayers value="2"/>
     <maxplayers value="5"/>

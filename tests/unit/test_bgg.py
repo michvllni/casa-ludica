@@ -1,4 +1,5 @@
 import io
+import sqlite3
 import subprocess
 import sys
 import urllib.error
@@ -16,7 +17,7 @@ from bgg_sample import (
     thing,
 )
 
-from casa_ludica import bgg, bgg_data, db
+from casa_ludica import backups, bgg, bgg_data, db
 
 TOKEN = "bgg-test-token"  # noqa: S105
 
@@ -32,17 +33,20 @@ class Response(io.BytesIO):
 class FakeBgg:
     """Answers like BGG's API and picture server from the sample data; remembers what was asked."""
 
-    def __init__(self, status=None, retry_after=None, image=True):
+    def __init__(self, status=None, retry_after=None, image=True, pictures_fail=False):
         self.requests = []
         self.status = status
         self.retry_after = retry_after
         self.image = image
+        self.pictures_fail = pictures_fail
 
     def __call__(self, request, timeout):
         self.requests.append(request)
         url = urllib.parse.urlsplit(request.full_url)
         query = dict(urllib.parse.parse_qsl(url.query))
         if url.hostname == "cf.geekdo-images.com":
+            if self.pictures_fail:
+                raise urllib.error.HTTPError(request.full_url, 503, "busy", Message(), None)
             return Response(cover_jpeg(), "image/jpeg")
         if self.status in (429, 500, 404):
             message = Message()
@@ -96,8 +100,10 @@ def test_reads_a_game_as_bgg_sent_it():
         2001,
         False,
     )
-    assert game.description == "Build a castle together.\n\nPlayers take turns & stack walls."
+    # BGG escapes twice; the second layer is decoded for display
+    assert game.description == 'Build a castle together.\n\nPlayers take turns & "stack" walls.'
     assert game.image == "https://cf.geekdo-images.com/castle/pic1.jpg"
+    assert game.thumbnail == "https://cf.geekdo-images.com/castle/thumb.jpg"
     assert (game.min_players, game.max_players, game.min_minutes, game.max_minutes) == (
         2,
         5,
@@ -164,7 +170,7 @@ def test_odd_numbers_are_ignored():
 # --- The client -----------------------------------------------------------------------------
 
 
-def test_searches_with_the_token_and_drops_repeated_games():
+def test_searches_with_the_token_and_merges_repeated_games():
     fake = FakeBgg()
     hits = client(fake).search("  Castle   Builders ")
     assert [(h.id, h.name, h.year, h.expansion) for h in hits] == [
@@ -284,6 +290,8 @@ def test_linking_stores_the_answer_and_cover_as_received(app, store):
     assert (row["game_id"], row["bgg_id"], row["answer"]) == (1, CASTLE_BGG_ID, thing())
     assert (covers / row["cover"]).read_bytes() == cover_jpeg()
     assert row["cover"] == f"bgg/{CASTLE_BGG_ID}.jpg"
+    assert row["thumbnail"] == f"bgg/{CASTLE_BGG_ID}-small.jpg"
+    assert not list((covers / "bgg").glob("*.part"))
     # Our tags spelled like BGG's get BGG's ids; nothing else of ours changes
     ids = dict(store.execute("SELECT name, bgg_id FROM tags WHERE bgg_id IS NOT NULL").fetchall())
     assert ids == {"Medieval": 1035, "Dice Rolling": 2072}
@@ -295,7 +303,44 @@ def test_linking_stores_the_answer_and_cover_as_received(app, store):
 
 def test_linking_without_a_cover_still_stores_the_data(app, store):
     bgg_data.link(store, app.state.covers, client(FakeBgg(image=False)), 1, CASTLE_BGG_ID)
-    assert store.execute("SELECT cover FROM bgg_games").fetchone()["cover"] is None
+    row = store.execute("SELECT cover, thumbnail FROM bgg_games").fetchone()
+    assert (row["cover"], row["thumbnail"]) == (None, "bgg/900001-small.jpg")
+
+
+def test_an_update_keeps_the_pictures_when_bggs_picture_server_fails(app, store):
+    covers = app.state.covers
+    bgg_data.link(store, covers, client(), 1, CASTLE_BGG_ID)
+    bgg_data.link(store, covers, client(FakeBgg(pictures_fail=True)), 1, CASTLE_BGG_ID)
+    row = store.execute("SELECT cover, thumbnail FROM bgg_games").fetchone()
+    assert row["cover"] and row["thumbnail"]
+    assert (covers / row["cover"]).exists() and (covers / row["thumbnail"]).exists()
+
+
+def test_a_bgg_game_taken_meanwhile_is_refused_and_leaves_no_files(app, store, monkeypatch):
+    covers = app.state.covers
+    bgg_data.link(store, covers, client(), 2, CASTLE_BGG_ID)
+    before = sorted(p.name for p in (covers / "bgg").iterdir())
+    # As if game 1's page had checked before game 2 was linked
+    monkeypatch.setattr(bgg_data, "owner", lambda *_: None)
+    with pytest.raises(bgg.BggError) as error:
+        bgg_data.link(store, covers, client(), 1, CASTLE_BGG_ID)
+    assert error.value.kind == "taken"
+    assert sorted(p.name for p in (covers / "bgg").iterdir()) == before
+
+
+def test_an_answer_that_isnt_text_is_refused():
+    class Garbled(FakeBgg):
+        def __call__(self, request, timeout):
+            return Response(b"\xff\xfe<items/>")
+
+    with pytest.raises(bgg.BggError) as error:
+        client(Garbled()).game(CASTLE_BGG_ID)
+    assert error.value.kind == "unavailable"
+
+
+def test_redirects_are_not_followed():
+    redirect = bgg._NoRedirects()
+    assert redirect.redirect_request() is None
 
 
 def test_a_failed_link_changes_nothing(app, store):
@@ -326,6 +371,10 @@ def test_one_command_deletes_everything_from_bgg(app, store, tmp_path):
     covers = app.state.covers
     bgg_data.link(store, covers, client(), 1, CASTLE_BGG_ID)
     bgg_data.link(store, covers, client(), 2, TOWER_BGG_ID)
+    (covers / "bgg" / "left-over.part").write_bytes(b"x")
+    (covers / "bgg" / "folder").mkdir()
+    # Yesterday's backup holds BGG data too
+    backups.back_up(app.state.database)
     result = subprocess.run(  # noqa: S603
         [sys.executable, "-m", "casa_ludica.bgg_data", "delete-all"],
         env={"CASA_LUDICA_DATA": str(tmp_path), "PATH": ""},
@@ -338,6 +387,13 @@ def test_one_command_deletes_everything_from_bgg(app, store, tmp_path):
     assert store.execute("SELECT count(*) FROM tags WHERE bgg_id IS NOT NULL").fetchone()[0] == 0
     assert not (covers / "bgg").exists()
     assert store.execute("SELECT count(*) FROM games").fetchone()[0] == 2  # our games stay
+    for backup in (tmp_path / "backups").glob("*.db"):
+        copy = sqlite3.connect(backup)
+        assert copy.execute("SELECT count(*) FROM bgg_games").fetchone()[0] == 0
+        assert copy.execute("SELECT count(*) FROM games").fetchone()[0] == 2
+        copy.close()
+        assert b"Castle Builders" not in backup.read_bytes()  # not even in free space
+    assert b"Castle Builders" not in app.state.database.read_bytes()
 
 
 def test_the_delete_command_needs_its_word(tmp_path):
@@ -391,11 +447,11 @@ def test_the_game_page_shows_bggs_values_where_ours_are_missing(app, admin, stor
     assert "Ages 10 and up (according to BGG)" in page
     assert "Best with 3, 4 players, says the BGG community (120 votes)" in page
     assert "some text, easy to memorise" in page
-    assert "Players take turns &amp; stack walls." in page  # BGG's text, escaped for the page
+    assert "Players take turns &amp; &#34;stack&#34; walls." in page  # escaped for the page
     assert f"https://boardgamegeek.com/boardgame/{CASTLE_BGG_ID}" in page
     # The list shows the cover too, and every page credits BGG
     games = guest.get("/games").text
-    assert f"/covers/bgg/{CASTLE_BGG_ID}.jpg" in games and "Powered by BGG" in games
+    assert f"/covers/bgg/{CASTLE_BGG_ID}-small.jpg" in games and "Powered by BGG" in games
 
 
 def test_own_values_win_over_bggs(app, admin, store, device):
@@ -404,7 +460,7 @@ def test_own_values_win_over_bggs(app, admin, store, device):
         store.execute("UPDATE games SET min_age = 8, description_en = 'Ours.' WHERE id = 1")
     admin.post("/admin/games/1/bgg", data={"bgg_id": CASTLE_BGG_ID})
     page = device().get("/games/1").text
-    assert "according to BGG" not in page and "Ours." in page and "stack walls" not in page
+    assert "according to BGG" not in page and "Ours." in page and "stack" not in page
 
 
 def test_a_bgg_game_can_be_linked_only_once(app, admin, store):
@@ -437,7 +493,7 @@ def test_deleting_a_game_removes_its_bgg_cover(app, admin, store):
     use_fake_bgg(app)
     admin.post("/admin/games/2/bgg", data={"bgg_id": CASTLE_BGG_ID})
     admin.post("/admin/games/2/delete")
-    assert not (app.state.covers / f"bgg/{CASTLE_BGG_ID}.jpg").exists()
+    assert list((app.state.covers / "bgg").iterdir()) == []
 
 
 def test_bgg_pages_are_for_the_admin_only(app, device, store):

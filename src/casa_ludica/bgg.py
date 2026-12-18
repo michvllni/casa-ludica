@@ -5,6 +5,7 @@ only, no changes to its data, credit BGG, don't disturb its servers. So requests
 server, one at a time and spaced out, and a game's answer is stored as received (see bgg_data.py).
 """
 
+import html
 import os
 import re
 import threading
@@ -71,6 +72,7 @@ class Game:
     expansion: bool
     description: str
     image: str | None
+    thumbnail: str | None
     min_players: int | None
     max_players: int | None
     min_minutes: int | None
@@ -159,14 +161,23 @@ class Client:
                 return kept[1]
         params = {"query": query, "type": ",".join(GAME_TYPES)}
         root = _xml(self._get("/search?" + urllib.parse.urlencode(params)))
+        # BGG may list a game twice, for example an expansion also as a board game, and with an
+        # alternate name first; the entries are merged, preferring the primary name
         hits: dict[int, Hit] = {}
         for item in root.iter("item"):
             bgg_id = _int(item.get("id"))
-            name = _value(item.find("name"))
-            if bgg_id and bgg_id > 0 and name and bgg_id not in hits:
-                year = _int(_value(item.find("yearpublished")))
-                expansion = item.get("type") == "boardgameexpansion"
-                hits[bgg_id] = Hit(bgg_id, name, year, expansion)
+            name_element = item.find("name")
+            name = _value(name_element)
+            if not bgg_id or bgg_id <= 0 or not name:
+                continue
+            year = _int(_value(item.find("yearpublished")))
+            expansion = item.get("type") == "boardgameexpansion"
+            primary = name_element is not None and name_element.get("type") == "primary"
+            if known := hits.get(bgg_id):
+                name = name if primary else known.name
+                year = known.year or year
+                expansion = known.expansion or expansion
+            hits[bgg_id] = Hit(bgg_id, name, year, expansion)
         found = list(hits.values())[:30]
         with self._lock:
             self._cache = {k: v for k, v in self._cache.items() if v[0] > now}
@@ -180,7 +191,10 @@ class Client:
             raise BggError("not_found")
         params = {"id": str(bgg_id), "stats": "1"}
         answer = self._get("/thing?" + urllib.parse.urlencode(params))
-        text = answer.decode("utf-8")
+        try:
+            text = answer.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise BggError("unavailable") from error
         game = read_game(text)
         if game is None or game.id != bgg_id:
             raise BggError("not_found")
@@ -314,13 +328,17 @@ def read_game(text: str) -> Game | None:
         elif link.get("type") == "boardgameexpansion" and link.get("inbound") == "true":
             expands.append(link_id)
     image = (item.findtext("image") or "").strip() or None
+    thumbnail = (item.findtext("thumbnail") or "").strip() or None
     return Game(
         id=bgg_id,
         name=name,
         year=_positive(_int(_value(item.find("yearpublished")))),
         expansion=item.get("type") == "boardgameexpansion",
-        description=(item.findtext("description") or "").strip(),
+        # BGG escapes its descriptions twice (&amp;quot;); decoding the second layer for display
+        # changes nothing in the text, which stays stored as received
+        description=html.unescape((item.findtext("description") or "").strip()),
         image=image,
+        thumbnail=thumbnail,
         min_players=_positive(_int(_value(item.find("minplayers")))),
         max_players=_positive(_int(_value(item.find("maxplayers")))),
         min_minutes=_positive(_int(_value(item.find("minplaytime")))),

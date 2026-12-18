@@ -139,14 +139,16 @@ def text(form: FormData, field: str) -> str:
 
 
 def _bgg_covers(request: Request) -> tuple[dict[int, str], bool]:
-    """BGG's covers by game, shown where a game has no photo of its own, and whether any game
+    """BGG's small covers by game, shown where a game has no photo of its own, and whether any game
     has BGG data, which every page then credits (BGG rules in PROJECT.md)."""
     try:
         with closing(db.connect(request.app.state.database)) as connection:
-            rows = connection.execute("SELECT game_id, cover FROM bgg_games").fetchall()
+            rows = connection.execute(
+                "SELECT game_id, coalesce(thumbnail, cover) AS small FROM bgg_games"
+            ).fetchall()
     except sqlite3.Error, AttributeError:  # no database yet
         return {}, False
-    return {row["game_id"]: row["cover"] for row in rows if row["cover"]}, bool(rows)
+    return {row["game_id"]: row["small"] for row in rows if row["small"]}, bool(rows)
 
 
 def render(request: Request, template: str, status: int = 200, **context: object) -> HTMLResponse:

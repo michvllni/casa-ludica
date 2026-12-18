@@ -83,7 +83,8 @@ async def _link(request: Request, database: Database, game_id: int, bgg_id: int)
     try:
         await run_in_threadpool(bgg_data.link, database, covers, client, game_id, bgg_id)
     except bgg.BggError as error:
-        return await _page(request, database, client, game, "", error, status=502)
+        status = 409 if error.kind == "taken" else 502
+        return await _page(request, database, client, game, "", error, status=status)
     return redirect(f"/admin/games/{game_id}")
 
 

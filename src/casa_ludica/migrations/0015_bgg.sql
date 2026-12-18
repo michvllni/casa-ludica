@@ -5,7 +5,9 @@ CREATE TABLE bgg_games (
     bgg_id     INTEGER NOT NULL UNIQUE CHECK (bgg_id > 0),
     -- BGG's answer for this game
     answer     TEXT NOT NULL,
-    -- File name of BGG's cover in the covers folder (under bgg/), stored as received
+    -- File names of BGG's cover and of its small version for lists, in the covers folder (under
+    -- bgg/), stored as received
     cover      TEXT,
+    thumbnail  TEXT,
     fetched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) STRICT;

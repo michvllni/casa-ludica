@@ -443,7 +443,7 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
             database.execute("BEGIN IMMEDIATE")
             affected = lobbies.deleting_game(database, game_id)
             bgg_cover = database.execute(
-                "SELECT cover FROM bgg_games WHERE game_id = ?", (game_id,)
+                "SELECT cover, thumbnail FROM bgg_games WHERE game_id = ?", (game_id,)
             ).fetchone()
             deleted = database.execute(
                 "DELETE FROM games WHERE id = ? RETURNING cover", (game_id,)
@@ -453,8 +453,7 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
         return redirect(f"/admin/games/{game_id}/delete")
     if deleted:
         delete_cover(deleted["cover"], request.app.state.covers)
-        if bgg_cover:
-            bgg_data.forget_cover(request.app.state.covers, bgg_cover["cover"])
+        bgg_data.forget_covers(request.app.state.covers, bgg_cover)
     return redirect("/games")
 
 

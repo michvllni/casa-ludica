@@ -37,8 +37,8 @@
     <button type="button" class="secondary" data-edit-cover="/covers/{{ game.cover }}" hidden>{{ t('edit_photo') }}</button>
     <label class="check"><input type="checkbox" name="remove_photo" value="1"> {{ t('remove_photo') }}</label>
     {% endif %}
-    {% if game and not game.cover and bgg_covers.get(game.id) %}
-    <img class="cover" src="/covers/{{ bgg_covers[game.id] }}" alt="">
+    {% if game and not game.cover and bgg_link and bgg_link.cover %}
+    <img class="cover" src="/covers/{{ bgg_link.cover }}" alt="">
     <p class="hint">{{ t('bgg_cover_note') }}</p>
     {% endif %}
     <label>{{ t('new_photo') if game and game.cover else t('photo') }}

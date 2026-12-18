@@ -71,13 +71,15 @@ back up the whole data folder to keep them too.
 
 Data from BoardGameGeek is kept apart from the app's own: BGG's answer per linked game in the
 `bgg_games` table, its covers in `covers/bgg/`, and BGG's ids on tags. If BGG ends the license, one
-command deletes all of it and leaves everything else as it is:
+command deletes all of it, also from the database backups in `backups/`, and leaves everything else
+as it is:
 
 ```sh
 docker exec casa-ludica python -m casa_ludica.bgg_data delete-all
 ```
 
-Then remove the BGG token from the configuration, so nothing is fetched again.
+Then remove the BGG token from the configuration, so nothing is fetched again. Copies of the data
+folder made outside the app (for example by a server backup) still hold BGG data until they expire.
 
 To restore: stop the container, copy a backup over `casa-ludica.db`, delete `casa-ludica.db-wal`
 and `casa-ludica.db-shm` if they exist, and start the container again.

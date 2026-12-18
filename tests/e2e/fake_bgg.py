@@ -39,7 +39,9 @@ class _Handler(BaseHTTPRequestHandler):
             ).encode()
         elif url.path == "/xmlapi2/thing" and int(query.get("id", "0")) in NAMES:
             bgg_id = int(query["id"])
-            answer = thing(f"{here}/cover.jpg").replace('id="900001"', f'id="{bgg_id}"', 1)
+            answer = thing(f"{here}/cover.jpg", f"{here}/cover.jpg").replace(
+                'id="900001"', f'id="{bgg_id}"', 1
+            )
             body = answer.replace('value="Castle Builders"', f'value="{NAMES[bgg_id]}"', 1).encode()
         elif url.path == "/cover.jpg":
             kind, body = "image/jpeg", cover_jpeg()
