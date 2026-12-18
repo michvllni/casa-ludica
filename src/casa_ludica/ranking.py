@@ -30,7 +30,8 @@ History (D61):
   in proportion to how many of them played it, so recent games give way to others for a while.
 
 BoardGameGeek (D81): a game the BGG community voted best for exactly the group's player count
-(at least 10 votes) gains 0.05. Games with much text in them, by BGG's language poll, are only
+(at least 10 votes) gains 0.05. BGG's "more than the box says" answer is left out, so counts that
+need an expansion never gain. Games with much text in them, by BGG's language poll, are only
 marked, since nobody knows which language the copy on the shelf is in.
 
 The group score is the average match minus those costs, plus that gain. The page shows the

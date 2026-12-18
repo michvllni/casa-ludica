@@ -52,8 +52,8 @@ def covers(database: sqlite3.Connection) -> dict[int, str]:
 
 BEST_MIN_VOTES = 10  # fewer votes on the best player count say too little
 TEXT_HEAVY = 4  # language poll levels from here on: extensive text, or unplayable without it
-# (database file, game id) -> (bgg id and time fetched, best counts, much text)
-_facts: dict[tuple[str, int], tuple[tuple[int, str], frozenset[int], bool]] = {}
+# (database file, game id) -> ((bgg id, time fetched, answer size), best counts, much text)
+_facts: dict[tuple[str, int], tuple[tuple[int, str, int], frozenset[int], bool]] = {}
 _facts_lock = threading.Lock()
 
 
@@ -61,8 +61,12 @@ def ranking_facts(database: sqlite3.Connection) -> dict[int, tuple[frozenset[int
     """For linked games: player counts BGG's community voted best, and whether the game has much
     text. Read answers are kept in memory until a game is updated from BGG."""
     file = database.execute("PRAGMA database_list").fetchone()["file"]
-    rows = database.execute("SELECT game_id, bgg_id, fetched_at FROM bgg_games").fetchall()
-    current = {(file, row["game_id"]): (row["bgg_id"], row["fetched_at"]) for row in rows}
+    rows = database.execute(
+        "SELECT game_id, bgg_id, fetched_at, length(answer) AS size FROM bgg_games"
+    ).fetchall()
+    current = {
+        (file, row["game_id"]): (row["bgg_id"], row["fetched_at"], row["size"]) for row in rows
+    }
     with _facts_lock:
         known = {k: v for k, v in _facts.items() if current.get(k) == v[0]}
     for key, version in current.items():
@@ -147,8 +151,9 @@ def link(
                 if names[kind] is None and same:
                     names[kind] = old[kind]
             database.execute(
-                "INSERT INTO bgg_games (game_id, bgg_id, answer, cover, thumbnail)"
-                " VALUES (?, ?, ?, ?, ?) ON CONFLICT (game_id) DO UPDATE SET"
+                "INSERT INTO bgg_games (game_id, bgg_id, answer, cover, thumbnail, fetched_at)"
+                " VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now'))"
+                " ON CONFLICT (game_id) DO UPDATE SET"
                 " bgg_id = excluded.bgg_id, answer = excluded.answer, cover = excluded.cover,"
                 " thumbnail = excluded.thumbnail,"
                 " fetched_at = strftime('%Y-%m-%d %H:%M:%f', 'now')",

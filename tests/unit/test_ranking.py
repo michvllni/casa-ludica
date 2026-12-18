@@ -203,7 +203,7 @@ def test_bggs_best_player_count_breaks_a_close_call():
     assert first.best_count and first.details["bonus"] == 0.05
     # For another count it is just another game
     four = rank(group, [plain, best], Limits(players=4))
-    assert titles(four) == ["Best", "Plain"] or titles(four) == ["Plain", "Best"]
+    assert titles(four) == ["Best", "Plain"]  # equal scores: by title
     assert not any(s.best_count for s in four)
     assert {s.score for s in four} == {0.5}
 

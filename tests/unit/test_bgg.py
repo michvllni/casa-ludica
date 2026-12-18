@@ -542,3 +542,27 @@ def test_suggestions_show_bggs_notes(app, admin, store, device):
     assert "Best with exactly this many players, says the BGG community" in three
     assert "Powered by BGG" in three
     assert "Best with exactly" not in guest.get("/suggest?players=2").text
+
+
+def test_suggestions_note_text_heavy_games(app, admin, store, device):
+    answer = re.sub(r'(value="Some necessary text" numvotes=)"20"', r'\1"0"', thing())
+    answer = re.sub(r'(value="Unplayable in another language" numvotes=)"0"', r'\1"50"', answer)
+    with store:
+        store.execute(
+            "INSERT INTO bgg_games (game_id, bgg_id, answer) VALUES (1, ?, ?)",
+            (CASTLE_BGG_ID, answer),
+        )
+    guest = device()
+    guest.post("/profiles", data={"name": "Anna"})
+    page = guest.get("/suggest?players=2").text
+    assert page.count("Lots of text in the game (according to BGG)") == 1
+
+
+def test_the_ranking_notices_a_new_link(app, store):
+    assert bgg_data.ranking_facts(store) == {}
+    bgg_data.link(store, app.state.covers, client(), 1, CASTLE_BGG_ID)
+    assert bgg_data.ranking_facts(store)[1][0] == frozenset({3, 4})
+    bgg_data.link(store, app.state.covers, client(), 1, TOWER_BGG_ID)
+    assert bgg_data.ranking_facts(store)[1][0] == frozenset()
+    bgg_data.unlink(store, app.state.covers, 1)
+    assert bgg_data.ranking_facts(store) == {}
