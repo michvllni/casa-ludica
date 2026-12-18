@@ -147,7 +147,8 @@ repositories, not here.
 - [ ] From a laptop on the guest Wi-Fi with a route via the server to its home address, nothing
   answers there either (the firewall is built for this, but a phone can't set such a route)
 
-**Done when:** a guest phone reaches Casa Ludica and nothing else on the server.
+**Done when:** a guest phone reaches Casa Ludica and nothing else on the server, and a route via
+the server to its home address leads nowhere.
 
 ## Waiting on
 
