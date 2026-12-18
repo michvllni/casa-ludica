@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t('delete') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('delete_trait', name=trait['name_' + language]) }}</h1>
+{% if kept %}
+<p>{{ t('trait_kept') }}</p>
+<p><a href="/admin/traits/{{ trait.id }}">{{ t('back') }}</a></p>
+{% else %}
+{% if trait.kind == 'feature' %}<p>{{ t('feature_usage', profiles=usage.profiles, games=usage.tagged) }}</p>
+{% else %}<p>{{ t('trait_usage', profiles=usage.profiles, games=usage.games) }}</p>{% endif %}
+<p>{{ t('cannot_undo') }}</p>
+<form class="actions" method="post" action="/admin/traits/{{ trait.id }}/delete">
+  <button class="danger">{{ t('delete') }}</button>
+  <a href="/admin/traits/{{ trait.id }}">{{ t('cancel') }}</a>
+</form>
+{% endif %}
+{% endblock %}

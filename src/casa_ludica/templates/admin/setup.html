@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ t('setup_title') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('setup_title') }}</h1>
+<p>{{ t('setup_help') }}</p>
+<form class="stack" method="post" action="/admin/setup">
+  <label>{{ t('setup_code') }}
+    <input name="code" required autocomplete="off" autocapitalize="none" spellcheck="false">
+  </label>
+  <label>{{ t('new_password') }}
+    <input name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" aria-describedby="password-hint">
+  </label>
+  <p class="hint" id="password-hint">{{ t('password_hint') }}</p>
+  <div class="actions"><button>{{ t('save') }}</button> <a href="/">{{ t('back') }}</a></div>
+</form>
+{% endblock %}

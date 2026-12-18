@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ t('tags') }} – Casa Ludica{% endblock %}
+{% block content %}
+{% set messages = {'renamed': 'tag_renamed', 'merged': 'tag_merged', 'deleted': 'tag_deleted'} %}
+{% if saved == 'error' %}<p class="field-error" role="alert">{{ t('error_tag_name') }}</p>
+{% elif saved in messages %}<p class="message" role="status">{{ t(messages[saved]) }}</p>{% endif %}
+<h1>{{ t('tags') }}</h1>
+<p>{{ t('tags_admin_help') }}</p>
+<ul class="tag-admin">
+  {% for tag in tags %}
+  <li>
+    <form method="post" action="/admin/tags/{{ tag.id }}">
+      <input name="name" value="{{ tag.name }}" required maxlength="60" aria-label="{{ t('tag_name', name=tag.name) }}" autocomplete="off">
+      <button class="secondary">{{ t('rename') }}</button>
+      <a href="/admin/tags/{{ tag.id }}/delete" aria-label="{{ t('delete_tag', name=tag.name) }}">{{ t('delete') }}</a>
+    </form>
+    <span class="hint">{{ t('tag_games_one') if tag.games == 1 else t('tag_games', count=tag.games) }}{% if tag['features_' + language] %} · {{ t('counts_as', features=tag['features_' + language]) }}{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+<p><a href="/admin/traits">{{ t('back') }}</a></p>
+{% endblock %}

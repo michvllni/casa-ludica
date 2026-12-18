@@ -1,0 +1,111 @@
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+import pytest
+
+
+@pytest.fixture(scope="session")
+def base_url(tmp_path_factory):
+    """Run the real server on a free port with an empty database."""
+    data_dir = tmp_path_factory.mktemp("data")
+    log = data_dir / "server.log"
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    command = [sys.executable, "-m", "uvicorn", "--factory", "casa_ludica.app:create_app"]
+    with log.open("w") as output:
+        server = subprocess.Popen(  # noqa: S603
+            [*command, "--port", str(port)],
+            env={
+                **os.environ,
+                "CASA_LUDICA_DATA": str(data_dir),
+                "CASA_LUDICA_ADMIN_PASSWORD": "test-password",
+            },
+            stdout=output,
+            stderr=subprocess.STDOUT,
+        )
+    try:
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                urllib.request.urlopen(f"{url}/healthz", timeout=1).close()  # noqa: S310
+                break
+            except urllib.error.URLError, TimeoutError:
+                if server.poll() is not None or time.monotonic() > deadline:
+                    pytest.fail(f"Server did not start:\n{log.read_text()}")
+                time.sleep(0.1)
+        yield url
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+# Phones are tested in their own engine; the desktop layout once, in Chromium
+COMBINATIONS = {("webkit", "iPhone 15"), ("chromium", "Pixel 7"), ("chromium", "Desktop Chrome")}
+
+
+@pytest.fixture(params=["iPhone 15", "Pixel 7", "Desktop Chrome"])
+def screen(request):
+    return request.param
+
+
+def pytest_collection_modifyitems(config, items):
+    def wanted(item):
+        # This hook sees all tests, so leave everything alone that isn't a browser test
+        params = item.callspec.params if hasattr(item, "callspec") else {}
+        if "browser_name" not in params:
+            return True
+        return (params["browser_name"], params.get("screen")) in COMBINATIONS
+
+    skipped = [item for item in items if not wanted(item)]
+    if skipped:
+        config.hook.pytest_deselected(items=skipped)
+        items[:] = [item for item in items if wanted(item)]
+
+
+@pytest.fixture
+def browser_context_args(browser_context_args, playwright, screen):
+    """Screen size, touch and device settings for the chosen screen."""
+    settings = {k: v for k, v in playwright.devices[screen].items() if k != "default_browser_type"}
+    return {**browser_context_args, **settings, "locale": "en-GB"}
+
+
+@pytest.fixture(autouse=True)
+def no_page_problems(page):
+    """Every browser test also fails on script errors, failed requests or sideways scrolling."""
+    page.set_default_timeout(5000)
+    problems = []
+
+    def check_width():
+        extra = page.evaluate(
+            "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+        )
+        if extra > 0:
+            problems.append(f"{page.url} is {extra}px too wide")
+
+    page.on("pageerror", lambda error: problems.append(str(error)))
+    page.on(
+        "response", lambda r: problems.append(f"{r.status} {r.url}") if r.status >= 500 else None
+    )
+    # Leaving a lobby page cancels its live-update connection; that is expected
+    page.on(
+        "requestfailed",
+        lambda r: None if r.url.endswith("/events") else problems.append(f"failed: {r.url}"),
+    )
+    page.check_width = check_width
+    yield
+    check_width()
+    assert problems == []
+
+
+@pytest.fixture
+def unique():
+    """A name no other test uses, because all browser tests share one database."""
+    return f"T{uuid.uuid4().hex[:8]}"

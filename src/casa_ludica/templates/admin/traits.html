@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ t('traits') }} – Casa Ludica{% endblock %}
+{% block content %}
+{% if request.query_params.get('saved') %}<p class="message" role="status">{{ t('saved') }}</p>{% endif %}
+<h1>{{ t('traits') }}</h1>
+<p>{{ t('traits_help') }}</p>
+{% for heading, help, kind, items in (('features', 'features_admin_help', 'feature', features), ('levels', 'levels_admin_help', 'level', levels)) %}
+<h2>{{ t(heading) }}</h2>
+<p class="hint">{{ t(help) }}</p>
+<ol class="trait-list">
+  {% for trait in items %}
+  <li id="trait-{{ trait.id }}">
+    <a href="/admin/traits/{{ trait.id }}"><strong>{{ trait['name_' + language] }}</strong></a>
+    <span class="hint">{{ trait['description_' + language] }}</span>
+    <form class="move" method="post" action="/admin/traits/{{ trait.id }}/move">
+      <button class="secondary" name="direction" value="up" aria-label="{{ t('move_up', name=trait['name_' + language]) }}"{% if loop.first %} disabled{% endif %}>↑</button>
+      <button class="secondary" name="direction" value="down" aria-label="{{ t('move_down', name=trait['name_' + language]) }}"{% if loop.last %} disabled{% endif %}>↓</button>
+    </form>
+  </li>
+  {% endfor %}
+</ol>
+<p><a class="button secondary" href="/admin/traits/new?kind={{ kind }}">{{ t('add_' + kind) }}</a></p>
+{% endfor %}
+<div class="actions">
+  <a class="button secondary" href="/admin/tags">{{ t('manage_tags') }}</a>
+  <a href="/admin">{{ t('back') }}</a>
+</div>
+{% endblock %}

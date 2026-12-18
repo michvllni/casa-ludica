@@ -1,0 +1,193 @@
+import pytest
+
+from casa_ludica.ranking import Game, Limits, Player, match, rank
+
+
+def game(title="G", players=(2, 4), minutes=(30, 60), age=0, expansions=(), **strengths):
+    return Game(
+        id=hash(title) % 10_000,
+        title=title,
+        min_players=players[0],
+        max_players=players[1],
+        min_minutes=minutes[0],
+        max_minutes=minutes[1],
+        min_age=age,
+        strengths=strengths,
+        expansions=expansions,
+    )
+
+
+def player(number=1, no_thanks=(), minutes=None, **scores):
+    return Player(number, f"P{number}", scores, frozenset(no_thanks), minutes)
+
+
+def titles(suggestions):
+    return [s.game.title for s in suggestions]
+
+
+def test_match_weights_strengths_by_what_the_player_likes():
+    fan = player(dice=5, cards=1)
+    assert match(fan, game(dice=5)) == pytest.approx(25 / 30)
+    assert match(fan, game(cards=5)) == pytest.approx(5 / 30)
+    assert match(fan, game(dice=5, cards=5)) == 1
+    assert match(fan, game(luck=5)) == 0
+
+
+def test_player_without_opinions_matches_everything_by_half():
+    assert match(player(), game(dice=5)) == 0.5
+    assert match(player(dice=0), game()) == 0.5
+
+
+def test_preferred_length_counts_for_a_fifth():
+    likes_short = player(minutes=30, dice=5)
+    assert match(likes_short, game(minutes=(30, 30), dice=5)) == pytest.approx(1)
+    assert match(likes_short, game(minutes=(60, 60), dice=5)) == pytest.approx(0.9)
+    assert match(likes_short, game(minutes=(300, 300), dice=5)) == pytest.approx(0.8 + 0.02)
+
+
+def test_group_ranking_prefers_what_most_like():
+    group = [player(1, dice=5), player(2, dice=4, cards=5), player(3, dice=1)]
+    result = rank(group, [game("Cards", cards=5), game("Dice", dice=5)], Limits(3))
+    assert titles(result) == ["Dice", "Cards"]
+    assert result[0].reasons[0] == "dice"
+
+
+@pytest.mark.parametrize("fans", [2, 3, 4, 8])
+def test_game_built_around_a_disliked_trait_comes_after_all_others(fans):
+    group = [player(n, dice=5) for n in range(fans)] + [player(99, no_thanks={"dice"})]
+    games = [
+        game("Dice", players=(2, 10), dice=5),
+        game("Bland", players=(2, 10)),
+        game("Some dice", players=(2, 10), dice=3),
+    ]
+    result = rank(group, games, Limits(fans + 1))
+    assert titles(result)[0] == "Bland"
+    assert [s.strongly_disliked for s in result] == [False, True, True]
+    assert result[1].disliked == [(99, "dice")]
+
+
+def test_weak_disliked_trait_costs_points():
+    group = [player(1, cards=5), player(2, no_thanks={"dice"})]
+    result = rank(group, [game("A", cards=4, dice=2), game("B", cards=3)], Limits(2))
+    assert titles(result) == ["B", "A"]
+    assert not result[1].strongly_disliked
+    assert result[1].details["penalty"] == pytest.approx(0.3)
+
+
+def test_each_disliked_trait_counts_once_and_different_ones_add_up():
+    same = [player(1, no_thanks={"dice"}), player(2, no_thanks={"dice"})]
+    different = [player(1, no_thanks={"dice"}), player(2, no_thanks={"conflict"})]
+    weak = game(dice=2, conflict=2)
+    assert rank(same[:1], [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.3)
+    assert rank(same, [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.3)
+    assert rank(different, [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.6)
+
+
+@pytest.mark.parametrize(
+    "limits, fits",
+    [
+        (Limits(players=1), False),
+        (Limits(players=2), True),
+        (Limits(players=5), False),
+        (Limits(players=3, max_minutes=29), False),
+        (Limits(players=3, max_minutes=30), True),
+        (Limits(players=3, youngest=9), False),
+        (Limits(players=3, youngest=10), True),
+        (Limits(players=3, max_complexity=2.5), False),
+        (Limits(players=3, max_complexity=3), True),
+    ],
+)
+def test_limits_filter_games(limits, fits):
+    result = rank([player()], [game(minutes=(30, 90), age=10, complexity=3)], limits)
+    assert bool(result) is fits
+
+
+def test_expansion_can_raise_the_player_count():
+    small, large = game("Plus 2", players=(5, 6)), game("Plus 4", players=(5, 8))
+    base = game("Base", players=(2, 4), expansions=(large, small))
+    assert rank([player()], [base], Limits(4))[0].expansion is None
+    assert rank([player()], [base], Limits(6))[0].expansion == small
+    assert rank([player()], [base], Limits(7))[0].expansion == large
+    assert rank([player()], [base], Limits(9)) == []
+
+
+def test_ties_are_sorted_by_title():
+    result = rank([player()], [game("b"), game("A"), game("c")], Limits(2))
+    assert titles(result) == ["A", "b", "c"]
+
+
+def test_empty_group():
+    assert titles(rank([], [game("A")], Limits(2))) == ["A"]
+
+
+def test_expansion_has_to_meet_time_and_age_limits():
+    long = game("Long", players=(5, 6), minutes=(120, 180), age=14)
+    base = game("Base", players=(2, 4), minutes=(30, 45), age=8, expansions=(long,))
+    assert rank([player()], [base], Limits(6, max_minutes=60)) == []
+    assert rank([player()], [base], Limits(6, youngest=10)) == []
+    assert rank([player()], [base], Limits(6, max_minutes=120, youngest=14))[0].expansion == long
+
+
+def test_below_the_line_more_dislikes_come_last():
+    group = [
+        player(1, planning=5, no_thanks={"dice"}),
+        player(2, planning=5, no_thanks={"conflict"}),
+    ]
+    games = [
+        game("Both", dice=5, conflict=5, planning=5),
+        game("Dice only", dice=5, planning=5),
+        game("Calm", planning=2),
+    ]
+    result = rank(group, games, Limits(2))
+    assert titles(result) == ["Calm", "Dice only", "Both"]
+    assert result[2].details["penalty"] == pytest.approx(1.5)
+
+
+def test_far_from_a_preferred_level_goes_below_the_line():
+    calm = Player(1, "Clara", {"cards": 5}, levels={"conflict": 0})
+    fans = [player(n, cards=5) for n in (2, 3, 4)]
+    games = [
+        game("Coup", players=(2, 6), cards=5, conflict=5),
+        game("Bit rough", players=(2, 6), cards=5, conflict=3.5),
+        game("Calm", players=(2, 6), cards=1),
+    ]
+    result = rank([calm, *fans], games, Limits(4))
+    assert titles(result) == ["Bit rough", "Calm", "Coup"]
+    assert result[2].strongly_disliked
+    assert result[2].too_much == [(1, "conflict")]
+    assert not result[0].too_much
+
+
+def test_too_little_only_lowers_the_own_match():
+    thinker = Player(1, "Anna", {}, levels={"complexity": 5})
+    result = rank([thinker], [game("Light", complexity=0), game("Heavy", complexity=4)], Limits(2))
+    assert titles(result) == ["Heavy", "Light"]
+    assert not result[1].too_much
+    assert not result[1].strongly_disliked
+
+
+def test_own_ratings_count_for_three_tenths():
+    plain = Player(1, "P1", {})
+    loved = Player(1, "P1", {}, ratings={hash("G") % 10_000: 5})
+    hated = Player(1, "P1", {}, ratings={hash("G") % 10_000: 1})
+    assert match(plain, game()) == pytest.approx(0.5)
+    assert match(loved, game()) == pytest.approx(0.7 * 0.5 + 0.3)
+    assert match(hated, game()) == pytest.approx(0.7 * 0.5)
+    assert match(loved, game("Other")) == pytest.approx(0.5)  # only that game
+
+
+def test_rated_games_move_up_and_down():
+    first, second = game("A", dice=5), game("B", dice=5)
+    fan = Player(1, "P1", {"dice": 5}, ratings={second.id: 5, first.id: 2})
+    assert titles(rank([fan], [first, second], Limits(players=2))) == ["B", "A"]
+
+
+def test_recent_plays_give_way_in_proportion():
+    played, fresh = game("A"), game("B")
+    one = Player(1, "P1", {}, recent=frozenset({played.id}))
+    two = Player(2, "P2", {})
+    ranked = rank([one, two], [played, fresh], Limits(players=2))
+    assert titles(ranked) == ["B", "A"]
+    assert ranked[1].played_recently == [1]
+    assert ranked[1].details["penalty"] == pytest.approx(0.05)
+    assert ranked[1].details["average"] == pytest.approx(0.5)  # the match itself is unchanged

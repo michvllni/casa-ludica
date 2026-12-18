@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import facts, game_list %}
+{% block title %}{{ game.title }} – Casa Ludica{% endblock %}
+{% block content %}
+{% if game.cover %}<img class="cover" src="/covers/{{ game.cover }}" alt="">{% endif %}
+<h1>{{ game.title }}</h1>
+{% if base %}<p><a href="/games/{{ base.id }}">{{ t('expansion_for', title=base.title) }}</a></p>{% endif %}
+<p class="facts">{{ facts(game, t) }}</p>
+{% set other = 'en' if language == 'de' else 'de' %}
+{% if game['description_' + language] %}<p class="description">{{ game['description_' + language] }}</p>
+{% elif game['description_' + other] %}<p class="description" lang="{{ other }}">{{ game['description_' + other] }}</p>{% endif %}
+{% if tags %}
+<h2>{{ t('tags') }}</h2>
+<ul class="tags">{% for tag in tags %}<li>{{ tag.name }}</li>{% endfor %}</ul>
+{% if features %}<p class="hint">{{ t('counts_as', features=features|map(attribute='name_' + language)|join(', ')) }}</p>{% endif %}
+{% endif %}
+{% if levels %}
+<h2>{{ t('levels') }}</h2>
+<dl class="strengths">
+  {% for trait, strength in levels %}
+  <div><dt>{{ trait['name_' + language] }}</dt><dd><span class="bar" aria-hidden="true"><span style="width: {{ strength * 20 }}%"></span></span>{{ t('of_five', value=number(strength)) }}</dd></div>
+  {% endfor %}
+</dl>
+{% endif %}
+{% if stats.plays %}
+<h2>{{ t('history') }}</h2>
+<p>{{ t('played_once', date=stats.last|day) if stats.plays == 1 else t('played_times', count=stats.plays, date=stats.last|day) }}
+{% if stats.ratings %} {{ t('average_stars_one', value=number(stats.stars)) if stats.ratings == 1 else t('average_stars', value=number((stats.stars * 2)|round / 2), count=stats.ratings) }}{% endif %}</p>
+{% endif %}
+{% if expansions %}
+<h2>{{ t('expansions') }}</h2>
+{{ game_list(expansions, t) }}
+{% endif %}
+<div class="actions">
+  {% if is_admin %}<a class="button" href="/admin/games/{{ game.id }}">{{ t('edit') }}</a>{% endif %}
+  <a href="/games">{{ t('back') }}</a>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+# Casa Ludica
+
+Board game recommendations for game night. Everyone has a taste profile, someone opens a lobby, and the group
+votes on a shortlist of the games in the house.
+
+Status, plan and decisions are in [PROJECT.md](PROJECT.md).
+
+## Development
+
+Open the folder in its devcontainer (VS Code: "Reopen in Container"). With Podman, set
+`dev.containers.dockerPath` to `podman`.
+
+| Command | What it does |
+|---|---|
+| `scripts/serve` | Development server on http://localhost:8000 |
+| `scripts/check` | Linting, unit tests and Playwright browser tests, same as CI |
+| `scripts/check tests/e2e` | Same, but only the browser tests |
+
+Without VS Code, from the host:
+
+```bash
+npx @devcontainers/cli up --docker-path podman --workspace-folder .
+npx @devcontainers/cli exec --docker-path podman --workspace-folder . scripts/check
+```
+
+With Podman 6.2, the first `up` can hang after "Container started". Cancel it and run it again; it then attaches to
+the running container and finishes the setup.
+
+Database changes are numbered SQL files in `src/casa_ludica/migrations/`, applied when the app starts. Never edit
+one that has been released, and don't use `BEGIN`, `COMMIT` or `ROLLBACK` in them: each file already runs in its own
+transaction.
+
+
+To fill a local database with sample players and games: `uv run python -m casa_ludica.demo`
+(in a container: `podman exec <name> python -m casa_ludica.demo`). It skips names that already exist.
+## Release
+
+Set the version in `pyproject.toml`, run `uv lock`, merge, then push a matching tag (`v0.2.0`). The workflow
+publishes `ghcr.io/michvllni/casa-ludica:0.2.0`.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CASA_LUDICA_ADMIN_PASSWORD_FILE` | - | File with the admin password, for example a mounted Vault secret. Wins over the next one |
+| `CASA_LUDICA_ADMIN_PASSWORD` | - | Admin password |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Address of the reverse proxy. Needed behind HTTPS, otherwise cookies are not marked secure |
+| `CASA_LUDICA_DATA` | `data` (`/data` in the image) | Folder for the SQLite database and uploads |
+
+### Admin password
+
+With one of the two variables above, that password always applies. Without them, open `/admin` after the first start and
+choose a password. You need the setup code from the container's log, so nobody else can do it first. The code changes
+with every start until a password is set.
+
+Forgotten the password you chose? Set `CASA_LUDICA_ADMIN_PASSWORD` and restart.
+
+## Backups
+
+Once a day the app writes a copy of its database to `backups/` in the data folder
+(`casa-ludica-YYYY-MM-DD.db`) and keeps the newest 14. Cover photos in `covers/` are plain files:
+back up the whole data folder to keep them too.
+
+To restore: stop the container, copy a backup over `casa-ludica.db`, delete `casa-ludica.db-wal`
+and `casa-ludica.db-shm` if they exist, and start the container again.

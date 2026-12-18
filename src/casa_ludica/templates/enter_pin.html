@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ t('pin') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('enter_pin', name=target.name) }}</h1>
+<form class="stack" method="post" action="/profiles/{{ target.id }}/enter">
+  <input type="hidden" name="next" value="{{ after }}">
+  <label>{{ t('pin') }}
+    <input name="pin" type="password" inputmode="numeric" required maxlength="8" autocomplete="current-password" autofocus>
+  </label>
+  <div class="actions">
+    <button>{{ t('continue') }}</button>
+    <a href="/">{{ t('back') }}</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,22 @@
+{# One suggested game with its notes; needs s, players, disliking and overloaded #}
+{% from "macros.html" import facts %}
+    <div class="suggestion-head">
+      <a href="/games/{{ s.game.id }}"><strong>{{ s.game.title }}</strong></a>
+      <span class="score" title="{{ t('group_match') }}">{{ t('percent', value=(s.details.average * 100)|round|int) }}</span>
+    </div>
+    <p class="facts">{{ facts(s.game, t) }}</p>
+    {% if s.expansion %}<p>{{ t('with_expansion', title=s.expansion.title) }}</p>{% endif %}
+    {% if suggested_names is defined and s.game.id in suggested_names %}<p class="suggested-by">{{ t('suggested_by', names=suggested_names[s.game.id]|join(', ')) }}</p>{% endif %}
+    {% if s.played_recently %}<p class="hint">{{ t('played_recently', names=s.played_recently|names(players)) }}</p>{% endif %}
+    {% if s.reasons %}<p>{{ t('because', traits=s.reasons|map('trait_name')|join(', ')) }}</p>{% endif %}
+    {% for player_id, slug in s.disliked %}
+    <p class="warning">{{ t('dislikes', name=players[player_id].name, trait=slug|trait_name) }}</p>
+    {% endfor %}
+    {% for player_id, slug in s.too_much %}
+    <p class="warning">{{ t('too_much', name=players[player_id].name, trait=slug|trait_name) }}</p>
+    {% endfor %}
+    {% if players|length > 1 %}
+    <ul class="matches">
+      {% for player_id, value in s.matches.items() %}<li>{{ players[player_id].name }}: {{ t('no_thanks') if player_id in disliking[s|id] else t('too_much_short') if player_id in overloaded[s|id] else t('percent', value=(value * 100)|round|int) }}</li>{% endfor %}
+    </ul>
+    {% endif %}

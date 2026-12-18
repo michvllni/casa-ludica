@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import stars %}
+{% block title %}{{ t('my_plays') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('my_plays') }}</h1>
+{% if plays %}
+<p class="hint">{{ t('my_plays_hint') }}</p>
+<ul class="plays">
+  {% for play in plays %}
+  <li>
+    <p><a href="/games/{{ play.game_id }}"><strong>{{ play.title }}</strong></a> <small>{{ play.played_on|day }}</small></p>
+    {% if play.others %}<p class="hint">{{ t('played_with', names=play.others) }}</p>{% endif %}
+    {{ stars(play.id, play.stars or 0, '/me/plays', t) }}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p>{{ t('no_plays') }}</p>{% endif %}
+<p><a href="/">{{ t('back') }}</a></p>
+{% endblock %}

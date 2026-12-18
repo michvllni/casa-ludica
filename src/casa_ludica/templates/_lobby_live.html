@@ -1,0 +1,117 @@
+{# The part of the lobby page that updates live #}
+{% from "macros.html" import facts, stars %}
+{% set voted = votes if votes is defined else {} %}
+<p hidden data-summary data-host="{{ 'yes' if is_host else 'no' }}" data-state="{{ lobby.state }}">{{ t('live_summary', names=members|map(attribute='name')|join(', ')) if members else '' }}
+{%- if lobby.state == 'voting' %} {{ t('round_of', round=lobby.round, total=max_rounds) }}: {{ t('votes_cast', count=voted|length, total=members|length) }}
+{%- elif lobby.state == 'done' and winner %} {{ t('winner_intro') }} {{ winner.title }}{% endif %}</p>
+<section class="members" aria-labelledby="members-heading">
+  <h2 id="members-heading">{{ t('lobby_who') }}</h2>
+  <ul class="member-list">
+    {% for member in members %}<li{% if lobby.state == 'voting' and member.id in voted %} class="voted"{% endif %}>{{ member.name }}{% if member.id == lobby.host_id %} <small>({{ t('host') }})</small>{% endif %}{% if lobby.state == 'voting' and member.id in voted %} <span class="tick" aria-label="{{ t('has_voted') }}">✓</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% if is_member %}
+  <form method="post" action="/lobbies/{{ lobby.code }}/leave"><button class="secondary">{{ t('leave_lobby') }}</button></form>
+  {% elif profile %}
+  <form method="post" action="/lobbies/{{ lobby.code }}/join"><button>{{ t('join_as', name=profile.name) }}</button></form>
+  {% endif %}
+</section>
+
+{% if is_member and lobby.state in ('open', 'voting') %}
+<p><a class="button secondary" href="/lobbies/{{ lobby.code }}/games">{{ t('browse_for_lobby') }}</a></p>
+{% endif %}
+
+{% if lobby.state == 'open' %}
+{% if lobby.max_minutes or lobby.youngest is not none or lobby.max_complexity is not none %}
+<p class="facts lobby-limits">
+  {% if lobby.max_minutes %}<span>{{ t('limit_up_to_minutes', minutes=lobby.max_minutes) }}</span>{% endif %}
+  {% if lobby.youngest is not none %}<span>{{ t('limit_from_age', age=lobby.youngest) }}</span>{% endif %}
+  {% if lobby.max_complexity is not none %}<span>{{ t('limit_up_to_complexity', value=number(lobby.max_complexity)) }}</span>{% endif %}
+</p>
+{% endif %}
+{% if is_host and (suggestions or extra) %}
+<form class="start-voting" method="post" action="/lobbies/{{ lobby.code }}/start">
+  <button>{{ t('start_voting') }}</button>
+  <p class="hint">{{ t('start_voting_hint') }}</p>
+</form>
+{% elif suggestions or extra %}<p class="hint">{{ t('waiting_for_host') }}</p>{% endif %}
+{% include "_suggestions.html" %}
+{% if extra %}
+<h3>{{ t('also_suggested') }}</h3>
+<ul class="suggestions extra">
+  {% for s in extra %}
+  <li{% if s.strongly_disliked %} class="disliked"{% endif %}>
+    {% include "_suggestion_body.html" %}
+    {% if not s.fits %}<p class="warning">{{ t('no_longer_fits') }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% elif lobby.state == 'voting' %}
+{% set mine = voted.get(profile.id, 'unset') if profile else 'unset' %}
+<h2>{{ t('round_of', round=lobby.round, total=max_rounds) }}</h2>
+{% if lobby.round > 1 %}<p class="message">{{ t('round_rejected') }}</p>{% endif %}
+<p class="hint">{{ t('vote_hint') }} {{ t('votes_cast', count=voted|length, total=members|length) }}</p>
+<ol class="suggestions options">
+  {% for s in options %}
+  {% set chosen = mine == s.game.id %}
+  <li class="{{ 'chosen' if chosen }}{{ ' disliked' if s.strongly_disliked }}">
+    {% include "_suggestion_body.html" %}
+    {% if not fits[s|id] %}<p class="warning">{{ t('no_longer_fits') }}</p>{% endif %}
+    {% if is_member %}
+    <form method="post" action="/lobbies/{{ lobby.code }}/vote">
+      <input type="hidden" name="round" value="{{ lobby.round }}">
+      <button name="game" value="{{ s.game.id }}" class="{{ '' if chosen else 'secondary' }}" aria-pressed="{{ 'true' if chosen else 'false' }}">{{ t('my_vote') if chosen else t('vote_for', title=s.game.title) }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% if is_member %}
+<form method="post" action="/lobbies/{{ lobby.code }}/vote">
+  <input type="hidden" name="round" value="{{ lobby.round }}">
+  <button name="game" value="none" class="{{ '' if mine is none else 'secondary' }}" aria-pressed="{{ 'true' if mine is none else 'false' }}">{{ t('vote_nothing') }}</button>
+</form>
+{% endif %}
+{% if is_host %}
+<form class="host-actions" method="post" action="/lobbies/{{ lobby.code }}/end-round">
+  <input type="hidden" name="round" value="{{ lobby.round }}">
+  <button class="secondary"{% if not voted %} disabled{% endif %}>{{ t('end_round') }}</button>
+  <p class="hint">{{ t('end_round_hint') }}</p>
+</form>
+{% endif %}
+
+{% else %}
+<section class="winner" aria-labelledby="winner-heading">
+  <p>{{ t('winner_intro') }}</p>
+  {% if winner %}
+  <h2 id="winner-heading"><a href="/games/{{ winner.id }}">{{ winner.title }}</a></h2>
+  <p class="facts">{{ facts(winner, t) }}</p>
+  {% else %}<h2 id="winner-heading">{{ t('winner_deleted') }}</h2>{% endif %}
+  <p class="hint">{{ t('outcome_' ~ lobby.outcome) if lobby.outcome in ('votes', 'last_round', 'no_more_games') else '' }}</p>
+</section>
+{% if options %}
+<h3>{{ t('last_round_votes') }}</h3>
+<ul class="tally">
+  {% for s in options %}<li>{{ s.game.title }}: {{ tally.get(s.game.id, 0) }}</li>{% endfor %}
+  <li>{{ t('vote_nothing') }}: {{ tally.get(none, 0) }}</li>
+</ul>
+{% endif %}
+{% if play %}
+<section class="play-rating" aria-labelledby="rating-heading">
+  <p class="hint">{{ t('logged_play', date=play.played_on|day) }}</p>
+  {% if my_stars is not none %}
+  <h3 id="rating-heading">{{ t('how_was_it') }}</h3>
+  {{ stars(play.id, my_stars, '/lobbies/' ~ lobby.code, t) }}
+  {% endif %}
+</section>
+{% elif is_host and winner %}
+<form method="post" action="/lobbies/{{ lobby.code }}/played">
+  <button>{{ t('we_play_it') }}</button>
+  <p class="hint">{{ t('we_play_it_hint') }}</p>
+</form>
+{% endif %}
+{% if is_host %}
+<form method="post" action="/lobbies/{{ lobby.code }}/again"><button class="secondary">{{ t('vote_again') }}</button></form>
+{% endif %}
+{% endif %}

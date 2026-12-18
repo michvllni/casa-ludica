@@ -1,0 +1,14 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Berlin",
+  "schedule": ["after 4pm on friday"],
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "The Playwright package and its browser image must have the same version",
+      "matchPackageNames": ["playwright", "mcr.microsoft.com/playwright/python"],
+      "groupName": "playwright"
+    }
+  ]
+}

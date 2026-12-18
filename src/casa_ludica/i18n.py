@@ -1,0 +1,595 @@
+"""Interface texts in German and English."""
+
+from collections.abc import Callable
+
+LANGUAGES = ("de", "en")
+DEFAULT_LANGUAGE = "en"
+
+# key: (German, English)
+TEXTS: dict[str, tuple[str, str]] = {
+    "tagline": (
+        "Das richtige Brettspiel für eure Runde heute Abend.",
+        "Find the right board game for tonight's group.",
+    ),
+    "who_are_you": ("Wer bist du?", "Who are you?"),
+    "no_profiles": ("Noch keine Profile vorhanden.", "No profiles yet."),
+    "protected": ("PIN-geschützt", "PIN protected"),
+    "new_profile": ("Neues Profil", "New profile"),
+    "create_profile": ("Profil anlegen", "Create profile"),
+    "hello": ("Hallo {name}!", "Hello {name}!"),
+    "my_preferences": ("Meine Vorlieben", "My preferences"),
+    "switch_profile": ("Profil wechseln", "Switch profile"),
+    "back": ("Zurück", "Back"),
+    "name": ("Name", "Name"),
+    "pin": ("PIN", "PIN"),
+    "pin_optional": ("PIN (optional)", "PIN (optional)"),
+    "pin_hint": (
+        "4 bis 8 Ziffern. Ohne PIN kann jeder dein Profil öffnen.",
+        "4 to 8 digits. Without a PIN, anyone can open your profile.",
+    ),
+    "enter_pin": ("PIN für {name}", "PIN for {name}"),
+    "continue": ("Weiter", "Continue"),
+    "features": ("Was im Spiel vorkommt", "What the game has"),
+    "tags": ("Mechaniken & Kategorien", "Mechanics & categories"),
+    "tags_help": (
+        "Wie auf BoardGameGeek. Jeder Haken zählt für die Eigenschaft darüber.",
+        "As on BoardGameGeek. Each tick counts for the feature above it.",
+    ),
+    "other_tags": ("Weitere", "Others"),
+    "new_tags": (
+        "Neue Tags, einer pro Zeile (Namen genau wie auf BGG)",
+        "New tags, one per line (names exactly as on BGG)",
+    ),
+    "error_tags": (
+        "Höchstens 20 neue Tags mit je höchstens 60 Zeichen.",
+        "At most 20 new tags, each up to 60 characters.",
+    ),
+    "too_much": ("{name}: zu viel „{trait}“", "{name}: too much “{trait}”"),
+    "too_much_short": ("Zu viel", "Too much"),
+    "counts_as": ("Zählt als: {features}", "Counts as: {features}"),
+    "levels": ("Wie viel davon", "How much of it"),
+    "levels_help": (
+        "Wie viel davon soll ein Spiel haben? 0 = gar nichts, 5 = sehr viel."
+        " „Mir egal“, wenn es keine Rolle spielt. Hat ein Spiel 4 oder mehr zu viel davon,"
+        " rutscht es in den Vorschlägen für alle unter den Strich.",
+        "How much of this should a game have? 0 = none at all, 5 = a lot."
+        " “Don't care” if it doesn't matter. A game with 4 or more too much moves below"
+        " the line for everyone.",
+    ),
+    "preferences_help": (
+        "0 = mir egal, 5 = liebe ich. Bei „Nein danke“ rutschen solche Spiele"
+        " in den Vorschlägen für alle weiter nach unten.",
+        "0 = don't care, 5 = love it. “No thanks” moves such games"
+        " further down the suggestions for everyone.",
+    ),
+    "no_thanks": ("Nein danke", "No thanks"),
+    "dont_care": ("Mir egal", "Don't care"),
+    "length": ("Bevorzugte Spieldauer", "Preferred game length"),
+    "length_hint": (
+        "So lange sollte ein Spiel ungefähr dauern.",
+        "Roughly how long a game should take.",
+    ),
+    "length_any": ("Egal", "Any"),
+    "minutes": ("Min.", "min"),
+    "save": ("Speichern", "Save"),
+    "saved": ("Gespeichert.", "Saved."),
+    "pin_section": ("PIN-Schutz", "PIN protection"),
+    "pin_is_set": ("Dein Profil ist mit einer PIN geschützt.", "Your profile has a PIN."),
+    "pin_not_set": ("Dein Profil hat keine PIN.", "Your profile has no PIN."),
+    "new_pin": ("Neue PIN", "New PIN"),
+    "set_pin": ("PIN speichern", "Save PIN"),
+    "remove_pin": ("PIN entfernen", "Remove PIN"),
+    "language": ("Sprache", "Language"),
+    "games": ("Spiele", "Games"),
+    "no_games": ("Noch keine Spiele vorhanden.", "No games yet."),
+    "add_game": ("Spiel hinzufügen", "Add game"),
+    "edit": ("Bearbeiten", "Edit"),
+    "delete": ("Löschen", "Delete"),
+    "cancel": ("Abbrechen", "Cancel"),
+    "players": ("{range} Personen", "{range} players"),
+    "one_player": ("1 Person", "1 player"),
+    "duration": ("{range} Min.", "{range} min"),
+    "age": ("ab {age} Jahren", "age {age}+"),
+    "expansions": ("Erweiterungen", "Expansions"),
+    "expansion_for": ("Erweiterung für {title}", "Expansion for {title}"),
+    "properties": ("Eigenschaften", "Properties"),
+    "of_five": ("{value} von 5", "{value} out of 5"),
+    "game_title": ("Titel", "Title"),
+    "min_players": ("Personen, mindestens", "Players, at least"),
+    "max_players": ("Personen, höchstens", "Players, at most"),
+    "min_minutes": ("Minuten, mindestens", "Minutes, at least"),
+    "max_minutes": ("Minuten, höchstens", "Minutes, at most"),
+    "min_age": ("Mindestalter (optional)", "Minimum age (optional)"),
+    "description_de": ("Beschreibung auf Deutsch (optional)", "German description (optional)"),
+    "description_en": ("Beschreibung auf Englisch (optional)", "English description (optional)"),
+    "base_game": ("Erweiterung für", "Expansion for"),
+    "no_base_game": ("Keine Erweiterung", "Not an expansion"),
+    "photo": ("Foto der Schachtel (optional)", "Photo of the box (optional)"),
+    "new_photo": ("Neues Foto (optional)", "New photo (optional)"),
+    "remove_photo": ("Foto entfernen", "Remove photo"),
+    "strengths_help": (
+        "Wie viel davon hat das Spiel? 0 = gar nichts, 5 = sehr viel.",
+        "How much of this does the game have? 0 = none at all, 5 = a lot.",
+    ),
+    "not_at_all": ("Gar nicht", "Not at all"),
+    "delete_game": ("„{title}“ löschen?", "Delete “{title}”?"),
+    "cannot_undo": (
+        "Das lässt sich nicht rückgängig machen.",
+        "This can't be undone.",
+    ),
+    "has_expansions": (
+        "Das Spiel hat noch Erweiterungen. Lösche diese zuerst oder ordne sie anders zu:",
+        "This game still has expansions. Delete or reassign them first:",
+    ),
+    "admin": ("Verwaltung", "Admin"),
+    "password": ("Passwort", "Password"),
+    "new_password": ("Neues Passwort", "New password"),
+    "password_hint": ("Mindestens 8 Zeichen.", "At least 8 characters."),
+    "log_in": ("Anmelden", "Log in"),
+    "log_out": ("Abmelden", "Log out"),
+    "change_password": ("Passwort ändern", "Change password"),
+    "setup_title": ("Verwaltung einrichten", "Set up the admin area"),
+    "setup_help": (
+        "Lege ein Passwort für die Verwaltung fest. Den Einrichtungscode findest du"
+        " im Protokoll des Containers.",
+        "Choose a password for the admin area. You can find the setup code in the container's log.",
+    ),
+    "setup_code": ("Einrichtungscode", "Setup code"),
+    "profiles": ("Profile", "Profiles"),
+    "delete_profile": ("Profil löschen", "Delete profile"),
+    "delete_profile_help": (
+        "Löscht das Profil und alle seine Vorlieben. Das lässt sich nicht rückgängig machen.",
+        "Deletes the profile and all its preferences. This can't be undone.",
+    ),
+    "remove_pin_help": (
+        "Ohne PIN kann das Profil wieder geöffnet und eine neue PIN festgelegt werden.",
+        "Without a PIN, the profile can be opened again and a new PIN can be set.",
+    ),
+    "error_password_wrong": ("Das Passwort ist falsch.", "Wrong password."),
+    "error_password_length": (
+        "Das Passwort muss 8 bis 200 Zeichen lang sein.",
+        "The password must have 8 to 200 characters.",
+    ),
+    "error_setup_code": ("Der Einrichtungscode ist falsch.", "Wrong setup code."),
+    "error_title": (
+        "Bitte gib einen Titel mit höchstens 120 Zeichen ein.",
+        "Please enter a title with at most 120 characters.",
+    ),
+    "error_players": (
+        "Bitte prüfe die Personenzahl (1 bis 99, mindestens ≤ höchstens).",
+        "Please check the number of players (1 to 99, at least ≤ at most).",
+    ),
+    "error_minutes": (
+        "Bitte prüfe die Spieldauer (1 bis 1440 Minuten, mindestens ≤ höchstens).",
+        "Please check the playing time (1 to 1440 minutes, at least ≤ at most).",
+    ),
+    "error_age": (
+        "Bitte gib ein Mindestalter von 0 bis 99 ein.",
+        "Please enter a minimum age from 0 to 99.",
+    ),
+    "error_description": (
+        "Eine Beschreibung darf höchstens 5000 Zeichen lang sein.",
+        "A description can have at most 5000 characters.",
+    ),
+    "error_photo": (
+        "Das Foto konnte nicht verwendet werden. Möglich sind JPEG, PNG und WebP"
+        " mit höchstens 60 Megapixeln.",
+        "The photo could not be used. JPEG, PNG and WebP with at most 60 megapixels are supported.",
+    ),
+    "error_photo_again": (
+        "Bitte wähle das Foto noch einmal aus.",
+        "Please choose the photo again.",
+    ),
+    "photo_too_large": (
+        "Das Foto ist größer als 24 MB. Bitte wähle ein kleineres.",
+        "The photo is larger than 24 MB. Please choose a smaller one.",
+    ),
+    "unsaved": (
+        "Deine Änderungen sind noch nicht gespeichert. Sprache trotzdem wechseln?",
+        "Your changes are not saved yet. Switch the language anyway?",
+    ),
+    "error_base": (
+        "Dieses Spiel kann nicht als Grundspiel gewählt werden.",
+        "This game can't be chosen as the base game.",
+    ),
+    "traits": ("Eigenschaften", "Properties"),
+    "traits_help": (
+        "Diese Liste sehen alle in ihren Vorlieben und beim Bearbeiten von Spielen.",
+        "Everyone sees this list in their preferences and when editing games.",
+    ),
+    "features_admin_help": (
+        "Ein Spiel hat sie, wenn es einen ihrer Tags hat. Alle können sie mögen oder"
+        " „Nein danke“ sagen.",
+        "A game has one when it has one of its tags. Players like it or say “no thanks”.",
+    ),
+    "levels_admin_help": (
+        "Jedes Spiel bekommt 0 bis 5. Alle wählen, wie viel davon sie wollen.",
+        "Every game gets 0 to 5. Players choose how much of it they want.",
+    ),
+    "move_up": ("„{name}“ nach oben", "Move “{name}” up"),
+    "move_down": ("„{name}“ nach unten", "Move “{name}” down"),
+    "add_feature": ("Merkmal hinzufügen", "Add feature"),
+    "add_level": ("Stufe hinzufügen", "Add level"),
+    "kind_feature": (
+        "Merkmal: kommt im Spiel vor oder nicht.",
+        "Feature: a game has it or not.",
+    ),
+    "kind_level": (
+        "Stufe: wie viel davon ein Spiel hat, 0 bis 5.",
+        "Level: how much of it a game has, 0 to 5.",
+    ),
+    "name_de": ("Name auf Deutsch", "German name"),
+    "name_en": ("Name auf Englisch", "English name"),
+    "explanation_de": ("Erklärung auf Deutsch", "German explanation"),
+    "explanation_en": ("Erklärung auf Englisch", "English explanation"),
+    "counting_tags": ("Tags, die dafür zählen", "Tags that count for it"),
+    "counting_tags_help": (
+        "Hat ein Spiel einen dieser Tags, hat es dieses Merkmal.",
+        "A game with any of these tags has this feature.",
+    ),
+    "error_trait_text": (
+        "Beide Namen sind nötig (bis 40 Zeichen), Erklärungen bis 200 Zeichen.",
+        "Both names are needed (up to 40 characters), explanations up to 200.",
+    ),
+    "delete_trait": ("„{name}“ löschen?", "Delete “{name}”?"),
+    "trait_usage": (
+        "Vorlieben von {profiles} Profilen und Werte von {games} Spielen gehen dabei verloren.",
+        "Preferences of {profiles} profiles and values of {games} games will be lost.",
+    ),
+    "feature_usage": (
+        "Vorlieben von {profiles} Profilen gehen verloren. {games} Spiele behalten ihre Tags.",
+        "Preferences of {profiles} profiles will be lost. {games} games keep their tags.",
+    ),
+    "error_trait_exists": (
+        "Eine Eigenschaft mit diesem Namen gibt es schon.",
+        "A property with this name already exists.",
+    ),
+    "trait_kept": (
+        "Komplexität bleibt, weil die Lobby danach filtert. Du kannst Namen und Erklärung ändern.",
+        "Complexity stays, because the lobby filters by it. You can change its name and"
+        " explanation.",
+    ),
+    "manage_tags": ("Tags verwalten", "Manage tags"),
+    "tags_admin_help": (
+        "Umbenennen auf den Namen eines anderen Tags führt beide zusammen.",
+        "Renaming a tag to another tag's name merges the two.",
+    ),
+    "tag_name": ("Name von „{name}“", "Name of “{name}”"),
+    "rename": ("Umbenennen", "Rename"),
+    "delete_tag": ("„{name}“ löschen?", "Delete “{name}”?"),
+    "tag_games": ("{count} Spiele", "{count} games"),
+    "tag_games_one": ("1 Spiel", "1 game"),
+    "tag_delete_help": (
+        "Der Tag verschwindet aus {count} Spielen und zählt für kein Merkmal mehr.",
+        "The tag disappears from {count} games and no longer counts for any feature.",
+    ),
+    "tag_renamed": ("Umbenannt.", "Renamed."),
+    "tag_merged": ("Zusammengeführt.", "Merged."),
+    "tag_deleted": ("Gelöscht.", "Deleted."),
+    "error_tag_name": (
+        "Ein Tag-Name braucht 1 bis 60 sichtbare Zeichen.",
+        "A tag name needs 1 to 60 visible characters.",
+    ),
+    "lobbies": ("Lobbys", "Lobbies"),
+    "lobby_code": ("Code", "Code"),
+    "join": ("Beitreten", "Join"),
+    "lobby_missing": (
+        "Diese Lobby gibt es nicht (mehr). Prüf den Code.",
+        "This lobby doesn't exist (any more). Check the code.",
+    ),
+    "open_lobbies": ("Offene Lobbys", "Open lobbies"),
+    "no_lobbies": ("Gerade ist keine Lobby offen.", "No lobby is open right now."),
+    "lobby_host": ("von {name}", "by {name}"),
+    "lobby_members_one": ("1 Person", "1 person"),
+    "lobby_members": ("{count} Personen", "{count} people"),
+    "open_lobby": ("Lobby eröffnen", "Open a lobby"),
+    "lobby_needs_profile": (
+        "Wähle zuerst dein Profil, um mitzumachen.",
+        "Choose your profile first to take part.",
+    ),
+    "choose_profile_link": ("Zur Profilauswahl", "Choose a profile"),
+    "players_auto": ("alle in der Lobby", "everyone in the lobby"),
+    "lobby_limits_hint": (
+        "Leer lassen, wenn es egal ist. Ohne Personenzahl zählen alle in der Lobby, mindestens"
+        " zwei.",
+        "Leave empty if it doesn't matter. Without a number of players, everyone in the lobby"
+        " counts, at least two.",
+    ),
+    "lobby_title": ("Lobby {code}", "Lobby {code}"),
+    "lobby_share": (
+        "Zum Mitmachen: Code {code} unter „Lobbys“ eingeben.",
+        "To join: enter code {code} under “Lobbies”.",
+    ),
+    "lobby_settings": ("Einstellungen", "Settings"),
+    "close_lobby": ("Lobby schließen", "Close lobby"),
+    "all_lobbies": ("Alle Lobbys", "All lobbies"),
+    "lobby_who": ("Wer ist dabei?", "Who's in?"),
+    "host": ("leitet", "host"),
+    "live_summary": ("Dabei: {names}.", "In the lobby: {names}."),
+    "close_lobby_confirm": (
+        "Lobby für alle schließen?",
+        "Close the lobby for everyone?",
+    ),
+    "leave_lobby": ("Lobby verlassen", "Leave lobby"),
+    "join_as": ("Als {name} beitreten", "Join as {name}"),
+    "limit_up_to_minutes": ("bis {minutes} Min.", "up to {minutes} min"),
+    "limit_from_age": ("ab {age} Jahren", "age {age}+"),
+    "limit_up_to_complexity": ("Komplexität bis {value}", "complexity up to {value}"),
+    "has_voted": ("hat abgestimmt", "has voted"),
+    "vote_stale": (
+        "Die Abstimmung ist inzwischen weiter. Schau dir die aktuelle Runde an.",
+        "The vote has moved on meanwhile. Have a look at the current round.",
+    ),
+    "start_voting": ("Abstimmung starten", "Start the vote"),
+    "start_voting_hint": (
+        "Alle stimmen dann über diese Spiele ab. Wer noch kommt, kann mitstimmen.",
+        "Everyone then votes on these games. Anyone who joins later can vote too.",
+    ),
+    "waiting_for_host": (
+        "Wer die Lobby leitet, startet die Abstimmung.",
+        "Whoever runs the lobby starts the vote.",
+    ),
+    "nothing_to_vote": (
+        "Kein Spiel passt, deshalb gibt es nichts abzustimmen.",
+        "No game fits, so there is nothing to vote on.",
+    ),
+    "round_of": ("Runde {round} von {total}", "Round {round} of {total}"),
+    "round_rejected": (
+        "Mindestens die Hälfte wollte keins der letzten Spiele. Hier kommen die nächsten.",
+        "At least half of you wanted none of the last games. Here are the next ones.",
+    ),
+    "vote_hint": (
+        "Wähle dein Lieblingsspiel. Du kannst deine Wahl ändern, bis alle abgestimmt haben.",
+        "Pick your favourite. You can change your choice until everyone has voted.",
+    ),
+    "votes_cast": ("{count} von {total} haben abgestimmt.", "{count} of {total} have voted."),
+    "no_longer_fits": (
+        "Passt nicht mehr zur Personenzahl, seit sich die Lobby geändert hat.",
+        "No longer fits the number of players since the lobby changed.",
+    ),
+    "vote_for": ("{title} wählen", "Vote for {title}"),
+    "my_vote": ("Deine Wahl ✓", "Your choice ✓"),
+    "vote_nothing": ("Nichts davon will ich spielen", "Nothing I want to play"),
+    "end_round": ("Runde beenden", "End the round"),
+    "end_round_hint": (
+        "Die Runde endet von selbst, wenn alle abgestimmt haben.",
+        "The round ends by itself once everyone has voted.",
+    ),
+    "winner_intro": ("Ihr spielt:", "You're playing:"),
+    "winner_deleted": ("ein Spiel, das inzwischen gelöscht wurde", "a game that was deleted since"),
+    "outcome_votes": ("Die meisten Stimmen.", "Most votes."),
+    "outcome_last_round": (
+        "Nach der letzten Runde: das Spiel mit den meisten Stimmen bisher.",
+        "After the last round: the game with the most votes so far.",
+    ),
+    "outcome_no_more_games": (
+        "Es passen keine weiteren Spiele: das Spiel mit den meisten Stimmen bisher.",
+        "No further games fit: the game with the most votes so far.",
+    ),
+    "last_round_votes": ("Stimmen der letzten Runde", "Votes in the last round"),
+    "vote_again": ("Neu abstimmen", "Vote again"),
+    "settings_after_vote": (
+        "Die Grenzen lassen sich ändern, sobald neu abgestimmt wird.",
+        "The limits can be changed once you vote again.",
+    ),
+    "suggested_by": ("Vorgeschlagen von {names}", "Suggested by {names}"),
+    "also_suggested": ("Außerdem vorgeschlagen", "Also suggested"),
+    "browse_for_lobby": ("Alle Spiele ansehen und vorschlagen", "Browse all games and suggest"),
+    "lobby_games_title": ("Spiele für Lobby {code}", "Games for lobby {code}"),
+    "back_to_lobby": ("Zurück zur Lobby", "Back to the lobby"),
+    "lobby_games_hint": (
+        "Die Prozentzahl zeigt, wie gut ein Spiel zu allen in der Lobby passt. Vorgeschlagene"
+        " Spiele kommen zusätzlich zu den automatischen in die Abstimmung.",
+        "The percentage shows how well a game suits everyone in the lobby. Suggested games join"
+        " the vote in addition to the automatic ones.",
+    ),
+    "sort_by": ("Sortieren nach", "Sort by"),
+    "pages": ("Seiten", "Pages"),
+    "previous_page": ("Vorherige Seite", "Previous page"),
+    "next_page": ("Nächste Seite", "Next page"),
+    "page_of": ("Seite {page} von {pages}", "Page {page} of {pages}"),
+    "sort_match": ("Übereinstimmung", "Best match"),
+    "sort_title": ("Titel", "Title"),
+    "suggest_game": ("{title} vorschlagen", "Suggest {title}"),
+    "withdraw_game": ("Vorschlag „{title}“ zurückziehen", "Withdraw “{title}”"),
+    "you_suggested": ("Von dir vorgeschlagen ✓", "Suggested by you ✓"),
+    "state_top": ("Schon unter den Vorschlägen", "Already among the suggestions"),
+    "state_in_vote": ("Steht schon zur Wahl", "Already in the vote"),
+    "state_earlier": (
+        "War schon in einer früheren Runde dran",
+        "Was already in an earlier round",
+    ),
+    "state_why_players": ("Passt nicht zur Personenzahl", "Doesn't fit the number of players"),
+    "state_why_minutes": ("Dauert zu lange", "Takes too long"),
+    "state_why_age": ("Erst für Ältere", "Only for older players"),
+    "state_why_complexity": ("Zu komplex für die Lobby", "Too complex for the lobby"),
+    "done_suggested": ("Vorgeschlagen.", "Suggested."),
+    "done_withdrawn": ("Vorschlag zurückgezogen.", "Suggestion withdrawn."),
+    "done_not_withdrawn": (
+        "Der Vorschlag wurde nicht zurückgezogen. Nach dem Start der Abstimmung bleibt er.",
+        "The suggestion wasn't withdrawn. Once the vote has started, it stays.",
+    ),
+    "done_doesnt_fit": (
+        "Das Spiel passt nicht zu den Grenzen der Lobby.",
+        "This game doesn't fit the lobby's limits.",
+    ),
+    "done_shown_before": (
+        "Das Spiel war schon in einer früheren Runde dran.",
+        "This game was already in an earlier round.",
+    ),
+    "done_finished": (
+        "Die Abstimmung ist vorbei. Neue Vorschläge gibt es, wenn neu abgestimmt wird.",
+        "The vote is over. New suggestions are possible once you vote again.",
+    ),
+    "done_not_member": (
+        "Tritt zuerst der Lobby bei, um Spiele vorzuschlagen.",
+        "Join the lobby first to suggest games.",
+    ),
+    "done_unknown": ("Dieses Spiel gibt es nicht (mehr).", "This game doesn't exist (any more)."),
+    "show_qr": ("QR-Code zum Mitmachen", "QR code for joining"),
+    "qr_alt": (
+        "QR-Code mit der Adresse von Lobby {code}",
+        "QR code with the address of lobby {code}",
+    ),
+    "join_heading": ("Mitmachen", "Join in"),
+    "choose_my_profile": ("Ich habe ein Profil", "I have a profile"),
+    "join_as_guest": ("Als Gast mitmachen", "Join as a guest"),
+    "guest_hint": (
+        "Sag kurz, was du magst. Den Rest kannst du später unter „Meine Vorlieben“ einstellen.",
+        "Say briefly what you like. You can set everything else later under “My preferences”.",
+    ),
+    "feel_like": ("Mag ich", "I like it"),
+    "error_guest_name_taken": (
+        "Diesen Namen gibt es schon. Nimm einen anderen oder wähle dein Profil.",
+        "This name is taken. Pick another one or choose your profile.",
+    ),
+    "guest": ("Gast", "guest"),
+    "guest_note": (
+        "Du bist als Gast hier. Dein Profil wird {days} Tage nach dem Anlegen gelöscht, außer du"
+        " behältst es.",
+        "You're here as a guest. Your profile is deleted {days} days after it was made, unless"
+        " you keep it.",
+    ),
+    "keep_profile": ("Profil behalten", "Keep my profile"),
+    "profile_kept": ("Dein Profil bleibt.", "Your profile stays."),
+    "we_play_it": ("Das spielen wir", "We're playing it"),
+    "we_play_it_hint": (
+        "Trägt das Spiel für alle in der Lobby in die Spielhistorie ein.",
+        "Adds the game to the history of everyone in the lobby.",
+    ),
+    "logged_play": ("Am {date} als gespielt eingetragen.", "Logged as played on {date}."),
+    "how_was_it": ("Wie war’s?", "How was it?"),
+    "stars_label": ("{count} von 5 Sternen", "{count} of 5 stars"),
+    "my_plays": ("Meine Partien", "My plays"),
+    "my_plays_hint": (
+        "Deine Sterne fließen in deine Übereinstimmung mit dem Spiel ein. Kürzlich gespielte"
+        " Spiele rücken für zwei Wochen etwas nach hinten.",
+        "Your stars count towards your match with the game. Recently played games move back a"
+        " little for two weeks.",
+    ),
+    "played_with": ("Mit {names}", "With {names}"),
+    "no_plays": (
+        "Noch keine Partien. Sie kommen dazu, wenn in einer Lobby „Das spielen wir“ gedrückt wird.",
+        "No plays yet. They appear when someone presses “We're playing it” in a lobby.",
+    ),
+    "history": ("Gespielt", "Played"),
+    "played_once": ("Einmal gespielt, am {date}.", "Played once, on {date}."),
+    "played_times": (
+        "{count}-mal gespielt, zuletzt am {date}.",
+        "Played {count} times, last on {date}.",
+    ),
+    "average_stars_one": ("{value} von 5 Sternen (1 Bewertung).", "{value} of 5 stars (1 rating)."),
+    "average_stars": (
+        "Im Schnitt {value} von 5 Sternen ({count} Bewertungen).",
+        "{value} of 5 stars on average ({count} ratings).",
+    ),
+    "played_recently": ("Kürzlich gespielt von {names}", "Played recently by {names}"),
+    "lobby_gone": ("Lobby beendet", "Lobby ended"),
+    "lobby_gone_help": (
+        "Diese Lobby wurde geschlossen oder ist nach 12 Stunden abgelaufen.",
+        "This lobby was closed or expired after 12 hours.",
+    ),
+    "search": ("Suchen", "Search"),
+    "search_hint": ("Titel oder Tag, z. B. Dice Rolling", "Title or tag, e.g. Dice Rolling"),
+    "filters": ("Filter", "Filters"),
+    "must_have": ("Muss vorkommen", "Must have"),
+    "search_button": ("Anzeigen", "Show"),
+    "reset_filters": ("Alle Spiele", "All games"),
+    "found": ("{count} von {total} Spielen", "{count} of {total} games"),
+    "nothing_found": (
+        "Kein Spiel passt. Versuch es mit weniger Filtern.",
+        "No game matches. Try fewer filters.",
+    ),
+    "suggest": ("Was spielen wir?", "What shall we play?"),
+    "who_plays": ("Wer spielt mit?", "Who is playing?"),
+    "limit_players": ("Personen", "Players"),
+    "limit_minutes": ("Höchstdauer (Minuten)", "Maximum length (minutes)"),
+    "limit_age": ("Jüngste Person (Alter)", "Youngest player (age)"),
+    "limit_complexity": ("Höchste Komplexität (0–5)", "Maximum complexity (0–5)"),
+    "limits_hint": (
+        "Leer lassen, wenn es egal ist. Ohne Personenzahl zählen die ausgewählten Personen,"
+        " mindestens zwei.",
+        "Leave empty if it doesn't matter. Without a number of players, the chosen people"
+        " count, at least two.",
+    ),
+    "suggestion_count": ("Anzahl Vorschläge", "Number of suggestions"),
+    "show_suggestions": ("Vorschläge zeigen", "Show suggestions"),
+    "suggestions_for": ("Vorschläge für {count} Personen", "Suggestions for {count} players"),
+    "suggestions_for_one": ("Vorschläge für 1 Person", "Suggestions for 1 player"),
+    "fewer_seats": (
+        "Es sind {count} Personen ausgewählt, aber weniger Plätze angegeben.",
+        "{count} people are chosen, but fewer players are set.",
+    ),
+    "group_match": ("Wie gut das Spiel zur Runde passt", "How well the game suits the group"),
+    "ranking_hint": (
+        "Die Prozentzahl zeigt, wie gut ein Spiel zur Runde passt. Abzüge für „Nein danke“"
+        " zählen bei der Reihenfolge, nicht in der Prozentzahl.",
+        "The percentage shows how well a game suits the group. Deductions for “no thanks”"
+        " count for the order, not in the percentage.",
+    ),
+    "below_line": (
+        "Unter dem Strich: Spiele mit etwas, zu dem jemand „Nein danke“ gesagt hat, oder mit"
+        " viel mehr davon, als jemand bei „Wie viel davon“ gewählt hat.",
+        "Below the line: games with something someone said “no thanks” to, or with far more"
+        " of something than someone chose under “How much of it”.",
+    ),
+    "no_suggestions": (
+        "Kein Spiel passt zu diesen Vorgaben.",
+        "No game fits these limits.",
+    ),
+    "percent": ("{value} %", "{value}%"),
+    "because": ("Passt wegen: {traits}", "Good fit for: {traits}"),
+    "dislikes": ("{name} mag „{trait}“ nicht.", "{name} doesn't like “{trait}”."),
+    "with_expansion": ("Mit der Erweiterung „{title}“", "With the expansion “{title}”"),
+    "more_games": ("{count} weitere Spiele passen auch.", "{count} more games fit as well."),
+    "more_games_one": ("Ein weiteres Spiel passt auch.", "One more game fits as well."),
+    "error_name": (
+        "Bitte gib einen gültigen Namen mit höchstens 30 Zeichen ein.",
+        "Please enter a valid name with at most 30 characters.",
+    ),
+    "error_name_taken": ("Diesen Namen gibt es schon.", "This name is already taken."),
+    "error_pin_format": (
+        "Die PIN muss aus 4 bis 8 Ziffern bestehen.",
+        "The PIN must have 4 to 8 digits.",
+    ),
+    "error_pin_again": (
+        "Bitte gib deine PIN noch einmal ein, sonst wird das Profil ohne PIN angelegt.",
+        "Please enter your PIN again, or the profile will be created without one.",
+    ),
+    "error_pin_wrong": ("Die PIN ist falsch.", "Wrong PIN."),
+    "error_too_many": (
+        "Zu viele Versuche. Bitte warte 5 Minuten.",
+        "Too many attempts. Please wait 5 minutes.",
+    ),
+}
+
+
+def choose_language(cookie: str | None, accept_language: str) -> str:
+    """The saved choice wins, then the best match of the browser's language list."""
+    if cookie in LANGUAGES:
+        return cookie
+    best, best_weight = DEFAULT_LANGUAGE, 0.0
+    for entry in accept_language.split(","):
+        tag, _, parameters = entry.strip().partition(";")
+        language = tag.strip().lower().split("-")[0]
+        try:
+            weight = float(parameters.strip().removeprefix("q=")) if parameters else 1.0
+        except ValueError:
+            continue
+        if language in LANGUAGES and weight > best_weight:
+            best, best_weight = language, weight
+    return best
+
+
+def translator(language: str) -> Callable[..., str]:
+    index = LANGUAGES.index(language)
+
+    def translate(key: str, **values: object) -> str:
+        return TEXTS[key][index].format(**values)
+
+    return translate
+
+
+def number_formatter(language: str) -> Callable[[float], str]:
+    """2.5 becomes "2,5" in German; whole numbers have no decimals."""
+    return lambda value: f"{value:g}".replace(".", "," if language == "de" else ".")

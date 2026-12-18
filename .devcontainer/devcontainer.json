@@ -1,0 +1,21 @@
+{
+  "name": "Casa Ludica",
+  "build": { "dockerfile": "Dockerfile" },
+  // Root in the container is your own user on the host with rootless Podman
+  "remoteUser": "root",
+  // SELinux on Fedora would otherwise block the mounted workspace
+  "runArgs": ["--security-opt=label=disable", "--ipc=host"],
+  "postCreateCommand": "uv sync --locked",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Casa Ludica" } },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff", "ms-playwright.playwright"],
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "python.testing.pytestEnabled": true,
+        "[python]": { "editor.defaultFormatter": "charliermarsh.ruff", "editor.formatOnSave": true }
+      }
+    }
+  }
+}

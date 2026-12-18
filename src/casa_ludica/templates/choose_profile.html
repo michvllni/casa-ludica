@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<p>{{ t('tagline') }}</p>
+<h1>{{ t('who_are_you') }}</h1>
+{% if profiles %}
+<ul class="profiles">
+  {% for profile in profiles %}
+  <li>
+    {% if profile.pin_hash %}
+    <a class="choice" href="/profiles/{{ profile.id }}/enter{% if after != '/' %}?next={{ after|urlencode }}{% endif %}"><span>{{ profile.name }}</span> <small>{{ t('protected') }}</small>{% if profile.is_guest %} <small>{{ t('guest') }}</small>{% endif %}</a>
+    {% else %}
+    <form method="post" action="/profiles/{{ profile.id }}/enter"><input type="hidden" name="next" value="{{ after }}"><button class="choice"><span>{{ profile.name }}</span>{% if profile.is_guest %} <small>{{ t('guest') }}</small>{% endif %}</button></form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>{{ t('no_profiles') }}</p>
+{% endif %}
+<p><a href="/suggest">{{ t('suggest') }}</a></p>
+<a class="button" href="/profiles/new">{{ t('new_profile') }}</a>
+{% endblock %}

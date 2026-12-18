@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('admin') }}</h1>
+<form class="stack" method="post" action="/admin/login">
+  <label>{{ t('password') }}
+    <input name="password" type="password" required autocomplete="current-password" autofocus>
+  </label>
+  <div class="actions"><button>{{ t('log_in') }}</button> <a href="/">{{ t('back') }}</a></div>
+</form>
+{% endblock %}

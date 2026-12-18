@@ -1,0 +1,19 @@
+{# Limit fields for opening a lobby or changing it; "values" holds the current ones #}
+<div class="pairs">
+  <label>{{ t('limit_players') }}
+    <input name="players" type="number" inputmode="numeric" min="1" max="99" value="{{ values.players or '' }}" placeholder="{{ t('players_auto') }}">
+  </label>
+  <label>{{ t('limit_minutes') }}
+    <input name="minutes" type="number" inputmode="numeric" min="5" max="1440" step="5" value="{{ values.max_minutes or '' }}">
+  </label>
+  <label>{{ t('limit_age') }}
+    <input name="age" type="number" inputmode="numeric" min="0" max="99" value="{{ '' if values.youngest is none else values.youngest }}">
+  </label>
+  <label>{{ t('limit_complexity') }}
+    <input name="complexity" type="number" inputmode="decimal" min="0" max="5" step="0.5" value="{{ '' if values.max_complexity is none else number(values.max_complexity) }}">
+  </label>
+  <label>{{ t('suggestion_count') }}
+    <input name="count" type="number" inputmode="numeric" min="1" max="{{ max_count }}" value="{{ values.suggestion_count }}">
+  </label>
+</div>
+<p class="hint">{{ t('lobby_limits_hint') }}</p>

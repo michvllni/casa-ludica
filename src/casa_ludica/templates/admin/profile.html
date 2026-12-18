@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ target.name }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ target.name }}</h1>
+<form method="post" action="/admin/profiles/{{ target.id }}">
+  {% if target.pin_hash %}
+  <p>{{ t('remove_pin_help') }}</p>
+  <button class="secondary" name="action" value="remove_pin">{{ t('remove_pin') }}</button>
+  {% endif %}
+  <h2>{{ t('delete_profile') }}</h2>
+  <p>{{ t('delete_profile_help') }}</p>
+  <button class="danger" name="action" value="delete">{{ t('delete_profile') }}</button>
+</form>
+<p><a href="/admin/profiles">{{ t('back') }}</a></p>
+{% endblock %}

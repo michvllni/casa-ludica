@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+/data/
+/test-results/
+# Local notes and secrets, never committed
+wifi.env
+bgg_app.md
+*.env

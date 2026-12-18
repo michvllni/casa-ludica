@@ -1,0 +1,231 @@
+"""Ranks games for a group. Pure functions, so the rules are easy to test and to explain.
+
+Traits come in two kinds:
+- Features (dice, cards ...) a game has or not, through tags named like BGG's mechanics and
+  categories; a game with a feature has strength 5 in it. Players like features (0 = don't
+  care, up to 5) or say "no thanks".
+- Levels (complexity, luck ...) say how much of something a game has, 0 to 5. Players choose the
+  level they prefer, or none.
+
+A player's match with a game (0 to 1):
+- Features: the player's scores weight the game's strengths; this part counts twice.
+- Levels: each preferred level counts once, fully when the game is at that level and nothing
+  when it is 5 away.
+- A player without any of these matches every game by half.
+- Length: if the player has a preferred length, it counts for a fifth of the match.
+
+Like a refused feature, a game with 4 or more above anyone's preferred level moves below the line
+for the whole group (owner's decision D50). Too little only lowers that player's own match.
+
+"No thanks" (the owner's rule: such games move down for the whole group):
+- A game that is clearly built around a disliked trait (strength 3 or more) comes after every
+  game without such a trait, however much the others like it. It stays on the list.
+- Every disliked trait costs the group score three quarters of its strength (2 costs 0.3, 5
+  costs 0.75), so games below the line are ordered by how much is disliked as well.
+  Each disliked trait counts once, however many players dislike it; different traits add up.
+
+History (D61):
+- A player's own ratings of a game (1 to 5 stars, averaged) make up 30% of their match with it.
+- A game that someone in the group played in the last 14 days costs the group score up to 0.1,
+  in proportion to how many of them played it, so recent games give way to others for a while.
+
+The group score is the average match minus those costs. The page shows the average match.
+"""
+
+from dataclasses import dataclass, field
+
+LENGTH_SHARE = 0.2
+NO_THANKS_PENALTY = 0.75
+STRONG = 3  # from this strength on, a disliked trait moves the game behind all others
+COMPLEXITY = "complexity"
+
+
+FEATURES_WEIGHT = 2
+FEATURE = 5.0  # strength of a feature a game has (through one of its tags)
+LEVEL_GAP = 4  # this much more than someone's preferred level moves a game below the line
+RATING_SHARE = 0.3  # how much a player's own rating of a game counts in their match
+RECENT_PENALTY = 0.1  # cost of a game everyone in the group played recently
+
+
+@dataclass(frozen=True)
+class Player:
+    id: int
+    name: str
+    scores: dict[str, float]  # trait slug -> 0 to 5
+    no_thanks: frozenset[str] = frozenset()
+    preferred_minutes: int | None = None
+    levels: dict[str, float] = field(default_factory=dict)  # level slug -> preferred 0 to 5
+    ratings: dict[int, float] = field(default_factory=dict)  # game id -> average stars, 1 to 5
+    recent: frozenset[int] = frozenset()  # ids of games played lately
+
+
+@dataclass(frozen=True)
+class Game:
+    id: int
+    title: str
+    min_players: int
+    max_players: int
+    min_minutes: int
+    max_minutes: int
+    min_age: int
+    strengths: dict[str, float]  # trait slug -> 0 to 5
+    expansions: tuple[Game, ...] = ()
+
+
+@dataclass(frozen=True)
+class Limits:
+    players: int
+    max_minutes: int | None = None
+    youngest: int | None = None
+    max_complexity: float | None = None
+
+
+@dataclass
+class Suggestion:
+    game: Game
+    score: float
+    matches: dict[int, float]  # player id -> match
+    reasons: list[str]  # trait slugs the group likes most in this game
+    disliked: list[tuple[int, str]]  # (player id, trait slug) for "no thanks" traits the game has
+    strongly_disliked: bool  # has a refused feature, or is far off someone's preferred level
+    too_much: list[tuple[int, str]] = field(default_factory=list)  # (player id, level slug)
+    expansion: Game | None = None  # needed for this many players
+    played_recently: list[int] = field(default_factory=list)  # player ids
+    details: dict[str, float] = field(default_factory=dict)
+    fits: bool = True  # within the limits; only False when rank() was asked to keep such games
+
+
+def _length_fit(preferred: int, game: Game) -> float:
+    """1 for the preferred length, falling off the further the game is from it."""
+    typical = (game.min_minutes + game.max_minutes) / 2
+    return max(0.0, 1 - abs(typical - preferred) / max(typical, preferred))
+
+
+def match(player: Player, game: Game) -> float:
+    weights = {slug: score for slug, score in player.scores.items() if score > 0}
+    total = sum(weights.values())
+    parts = [
+        (1 - abs(game.strengths.get(slug, 0) - level) / 5, 1)
+        for slug, level in player.levels.items()
+    ]
+    if total:
+        features = sum(score * game.strengths.get(slug, 0) for slug, score in weights.items())
+        parts.append((features / (5 * total), FEATURES_WEIGHT))
+    traits = (
+        sum(value * weight for value, weight in parts) / sum(weight for _, weight in parts)
+        if parts
+        else 0.5
+    )
+    fit = traits
+    if player.preferred_minutes is not None:
+        fit = (1 - LENGTH_SHARE) * traits + LENGTH_SHARE * _length_fit(
+            player.preferred_minutes, game
+        )
+    if game.id in player.ratings:
+        stars = player.ratings[game.id]
+        fit = (1 - RATING_SHARE) * fit + RATING_SHARE * (stars - 1) / 4
+    return fit
+
+
+def _fits(game: Game, limits: Limits) -> bool:
+    """Time and age limits; expansions have to meet them as well."""
+    if limits.max_minutes is not None and game.min_minutes > limits.max_minutes:
+        return False
+    return limits.youngest is None or game.min_age <= limits.youngest
+
+
+def playable(game: Game, limits: Limits) -> tuple[bool, Game | None]:
+    """Whether the game fits the limits, and which expansion it needs for the player count."""
+    if not _fits(game, limits):
+        return False, None
+    # A game without a complexity value counts as simple
+    complexity = game.strengths.get(COMPLEXITY, 0)
+    if limits.max_complexity is not None and complexity > limits.max_complexity:
+        return False, None
+    if limits.players < game.min_players:
+        return False, None
+    if limits.players <= game.max_players:
+        return True, None
+    for expansion in sorted(game.expansions, key=lambda e: (e.max_players, e.title)):
+        if limits.players <= expansion.max_players and _fits(expansion, limits):
+            return True, expansion
+    return False, None
+
+
+def rank(
+    players: list[Player], games: list[Game], limits: Limits, *, only_playable: bool = True
+) -> list[Suggestion]:
+    """Games best for the group first. only_playable=False keeps games outside the limits,
+    for a vote whose games were fixed before someone joined."""
+    suggestions = []
+    for game in games:
+        playable_now, expansion = playable(game, limits)
+        if not playable_now and only_playable:
+            continue
+        matches = {player.id: match(player, game) for player in players}
+        average = sum(matches.values()) / len(matches) if matches else 0.5
+        disliked = [
+            (player.id, slug)
+            for player in players
+            for slug in sorted(player.no_thanks)
+            if game.strengths.get(slug, 0) > 0
+        ]
+        disliked_traits = {slug: game.strengths[slug] for _, slug in disliked}
+        # Too little only lowers that player's own match; too much protects the group
+        too_much = [
+            (player.id, slug)
+            for player in players
+            for slug, level in sorted(player.levels.items())
+            if game.strengths.get(slug, 0) - level >= LEVEL_GAP
+        ]
+        strong = bool(too_much) or any(s >= STRONG for s in disliked_traits.values())
+        # Each refused feature and each level that is far too much counts once
+        penalty = sum(NO_THANKS_PENALTY * strength / 5 for strength in disliked_traits.values())
+        penalty += NO_THANKS_PENALTY * len({slug for _, slug in too_much})
+        played = [player.id for player in players if game.id in player.recent]
+        if played:
+            penalty += RECENT_PENALTY * len(played) / len(players)
+        liking = {
+            slug: sum(player.scores.get(slug, 0) for player in players) * strength
+            for slug, strength in game.strengths.items()
+        }
+        reasons = [slug for slug, value in sorted(liking.items(), key=lambda i: -i[1]) if value]
+        suggestions.append(
+            Suggestion(
+                game=game,
+                score=average - penalty,
+                matches=matches,
+                reasons=reasons[:3],
+                disliked=disliked,
+                strongly_disliked=strong,
+                too_much=too_much,
+                expansion=expansion,
+                details={"average": average, "penalty": penalty},
+                fits=playable_now,
+                played_recently=played,
+            )
+        )
+    return sorted(
+        suggestions,
+        key=lambda s: (
+            not s.fits,
+            s.strongly_disliked,
+            -s.score,
+            s.game.title.casefold(),
+            s.game.id,
+        ),
+    )
+
+
+def why_not(game: Game, limits: Limits) -> str | None:
+    """The first limit a game misses: players, minutes, age or complexity; None if it fits."""
+    if playable(game, limits)[0]:
+        return None
+    if limits.max_minutes is not None and game.min_minutes > limits.max_minutes:
+        return "minutes"
+    if limits.youngest is not None and game.min_age > limits.youngest:
+        return "age"
+    complexity = game.strengths.get(COMPLEXITY, 0)
+    if limits.max_complexity is not None and complexity > limits.max_complexity:
+        return "complexity"
+    return "players"

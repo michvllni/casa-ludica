@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "macros.html" import game_list %}
+{% block title %}{{ t('games') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('games') }}</h1>
+{% if is_admin %}<p><a class="button" href="/admin/games/new">{{ t('add_game') }}</a></p>{% endif %}
+{% if total %}
+{% set search_action = "/games" %}{% include "_game_search.html" %}
+{% if filtered %}<p class="hint" role="status">{{ t('found', count=games|length, total=total) }}</p>{% endif %}
+{% endif %}
+{% if games %}{{ game_list(games, t, expansions) }}{% elif total %}<p>{{ t('nothing_found') }}</p>{% else %}<p>{{ t('no_games') }}</p>{% endif %}
+{% endblock %}

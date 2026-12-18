@@ -1,0 +1,183 @@
+"""Shared pieces of the web pages: database access, the current profile and rendering."""
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import closing
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import urlsplit
+
+from fastapi import Depends, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from jinja2 import StrictUndefined, pass_context
+from starlette.datastructures import FormData
+
+from casa_ludica import db, i18n
+from casa_ludica.security import hash_token
+
+SESSION_COOKIE = "session"
+LANGUAGE_COOKIE = "language"
+ADMIN_COOKIE = "admin"
+ADMIN_SESSION_DAYS = 7
+MAX_UPLOAD = 25 * 1024 * 1024
+COOKIE_MAX_AGE = 400 * 24 * 3600  # the longest browsers allow
+
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+templates.env.undefined = StrictUndefined
+
+
+def _trait_name(context, slug: str) -> str:
+    row = context["traits"][slug]
+    return row[f"name_{context['language']}"]
+
+
+MONTHS = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)  # fmt: skip
+
+
+def _day(context, iso: str) -> str:
+    """A date from the database (2026-12-18) as people write it: 18.12.2026 or 18 December 2026."""
+    year, month, day = (int(part) for part in iso.split("-"))
+    if context["language"] == "de":
+        return f"{day}.{month}.{year}"
+    return f"{day} {MONTHS[month - 1]} {year}"
+
+
+templates.env.filters["trait_name"] = pass_context(_trait_name)
+templates.env.filters["day"] = pass_context(_day)
+templates.env.filters["id"] = id
+# Player ids to their names, given the page's players by id
+templates.env.filters["names"] = lambda ids, players: ", ".join(players[i].name for i in ids)
+
+
+def refuse_other_sites(request: Request) -> None:
+    """Other websites must not submit forms here, for example to switch this device's profile."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    site = request.headers.get("sec-fetch-site")
+    origin = request.headers.get("origin")
+    if site:
+        allowed = site in ("same-origin", "none")
+    else:  # browsers leave it out on plain http
+        allowed = not origin or urlsplit(origin).netloc == request.headers.get("host")
+    if not allowed:
+        raise HTTPException(403, "Request from another site")
+
+
+def _database(request: Request) -> Iterator[sqlite3.Connection]:
+    with closing(db.connect(request.app.state.database)) as connection:
+        yield connection
+
+
+Database = Annotated[sqlite3.Connection, Depends(_database)]
+
+
+async def _form(request: Request) -> FormData:
+    length = request.headers.get("content-length", "")
+    if not length.isdecimal():
+        raise HTTPException(411)
+    if int(length) > MAX_UPLOAD:
+        raise HTTPException(413, "The upload is larger than 25 MB")
+    return await request.form(max_files=1)
+
+
+Form = Annotated[FormData, Depends(_form)]
+
+
+def _current_profile(request: Request, database: Database) -> sqlite3.Row | None:
+    token = request.cookies.get(SESSION_COOKIE)
+    if not token:
+        return None
+    return database.execute(
+        "SELECT profiles.* FROM sessions JOIN profiles ON profiles.id = profile_id"
+        " WHERE token_hash = ?",
+        (hash_token(token),),
+    ).fetchone()
+
+
+CurrentProfile = Annotated[sqlite3.Row | None, Depends(_current_profile)]
+
+
+def admin_secret(request: Request, database: sqlite3.Connection) -> str | None:
+    """The configured password or the hash of the stored one; None if neither exists."""
+    if request.app.state.admin_password:
+        return request.app.state.admin_password
+    row = database.execute("SELECT password_hash FROM admin_password").fetchone()
+    return row[0] if row else None
+
+
+def admin_session_hash(token: str, secret: str) -> str:
+    # Includes the password, so changing it ends all admin sessions
+    return hash_token(f"{token}\0{secret}")
+
+
+def _is_admin(request: Request, database: Database) -> bool:
+    token = request.cookies.get(ADMIN_COOKIE)
+    secret = admin_secret(request, database) if token else None
+    if not token or not secret:
+        return False
+    found = database.execute(
+        "SELECT 1 FROM admin_sessions WHERE token_hash = ? AND created_at > datetime('now', ?)",
+        (admin_session_hash(token, secret), f"-{ADMIN_SESSION_DAYS} days"),
+    ).fetchone()
+    return found is not None
+
+
+IsAdmin = Annotated[bool, Depends(_is_admin)]
+
+
+def text(form: FormData, field: str) -> str:
+    """A form field as text; missing fields and uploaded files count as empty."""
+    value = form.get(field)
+    return value if isinstance(value, str) else ""
+
+
+def render(request: Request, template: str, status: int = 200, **context: object) -> HTMLResponse:
+    language = i18n.choose_language(
+        request.cookies.get(LANGUAGE_COOKIE), request.headers.get("accept-language", "")
+    )
+    return templates.TemplateResponse(
+        request,
+        template,
+        {
+            "language": language,
+            "t": i18n.translator(language),
+            "number": i18n.number_formatter(language),
+            "error": None,
+            **context,
+        },
+        status_code=status,
+        # Pages depend on the device's profile and language
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def redirect(path: str) -> RedirectResponse:
+    return RedirectResponse(path, status_code=303)
+
+
+def set_cookie(
+    request: Request, response: Response, name: str, value: str, max_age: int = COOKIE_MAX_AGE
+) -> None:
+    response.set_cookie(
+        name,
+        value,
+        max_age=max_age,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
+
+
+def query_number(value: str, lowest: float, highest: float, step: float = 1) -> float | None:
+    """A number from the address, or None if it is missing or out of range."""
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    if not lowest <= number <= highest or (number / step) % 1:
+        return None
+    return number

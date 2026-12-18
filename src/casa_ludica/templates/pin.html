@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ t('pin_section') }} – Casa Ludica{% endblock %}
+{% block content %}
+{% if saved %}<p class="message" role="status">{{ t('saved') }}</p>{% endif %}
+<h1>{{ t('pin_section') }}</h1>
+<p>{{ t('pin_is_set') if profile.pin_hash else t('pin_not_set') }}</p>
+<form class="stack" method="post" action="/me/pin">
+  <label>{{ t('new_pin') }}
+    <input name="pin" type="password" inputmode="numeric" required pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password" aria-describedby="pin-hint">
+  </label>
+  <p class="hint" id="pin-hint">{{ t('pin_hint') }}</p>
+  <div class="actions">
+    <button>{{ t('set_pin') }}</button>
+    {% if profile.pin_hash %}<button class="secondary" name="action" value="remove" formnovalidate>{{ t('remove_pin') }}</button>{% endif %}
+    <a href="/">{{ t('back') }}</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Casa Ludica{% endblock %}</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="28" height="28">Casa Ludica</a>
+    <form class="languages" method="post" action="/language" aria-label="{{ t('language') }}">
+      <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query and request.method == 'GET' %}?{{ request.url.query }}{% endif %}">
+      <button name="language" value="de" lang="de" aria-label="Deutsch" aria-pressed="{{ 'true' if language == 'de' else 'false' }}">DE</button>
+      <button name="language" value="en" lang="en" aria-label="English" aria-pressed="{{ 'true' if language == 'en' else 'false' }}">EN</button>
+    </form>
+  </header>
+  <main>
+    {% if error %}<p class="message error" role="alert">{{ t(error) }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer><a href="/games">{{ t('games') }}</a> <a href="/admin">{{ t('admin') }}</a></footer>
+</body>
+</html>

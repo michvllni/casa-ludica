@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# All checks, as run by CI. Run inside the devcontainer.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+uv sync --locked
+uv run ruff check .
+uv run ruff format --check .
+# Stop early and never hang: a normal run takes about a minute
+# SIGINT lets pytest stop its server and browsers; --foreground keeps Ctrl-C working
+uv run timeout --foreground --signal=INT --kill-after=10 240 pytest --maxfail=3 "$@"

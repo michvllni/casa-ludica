@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% set heading = trait['name_' + language] if trait else t('add_' + kind) %}
+{% block title %}{{ heading }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<p class="hint">{{ t('kind_' + kind) }}</p>
+{% if error %}<p class="field-error" role="alert">{{ t(error) }}</p>{% endif %}
+<form class="stack wide" method="post" action="/admin/traits{% if trait %}/{{ trait.id }}{% endif %}">
+  {% if not trait %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+  <div class="pairs">
+    <label>{{ t('name_de') }}
+      <input name="name_de" value="{{ values.name_de }}" required maxlength="40" lang="de" autocomplete="off">
+    </label>
+    <label>{{ t('name_en') }}
+      <input name="name_en" value="{{ values.name_en }}" required maxlength="40" lang="en" autocomplete="off">
+    </label>
+  </div>
+  {% for field in ('description_de', 'description_en') %}
+  <label>{{ t('explanation_' + field[-2:]) }}
+    <textarea name="{{ field }}" rows="2" maxlength="200" lang="{{ field[-2:] }}">{{ values[field] }}</textarea>
+  </label>
+  {% endfor %}
+  {% if kind == 'feature' %}
+  <fieldset class="tag-choice">
+    <legend>{{ t('counting_tags') }}</legend>
+    <p class="hint">{{ t('counting_tags_help') }}</p>
+    <div class="segments">
+      {% for tag in tags %}<label><input type="checkbox" name="tag" value="{{ tag.id }}"{% if tag.id in chosen %} checked{% endif %}><span>{{ tag.name }}</span></label>{% endfor %}
+    </div>
+  </fieldset>
+  <label>{{ t('new_tags') }}
+    <textarea name="new_tags" rows="2" maxlength="1300" autocomplete="off">{{ new_tags }}</textarea>
+  </label>
+  {% endif %}
+  <div class="actions save-bar">
+    <button>{{ t('save') }}</button>
+    {% if trait %}<a class="button danger" href="/admin/traits/{{ trait.id }}/delete">{{ t('delete') }}</a>{% endif %}
+    <a href="/admin/traits">{{ t('back') }}</a>
+  </div>
+</form>
+{% endblock %}

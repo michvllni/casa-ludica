@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('hello', name=profile.name) }}</h1>
+<p>{{ t('tagline') }}</p>
+<div class="actions">
+  <a class="button" href="/lobbies">{{ t('lobbies') }}</a>
+  <a class="button secondary" href="/suggest">{{ t('suggest') }}</a>
+  <a class="button secondary" href="/me">{{ t('my_preferences') }}</a>
+  <a class="button secondary" href="/me/pin">{{ t('pin_section') }}</a>
+  <a class="button secondary" href="/games">{{ t('games') }}</a>
+  <a class="button secondary" href="/me/plays">{{ t('my_plays') }}</a>
+  <form method="post" action="/leave"><button class="secondary">{{ t('switch_profile') }}</button></form>
+</div>
+{% endblock %}

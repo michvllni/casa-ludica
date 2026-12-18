@@ -1,0 +1,26 @@
+{% macro span(low, high) %}{{ low }}{% if high != low %}–{{ high }}{% endif %}{% endmacro %}
+
+{% macro facts(game, t) %}
+<span>{% if game.max_players == 1 %}{{ t('one_player') }}{% else %}{{ t('players', range=span(game.min_players, game.max_players)) }}{% endif %}</span>
+<span>{{ t('duration', range=span(game.min_minutes, game.max_minutes)) }}</span>
+{% if game.min_age %}<span>{{ t('age', age=game.min_age) }}</span>{% endif %}
+{% endmacro %}
+
+{% macro game_list(games, t, expansions={}) %}
+<ul class="games">
+  {% for game in games %}
+  <li><a class="choice" href="/games/{{ game.id }}">
+    {% if game.cover %}<img src="/covers/{{ game.cover }}" alt="" loading="lazy">{% else %}<img src="/static/icon.svg" alt="" class="placeholder">{% endif %}
+    <span><strong>{{ game.title }}</strong><small class="facts">{{ facts(game, t) }}</small>{% if game.id in expansions %}<small>{{ t('with_expansion', title=expansions[game.id].title) }}</small>{% endif %}</span>
+  </a></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{# Five star buttons for a play; given is the current number of stars (0 for none) #}
+{% macro stars(play_id, given, back, t) %}
+<form class="stars" method="post" action="/plays/{{ play_id }}/rate">
+  <input type="hidden" name="back" value="{{ back }}">
+  {% for n in range(1, 6) %}<button name="stars" value="{{ n }}" class="star{{ ' on' if n <= given }}" aria-label="{{ t('stars_label', count=n) }}" aria-pressed="{{ 'true' if n == given else 'false' }}">★</button>{% endfor %}
+</form>
+{% endmacro %}

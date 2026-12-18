@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ t('profiles') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('profiles') }}</h1>
+{% if profiles %}
+<ul class="profiles">
+  {% for profile in profiles %}
+  <li><a class="choice" href="/admin/profiles/{{ profile.id }}"><span>{{ profile.name }}</span>{% if profile.pin_hash %} <small>{{ t('protected') }}</small>{% endif %}{% if profile.is_guest %} <small>{{ t('guest') }}</small>{% endif %}</a></li>
+  {% endfor %}
+</ul>
+{% else %}<p>{{ t('no_profiles') }}</p>{% endif %}
+<p><a href="/admin">{{ t('back') }}</a></p>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ t('lobby_games_title', code=lobby.code) }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('lobby_games_title', code=lobby.code) }}</h1>
+<p><a href="/lobbies/{{ lobby.code }}">{{ t('back_to_lobby') }}</a></p>
+<p class="hint">{{ t('lobby_games_hint') }}</p>
+{% set messages = {'suggested': 'done_suggested', 'withdrawn': 'done_withdrawn'} %}
+{% set problems = {'doesnt_fit': 'done_doesnt_fit', 'shown_before': 'done_shown_before', 'finished': 'done_finished', 'not_member': 'done_not_member', 'unknown': 'done_unknown', 'not_withdrawn': 'done_not_withdrawn'} %}
+{% if done in messages %}<p class="message" role="status">{{ t(messages[done]) }}</p>
+{% elif done in problems %}<p class="message error" role="alert">{{ t(problems[done]) }}</p>{% endif %}
+{% if total %}{% include "_game_search.html" %}{% endif %}
+{% if filtered %}<p class="hint" role="status">{{ t('found', count=total_found, total=total) }}</p>{% endif %}
+{% if ranked %}
+<ol class="suggestions lobby-games" start="{{ (page - 1) * page_size + 1 }}">
+  {% for s in ranked %}
+  {% set state = states[s.game.id] %}
+  <li id="game-{{ s.game.id }}"{% if s.strongly_disliked or not s.fits %} class="disliked"{% endif %}>
+    {% include "_suggestion_body.html" %}
+    {% if state == 'suggest' %}
+      {% if is_member %}
+      <form method="post" action="/lobbies/{{ lobby.code }}/suggest">
+        <input type="hidden" name="back" value="{{ back }}">
+        <button name="game" value="{{ s.game.id }}" class="secondary">{{ t('suggest_game', title=s.game.title) }}</button>
+      </form>
+      {% endif %}
+    {% elif state == 'mine' %}
+      <p class="suggested-mark">{{ t('you_suggested') }}</p>
+      {% if lobby.state == 'open' %}
+      <form method="post" action="/lobbies/{{ lobby.code }}/withdraw">
+        <input type="hidden" name="back" value="{{ back }}">
+        <button name="game" value="{{ s.game.id }}" class="secondary">{{ t('withdraw_game', title=s.game.title) }}</button>
+      </form>
+      {% endif %}
+    {% else %}
+      <p class="hint">{{ t('state_' + state) }}</p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% if pages > 1 %}
+<nav class="pages" aria-label="{{ t('pages') }}">
+  {% if page > 1 %}<a class="button secondary" href="{{ page_link(page - 1) }}" rel="prev">{{ t('previous_page') }}</a>{% endif %}
+  <span>{{ t('page_of', page=page, pages=pages) }}</span>
+  {% if page < pages %}<a class="button secondary" href="{{ page_link(page + 1) }}" rel="next">{{ t('next_page') }}</a>{% endif %}
+</nav>
+{% endif %}
+{% elif total %}<p>{{ t('nothing_found') }}</p>{% else %}<p>{{ t('no_games') }}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ t('lobby_title', code=lobby.code) }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('lobby_title', code=lobby.code) }}</h1>
+<p class="hint">{{ t('lobby_share', code=lobby.code) }}</p>
+<details class="qr">
+  <summary>{{ t('show_qr') }}</summary>
+  <img src="/lobbies/{{ lobby.code }}/qr.svg" alt="{{ t('qr_alt', code=lobby.code) }}" width="240" height="240">
+</details>
+{% if not profile %}
+<section class="guest-join" aria-labelledby="guest-heading">
+  <h2 id="guest-heading">{{ t('join_heading') }}</h2>
+  <p><a class="button secondary" href="/?next=/lobbies/{{ lobby.code }}">{{ t('choose_my_profile') }}</a></p>
+  <form class="stack wide" method="post" action="/lobbies/{{ lobby.code }}/guest#guest-heading">
+    <h3>{{ t('join_as_guest') }}</h3>
+    {% if guest.error %}<p class="field-error" role="alert">{{ t(guest.error) }}</p>{% endif %}
+    <label>{{ t('name') }}
+      <input name="name" required maxlength="30" autocomplete="nickname" value="{{ guest.name }}">
+    </label>
+    <p class="hint">{{ t('guest_hint') }}</p>
+    {% for trait in features %}
+    {% set chosen = guest.chosen.get(trait.id, '') %}
+    <fieldset class="feel">
+      <legend>{{ trait['name_' + language] }}</legend>
+      <label class="check"><input type="radio" name="feel-{{ trait.id }}" value="like"{% if chosen == 'like' %} checked{% endif %}> {{ t('feel_like') }}</label>
+      <label class="check"><input type="radio" name="feel-{{ trait.id }}" value=""{% if not chosen %} checked{% endif %}> {{ t('dont_care') }}</label>
+      <label class="check"><input type="radio" name="feel-{{ trait.id }}" value="no"{% if chosen == 'no' %} checked{% endif %}> {{ t('no_thanks') }}</label>
+    </fieldset>
+    {% endfor %}
+    <div class="actions"><button>{{ t('join_as_guest') }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% if is_host %}
+<details class="lobby-settings">
+  <summary>{{ t('lobby_settings') }}</summary>
+  {% if lobby.state == 'open' %}
+  <form class="stack wide" method="post" action="/lobbies/{{ lobby.code }}/settings">
+    {% with values=lobby %}{% include "_lobby_settings.html" %}{% endwith %}
+    <div class="actions"><button>{{ t('save') }}</button></div>
+  </form>
+  {% else %}<p class="hint">{{ t('settings_after_vote') }}</p>{% endif %}
+  <form method="post" action="/lobbies/{{ lobby.code }}/close" data-confirm="{{ t('close_lobby_confirm') }}"><button class="danger">{{ t('close_lobby') }}</button></form>
+</details>
+{% endif %}
+{% if request.query_params.get('nothing') %}<p class="message error" role="alert">{{ t('nothing_to_vote') }}</p>{% endif %}
+{% if request.query_params.get('stale') %}<p class="message error" role="alert">{{ t('vote_stale') }}</p>{% endif %}
+{# Screen readers hear this short line, not the whole list, when something changes #}
+<p class="visually-hidden" role="status" data-status></p>
+<div data-live data-version="{{ lobby.version }}" data-events="/lobbies/{{ lobby.code }}/events" data-part="/lobbies/{{ lobby.code }}/live">
+  {% include "_lobby_live.html" %}
+</div>
+<p><a href="/lobbies">{{ t('all_lobbies') }}</a></p>
+<script src="/static/lobby.js" type="module"></script>
+{% endblock %}

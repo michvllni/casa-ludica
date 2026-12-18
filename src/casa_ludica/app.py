@@ -1,0 +1,123 @@
+"""Web application. Start it with: uvicorn --factory casa_ludica.app:create_app"""
+
+import logging
+import os
+import secrets
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.staticfiles import StaticFiles
+
+from casa_ludica import (
+    admin,
+    backups,
+    db,
+    games,
+    history,
+    i18n,
+    lobbies,
+    profiles,
+    suggest,
+    traits_admin,
+)
+from casa_ludica.security import RateLimiter
+from casa_ludica.web import (
+    LANGUAGE_COOKIE,
+    Form,
+    redirect,
+    refuse_other_sites,
+    set_cookie,
+    text,
+)
+
+PACKAGE_DIR = Path(__file__).parent
+
+
+def _configured_admin_password() -> str | None:
+    """From the environment, or from a mounted secret file."""
+    if file := os.environ.get("CASA_LUDICA_ADMIN_PASSWORD_FILE"):
+        password = Path(file).read_text(encoding="utf-8").strip("\r\n")
+        if not password:
+            raise ValueError(f"The admin password file {file} is empty")
+        return password
+    return os.environ.get("CASA_LUDICA_ADMIN_PASSWORD") or None
+
+
+def _announce_setup(database: Path, code: str) -> None:
+    with closing(db.connect(database)) as connection:
+        if connection.execute("SELECT 1 FROM admin_password").fetchone():
+            return
+    logging.getLogger("uvicorn.error").warning(
+        "No admin password yet. Open /admin and choose one with this setup code: %s", code
+    )
+
+
+def create_app(data_dir: Path | None = None) -> FastAPI:
+    data_dir = data_dir or Path(os.environ.get("CASA_LUDICA_DATA", "data"))
+    database = data_dir / "casa-ludica.db"
+    expected_schema = db.migrate(database)
+    with closing(db.connect(database)) as connection, connection:
+        lobbies.remove_old_guests(connection)
+    covers = data_dir / "covers"
+    covers.mkdir(exist_ok=True)
+
+    app = FastAPI(
+        title="Casa Ludica",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        dependencies=[Depends(refuse_other_sites)],
+        lifespan=backups.lifespan(database),
+    )
+    app.state.database = database
+    app.state.covers = covers
+    app.state.pin_limiter = RateLimiter()
+    app.state.admin_limiter = RateLimiter()
+    app.state.admin_total_limiter = RateLimiter(attempts=50)
+    app.state.admin_password = _configured_admin_password()
+    # How long one live-update connection stays open before the browser reconnects
+    app.state.lobby_stream_seconds = 300
+    app.state.setup_code = secrets.token_hex(4)
+    if not app.state.admin_password:
+        _announce_setup(database, app.state.setup_code)
+    app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
+    app.mount("/covers", StaticFiles(directory=covers), name="covers")
+    app.include_router(profiles.router)
+    app.include_router(games.router)
+    app.include_router(suggest.router)
+    app.include_router(lobbies.router)
+    app.include_router(history.router)
+    app.include_router(admin.public)
+    app.include_router(admin.router)
+    app.include_router(traits_admin.router)
+
+    @app.get("/language")
+    @app.get("/leave")
+    def reopened_form() -> Response:
+        return redirect("/")
+
+    @app.post("/language")
+    def change_language(request: Request, form: Form) -> Response:
+        # Only paths on this site: "//host" and "/\host" would lead elsewhere
+        target = text(form, "next")
+        if not target.startswith("/") or target[1:2] in ("/", "\\") or not target.isprintable():
+            target = "/"
+        response = redirect(target)
+        if (language := text(form, "language")) in i18n.LANGUAGES:
+            set_cookie(request, response, LANGUAGE_COOKIE, language)
+        return response
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, str | int]:
+        try:
+            with closing(db.connect(database)) as connection:
+                schema = db.schema_version(connection)
+        except sqlite3.Error as error:
+            raise HTTPException(503, "Database is not available") from error
+        if schema != expected_schema:
+            raise HTTPException(503, "Database has an unexpected schema")
+        return {"status": "ok", "schema": schema}
+
+    return app

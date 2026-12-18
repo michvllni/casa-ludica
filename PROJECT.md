@@ -1,0 +1,395 @@
+# Casa Ludica: roadmap, plan and decisions
+
+Board game recommendations for a group: everyone has a taste profile, someone opens a lobby, and the group
+votes on a shortlist from the games in the house.
+
+This file is the single place for project status. Update it in the same commit as the work it describes.
+
+**Last updated:** 2026-12-17
+**Current phase:** 1, profiles, manual catalog, ranking
+**Next step:** editing the trait list, then phase 2 (lobby)
+**Repository:** https://github.com/michvllni/casa-ludica
+
+## Contents
+
+1. [Roadmap](#roadmap)
+2. [Waiting on](#waiting-on)
+3. [Plan](#plan)
+4. [Decisions](#decisions)
+5. [Open questions](#open-questions)
+6. [Risks](#risks)
+7. [Progress log](#progress-log)
+
+## Roadmap
+
+Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done when" line is true.
+
+| Phase | Goal | Status | Depends on |
+|---|---|---|---|
+| 0 | Project setup | done, first release still to be published | - |
+| 1 | Profiles, manual catalog, ranking | in progress | 0 |
+| 2 | Live lobby and voting | todo | 1 |
+| 3 | BGDB, BGG and barcode scanning | todo | 1; BGG token for the BGG part |
+| 4 | History and ratings | todo | 2 |
+| 5 | Deployment to the homelab | todo | 2 |
+| 6 | Guest Wi-Fi access | todo | 5, second network connection |
+
+### Phase 0: project setup
+
+- [x] Agree on scope and main decisions
+- [x] Create this file
+- [x] Create the private GitHub repo `casa-ludica`
+- [x] Devcontainer that can run the app and the browser tests
+- [x] App skeleton: FastAPI, SQLite with migrations, Dockerfile
+- [x] Automated tests: unit/API tests and Playwright browser tests
+- [x] GitHub workflow: checks on every pull request
+- [ ] GitHub workflow: versioned image to GHCR (written, first release not published yet)
+
+**Done when:** an empty app starts in the devcontainer and in its own container, and CI passes.
+
+### Phase 1: profiles, manual catalog, ranking
+
+- [x] Create and pick a profile, remembered on the device
+- [x] Optional PIN, stored hashed
+- [x] Preferences: features 0 to 5 or "no thanks", levels as a preferred amount or "don't care", plus preferred game
+  length
+- [x] Admin login with a shared password; admin can remove PINs and delete profiles
+- [x] Login rate limit for PINs
+- [x] Login rate limit for the admin password
+- [x] Admin: add, edit and remove games by hand, including an uploaded box photo
+- [x] Admin: edit the trait list, including the explanations, which tags count for each feature, and tag cleanup
+  (rename, merge, delete)
+- [x] Expansions attached to a base game
+- [x] Ranking engine, covered by unit tests
+- [x] Page to try it: choose players and limits, see the best games with reasons
+- [x] Game list: search by title, tag or expansion; filter by players, length, age, complexity and features
+- [x] German and English interface (every new page needs both)
+
+**Done when:** for a chosen set of profiles and limits, the app returns a ranked list with reasons.
+
+### Phase 2: live lobby and voting
+
+- [x] Open a lobby with limits: players, time, youngest age, complexity (D54)
+- [x] Join by QR code, short code or lobby list (D58)
+- [x] Quick guests with a short preference form, with the option to save as a full profile (D58)
+- [x] Live updates on all phones (members and suggestions; D55)
+- [x] Top suggestions (3 by default, set per lobby), voting, new rounds and final result (D56)
+- [x] Game list opened from a lobby: each game's match with the group, sortable by it, with the same notes as the
+  suggestions (D52)
+- [x] "Suggest" button in that list: the game joins the vote in addition to the top suggestions (3 automatic + 1
+  suggested = 4 options), marked with who suggested it. A game already among the top suggestions is not shown twice,
+  only marked; several people suggesting the same game add it once with all their names. Only games that fit the
+  lobby's limits (otherwise the reason is shown instead of the button)
+- [x] Pages for that list only if needed: with 1,000 sample games and 10 players, the whole list took 193 ms and
+  773 KiB, so it comes in pages of 50 (74 ms); a collection of about 50 games stays on one page
+- [x] Reconnect after a phone was locked or lost its connection (D55)
+- [x] Lobby expiry after 12 hours, guest cleanup after 30 days
+
+**Done when:** several phones can go from an open lobby to a chosen game.
+
+### Phase 3: BGDB, BGG and barcode scanning
+
+- [ ] Title search and import from BGDB, in German and English
+- [ ] BGG import for covers and missing data, following the [BGG rules](#bgg-rules)
+- [ ] Delete all BGG data with one command, in case BGG ends the license
+- [ ] Barcode scanning in the browser, with typed entry as a fallback
+- [ ] Lookup chain: local, BGDB, GameUPC (if a key is available), title search
+- [ ] Confirmed barcode matches saved locally
+- [ ] Tags imported 1:1 from BGG/BGDB mechanics and categories (kind and `bgg_id` filled in), complexity
+  from the BGG weight; admin can correct everything
+- [ ] Ideas from the BGG data model (seen in richengo/Board-Games-Recommender, nothing reused): best player count
+  from the BGG community poll to sharpen the ranking; language dependence for English-only games
+- [ ] Source credits and links in the interface
+- [ ] Respect request limits; show a clear message when one is reached
+
+**Done when:** a game can be added by scanning its box on an iPhone and on an Android phone.
+
+### Phase 4: history and ratings
+
+- [x] Log each game night: date, game, players (D59)
+- [x] Quick rating after the game (D60)
+- [x] Use ratings and recent plays in the ranking (D61)
+
+**Done when:** a played and rated game visibly changes later recommendations.
+
+### Phase 5: deployment to the homelab
+
+The infrastructure details (OpenTofu, proxy, network, firewall) are kept in the private homelab
+repositories, not here.
+
+- [x] Container definition in the homelab, following the existing service pattern (D63)
+- [x] Admin password generated there and handed over as a file (`CASA_LUDICA_ADMIN_PASSWORD_FILE`)
+- [x] `FORWARDED_ALLOW_IPS` set to the reverse proxy's network, so session cookies are marked
+  `Secure` and the per-device login limit sees real addresses
+- [x] Container memory of at least 1 GB: a 60-megapixel photo briefly needs about 750 MB
+- [x] Image published to GHCR by the release workflow and pullable by the server (`v0.1.0`)
+- [x] Nightly database backup, keeping 14 copies; restore tested once (D62)
+- [ ] Deployed, and data survives a container replacement
+
+**Done when:** the app runs at `https://ludica.villani.casa` and data survives a container replacement.
+
+### Phase 6: guest Wi-Fi access
+
+- [x] The server joins the guest Wi-Fi in addition to its home network connection (D64)
+- [x] A firewall on that connection lets guests reach only the guest reverse proxy, also when they
+  try to route through the server
+- [x] A separate reverse proxy for guests that only serves containers marked for guests (D67)
+- [x] A public DNS record points the app's name at the server's guest address (D65)
+- [ ] Casa Ludica deployed and marked for guests
+- [ ] Test from a guest phone that no other service is reachable
+
+**Done when:** a guest phone reaches Casa Ludica and nothing else on the server.
+
+## Waiting on
+
+| What | Who | Needed for | Status |
+|---|---|---|---|
+| BGG API token: register at boardgamegeek.com/applications | Michael | Phase 3, BGG import and covers | application text ready |
+| BGDB account and free API token | Michael | Phase 3, higher request limits | not confirmed |
+| GameUPC: ask how to get a real API key | open | Phase 3, optional barcode fallback | not started |
+
+## Plan
+
+### Way of working
+
+1. One branch and pull request per piece of work. Nothing goes straight to `main` after the first commit.
+2. Add or update automated tests with each change.
+3. Run the site in the devcontainer and validate the change with Playwright.
+4. An independent agent reviews the PR. It gets the PR and this file, not the author's opinion of the change.
+5. Fix real findings. Merge when CI passes and no blocking finding is left.
+6. Update this file in the same PR.
+
+### Architecture
+
+| Part | Choice |
+|---|---|
+| Backend | Python, FastAPI |
+| Database | SQLite, one file |
+| Live updates | Server-sent events |
+| Interface | Lightweight, mobile first, installable on the home screen |
+| Scanner | Bundled browser library, because it has to work on iPhones |
+| Packaging | One container, versioned image on GHCR |
+| Hosting | OpenTofu in the homelab repositories, behind a reverse proxy |
+
+### Data model (draft)
+
+| Table | Holds |
+|---|---|
+| `profiles` | name, optional PIN hash, guest flag (phase 2), preferred game length in minutes |
+| `sessions` | devices using a profile, as a hash of their cookie |
+| `traits` | editable trait list with German and English names and short explanations |
+| `preferences` | profile, trait, score 0-5 in steps of 0.5, "no thanks" flag |
+| `games` | title, players, time, age, descriptions, cover, base game for expansions; source IDs in phase 3 |
+| `admin_password`, `admin_sessions` | password hash if none is configured from outside, signed-in admin devices |
+| `game_traits` | game, trait, strength, estimated or corrected by the admin |
+| `barcodes` | EAN/UPC, game |
+| `lobbies` | code, host, limits, state, round, expiry |
+| `lobby_members` | lobby, profile |
+| `votes` | lobby, round, profile, game or "nothing I want to play" |
+| `plays` | date, game, players |
+| `ratings` | play, profile, score |
+
+### Starting trait list
+
+Luck, planning, dice, cards, board, bluffing, cooperative, direct conflict, negotiation, word/quiz, dexterity,
+theme/story, complexity, fast (little waiting between turns).
+
+Game length is a separate preference, not a trait.
+
+### Ranking
+
+1. Remove games that break a lobby limit. Expansions can raise the player count of their base game but are never
+   suggested alone.
+2. Calculate each player's match from their feature scores and preferred levels. A score of 0 is ignored.
+3. Average the matches.
+4. Misery guard: push down games with a feature anyone marked "no thanks".
+5. Adjust for past ratings and recent plays (phase 4).
+6. Show the reasons and each player's match.
+
+Weights, as built in `ranking.py`:
+
+- Features (D48): a game has a feature when it has any of the feature's tags; it then counts as 5. Levels (D49):
+  0 to 5 on the game.
+- Feature part: the sum of the player's scores times the game's strengths, divided by 5 times the sum of their
+  scores. It counts twice.
+- Level part: each preferred level counts once, 1 when the game is at that level, 0 when it is 5 away.
+- Without any scores or levels, the match is 0.5.
+- A preferred length counts for 20% of the match: full at the preferred length, less the further away.
+- A game with a "no thanks" feature, or 4 or more above anyone's preferred level (D50), comes after every other
+  game, however much the others like it. It stays on the list, below a line.
+- Each such feature or level costs the group 0.75, so games below the line are ordered too. Each counts once, however
+  many players are unhappy with it; different ones add up.
+- The page shows the group's average match in percent. Players who dislike something in a game show "no thanks"
+  instead of their match.
+- Expansions also have to meet the time and age limits. A game without a complexity value counts as simple.
+- Expansions are used when the player count needs them; the smallest one that is enough is named.
+
+### Voting
+
+1. Everyone sees the same top suggestions (3 by default, the lobby can set 1 to 20) and picks a favorite or
+   "nothing I want to play".
+2. If at least half choose "nothing I want to play", the next games appear, as many as before. Rejected games stay out for that lobby.
+3. Otherwise the game with the most votes wins. Ties go to the better match.
+4. After 3 rounds, the best-voted game so far wins.
+
+### Data sources
+
+Checked on 2026-12-17.
+
+| Source | Use | Findings |
+|---|---|---|
+| theboardgamedb.com (BGDB) | Main data source | Tested. No key needed to read. German text, players, time, age, complexity, mechanics, categories. 50 game lookups/week without a token, 250 with a free one; barcode lookups count too. Best player count was empty for Catan. |
+| BoardGameGeek (BGG) | Fallback, covers | Token required since autumn 2025 (confirmed on 2026-12-18: 401 without one). Free for non-commercial use. Approval time unknown. |
+| GameUPC | Optional barcode fallback | Maps barcodes to BGG IDs and claims 15,000+ validated codes. How to get a real key is not documented. Not tested. |
+| brettspiele.digital | Not used | German archive, no API found. |
+| luding.org | Not used, possible link target | Review database, no API found. |
+| spielbox / industry database | Not used | 2017 announcement, no public API found. |
+| TCGAPIs | Not used | Built on BGG IDs, only 100 free credits. |
+
+Terms to follow:
+
+- **BGDB:** CC BY-NC 4.0 for data and texts. Credit "Data from theboardgamedb.com" with a link. Covers may only be
+  shown in an app from the paid Starter plan up, so we don't use them. No bulk copying.
+- **BGG:** see below.
+
+#### BGG rules
+
+From the [BGG XML API terms](https://boardgamegeek.com/xmlapi/termsofuse), as provided by Michael on 2026-12-17.
+
+| The terms say | What we do |
+|---|---|
+| Strictly non-commercial use | No ads, payments or sale of data |
+| Data may not be modified | Store BGG data as received. Keep our corrections and trait scores in separate fields. Don't translate or shorten stored BGG texts, and don't crop or edit BGG covers |
+| Credit BoardGameGeek by name in all uses | Name BGG on every page that shows its data |
+| "Powered by BGG" logo, linked to BGG, for public-facing uses | Show it, even though the app is private |
+| No AI or LLM training with BGG data | Trait scores come from fixed rules |
+| BGG can end the license at any time | Record the source of each field, so BGG data can be deleted |
+| Don't disturb BGG's servers | Server-side requests only, spaced out, results stored |
+
+The terms allow us to "reproduce and display" data but don't mention how long it may be stored.
+
+## Decisions
+
+Add new decisions at the end. If one changes, mark the old one "replaced by Dxx" instead of deleting it.
+
+"Michael" means chosen directly. "Default" means proposed as an assumption with no objection so far.
+
+| ID | Date | Decision | Why | By |
+|---|---|---|---|---|
+| D01 | 2026-12-17 | Name: Casa Ludica, `ludica.villani.casa` | Short, Italian, matches the domain | Michael |
+| D02 | 2026-12-17 | Profiles stored on the server: name plus optional PIN | Works on any phone, with protection for those who want it | Michael |
+| D03 | 2026-12-17 | Rank by average match with a misery guard | One person shouldn't be stuck with a game they dislike | Michael |
+| D04 | 2026-12-17 | Preference 0 means "don't care" | Scores express what people like | Michael |
+| D05 | 2026-12-17 | Separate "no thanks" per trait | With D04, the misery guard needs another way to see dislikes | Michael |
+| D06 | 2026-12-17 | BGDB as main data source, BGG as fallback | BGDB is open, has German text and worked in a test | Default |
+| D07 | 2026-12-17 | Covers from BGG or own photos | BGDB's free plan doesn't allow showing its covers in an app | Michael |
+| D08 | 2026-12-17 | Top 5 (number replaced by D47), then everyone picks a favorite or "nothing I want to play" | Quick, and the group can reject the list | Michael |
+| D09 | 2026-12-17 | New round when at least half reject the list, at most 3 rounds | One picky person can't stall the evening | Michael |
+| D10 | 2026-12-17 | Interface in German and English | Follows the phone's language, with a switch | Michael |
+| D11 | 2026-12-17 | Play history and quick ratings | Recommendations improve and vary over time | Michael |
+| D12 | 2026-12-17 | Own repo, image on GHCR | Tests and versioned releases; Renovate handles updates | Michael |
+| D13 | 2026-12-17 | Guests reach the app through a separate path that serves nothing else (refined by D66, D67) | The usual way in would expose every other home service | Michael |
+| D14 | 2026-12-17 | Quick guests, deleted after 30 days unless saved | Keeps the profile list clean | Michael |
+| D15 | 2026-12-17 | Guest Wi-Fi comes last (connection decided in D64) | The guest network is cut off from the home network; the app doesn't depend on it | Default |
+| D16 | 2026-12-17 | Python, FastAPI, SQLite, server-sent events | SQLite was required; the rest is small and fits live lobbies | SQLite: Michael, rest: default |
+| D17 | 2026-12-17 | One shared admin password, stored in Vault | Matches the other services | Password: Michael, Vault: default |
+| D18 | 2026-12-17 | Lobbies expire after 12 hours | Keeps the lobby list clean | Default |
+| D19 | 2026-12-17 | Work runs without Michael in the loop | Progress doesn't wait for approvals | Michael |
+| D20 | 2026-12-17 | Every PR is reviewed by an independent agent before merging | A second look, not anchored on the author's view | Michael |
+| D21 | 2026-12-17 | Every PR is validated with Playwright against the running site | Catches what unit tests miss | Michael |
+| D22 | 2026-12-17 | Devcontainer, workflows and automated tests are part of project setup | Same environment locally and in CI from the start | Michael |
+| D23 | 2026-12-17 | Repo under `michvllni`, not `vllni` | Requested | Michael |
+| D24 | 2026-12-17 | CI runs on GitHub's runners, inside the devcontainer | Same environment as local work; the homelab's own runners stay out of reach of this repository | Default |
+| D25 | 2026-12-17 | Browser tests run in Chromium and WebKit at two phone sizes and one desktop size | iPhones use WebKit | Default |
+| D26 | 2026-12-17 | BGG data is stored unmodified, with our own changes kept separately | Required by BGG's terms | Default |
+| D27 | 2026-12-17 | The language is remembered per device, not per profile | Follows the phone's language, also before a profile is chosen | Default |
+| D28 | 2026-12-17 | After 5 wrong PINs, a profile can't be opened on new devices for 5 minutes | Slows down guessing; devices already using the profile keep working | Default |
+| D29 | 2026-12-17 | Changing a PIN signs out the profile's other devices | Otherwise an unwanted device would stay signed in | Default |
+| D30 | 2026-12-17 | The 0 is shown as a "Mir egal" / "Don't care" button; it is still stored as 0 (replaced by D34) | Clearer than a number | Michael |
+| D31 | 2026-12-17 | Each trait has a one-sentence explanation on the preferences page | Names alone are ambiguous | Michael |
+| D32 | 2026-12-17 | Short is up to 45 minutes, medium up to 90, long anything above (replaced by D36) | Players need to know what they choose; the ranking uses the same limits | Default |
+| D33 | 2026-12-17 | The PIN has its own page, separate from the preferences | Saving the PIN used to discard unsaved preferences | Default |
+| D34 | 2026-12-17 | Preferences use a slider from 0 to 5 in steps of 0.5; 0 is shown as "Mir egal" / "Don't care" | Requested | Michael |
+| D35 | 2026-12-17 | "No thanks" stays as a switch next to each slider | 0 already means "don't care" (D04), so a dislike needs its own control (D05) | Default |
+| D36 | 2026-12-17 | Preferred game length is a slider: any, then 15 to 180+ minutes in steps of 15 | Slider requested; minutes are clearer and more precise than short/medium/long | Slider and steps: Michael, range: default |
+| D37 | 2026-12-17 | The admin password comes from an environment variable or file; without one, it is chosen at the first start | Requested | Michael |
+| D38 | 2026-12-17 | Choosing the password needs a setup code from the container's log | Otherwise any guest could claim the admin area first | Default |
+| D39 | 2026-12-17 | Complexity is only a trait (0-5), not a separate field | One number to maintain; the lobby limit will use it too | Default |
+| D40 | 2026-12-17 | Photos are scaled to 1000 pixels and stored without metadata | Phone photos contain the place they were taken | Default |
+| D41 | 2026-12-17 | Wrong admin passwords are limited per device (5 in 5 minutes) and in total (50) | A guest can't lock out the admin | Default |
+| D42 | 2026-12-17 | "No thanks" costs three quarters of the trait's strength in the group score, counted once | With half, two fans of a trait still outweighed one person who dislikes it; this pushes the game below neutral ones without hiding it | Default (replaced by D45) |
+| D43 | 2026-12-17 | Browser tests run each phone in its own engine (iPhone in WebKit, Pixel in Chromium) and the desktop once | Halves the test time with the same coverage of engines and screens | Default |
+| D44 | 2026-12-17 | Without a given player count, suggestions assume the chosen people, but at least two | A game night has at least two players | Default |
+| D45 | 2026-12-17 | A game with a "no thanks" trait at strength 3 or more comes after all games without one; weaker ones cost points | With weighting alone, three fans outweighed one person who dislikes the trait | Michael |
+| D46 | 2026-12-17 | Anyone can see any profile's "no thanks" traits on the suggestions page | It is meant for choosing together; PINs protect editing, not viewing | Default |
+| D47 | 2026-12-18 | Show 3 suggestions by default; the number can be set per session (1 to 20) | Owner's request: fewer choices make deciding quicker | Michael |
+| D48 | 2026-12-18 | Games get tags named exactly like BGG mechanics and categories, simply present or not; players rate a short list of features (dice, cards, board, cooperative, bluffing, negotiation, words & quiz, dexterity), each standing for a group of tags | Simple to manage and imported 1:1 later; profiles stay short. Existing strengths of 3 or more became the feature's main tag (board has none and needs picking by hand) | Michael |
+| D49 | 2026-12-18 | Levels (complexity, luck, planning, little waiting, direct conflict, theme & story) stay 0–5 on games; players choose a preferred level or "don't care" instead of liking or refusing them | "No thanks" to complexity hit nearly every game; a preferred level says what the player wants. Existing answers moved over: "no thanks" became level 0, a liking became that level | Michael |
+| D50 | 2026-12-18 | A game with 4 or more above anyone's preferred level moves below the line, like a refused feature; too little only lowers that player's match | Levels replaced "no thanks" for amounts; counting "too little" as well put nearly every game below the line | Michael |
+| D51 | 2026-12-18 | The game list searches titles, tags and expansion titles (every word has to match, without accents or case) and filters by players (counting expansions), length, youngest age, complexity and features (all ticked ones required); filters live in the address | Browsing the whole collection; addresses can be bookmarked or shared | Michael (request), details by default |
+| D52 | 2026-12-18 | In a lobby, the game list shows each game's match and lets anyone suggest a game for the vote, shown in addition to the automatic ones (Michael: 3 automatic + 1 suggested = 4 options); pages only if calculating takes more than about 200 ms | Michael's request; ranking 50 games for 10 players takes milliseconds, so pages are likely unnecessary | Michael (request), details by default |
+| D53 | 2026-12-18 | Admins edit properties: names, explanations, order, tags per feature; add and delete properties (deleting takes preferences and values along); a property's kind can't change; complexity can't be deleted | Changing the kind would make stored values meaningless; the lobby's complexity limit needs complexity | Default |
+| D54 | 2026-12-18 | Anyone with a profile opens a lobby and gets a 4-letter code without I and O; whoever opened it changes the limits and closes it (after a question); if they leave or their profile is deleted, whoever has been there longest takes over, and a lobby nobody is left in closes; closed and expired lobbies are deleted when the next one opens; without a set number of players, everyone in the lobby counts, at least two; joining needs a profile until quick guests exist | Easy to read out across a table; one person steers, everyone else just joins | Default |
+| D55 | 2026-12-18 | Live updates: each lobby has a version number raised on every change; pages listen with server-sent events (checked once a second, reconnect after 5 minutes or a lost connection) and reload only the changing part; a page that comes back into view reloads it too | One server process and SQLite need no message broker; a locked phone catches up when it is unlocked | Default |
+| D56 | 2026-12-18 | Whoever opened the lobby starts the vote; the games of a round are fixed then, and limits wait until "Vote again"; a round ends when everyone in the lobby has voted, or earlier when the host ends it (needs one vote; "half" counts the votes cast); a vote sent from a page of an earlier round is refused; a round whose games were all deleted gets the next games; votes can change until then and stay hidden until the end, only who has voted shows; leaving takes the vote along; after the last round, or when no further game fits, the game with the most votes in any one round wins, ties to the better match, and without any game votes the best match of the first round | Keeps everyone on the same games, avoids following the crowd, and always ends with a game | Default |
+| D57 | 2026-12-18 | Only people in the lobby suggest games, and only games within its limits; a suggestion made during a vote joins the current round at once, games from earlier rounds can't come back; a suggestion can be taken back until the vote starts, and goes when its author leaves before then; "Vote again" clears all suggestions; the list sorts by match (or title) and keeps the search when suggesting | Owner's request (D52) with the details chosen by default: rejected games stay out, and a new vote starts fresh | Michael (request), details by default |
+| D58 | 2026-12-18 | Each lobby shows a QR code of its address (made on the server with segno, BSD licence); someone without a profile joins from the lobby page with "I have a profile" (back to the lobby afterwards) or as a guest: a name plus "I like it / don't care / no thanks" for each feature; guests are marked in the profile list, are deleted 30 days after they were made unless they keep their profile on "My preferences", and the cleanup runs at start and whenever a lobby opens | Joining in seconds at the table; the guest answers fill the same preferences a full profile has | Default |
+| D59 | 2026-12-18 | A play is logged when the host presses "We're playing it" on a lobby's result: the winning game, today's date and everyone in the lobby; once per result | The vote's result isn't always played; one press is enough at the table | Default |
+| D60 | 2026-12-18 | Everyone who played rates the play with 1 to 5 stars, right on the result screen or later under "My plays"; a new rating replaces the old one | Quick at the table, and possible the next day | Default |
+| D61 | 2026-12-18 | A player's average stars for a game make up 30% of their match with it; a game played by someone in the group in the last 14 days costs up to 0.1 of the group score, in proportion to how many played it, and is marked "Played recently by …" | Liked games come back, but not every week; the match percentage still says how well a game suits the group | Default |
+| D62 | 2026-12-18 | The app backs up its own database: an hourly check writes one copy a day to `backups/` with SQLite's backup API and keeps 14 | Works the same in any deployment, needs no cron job on the host, and the copy is consistent while the app runs | Default |
+| D63 | 2026-12-18 | In the homelab, the container runs as the user that owns the data folder instead of the image's 10001; the admin password is generated by the deployment and handed over as a file; the proxy's network is trusted for forwarded headers | Matches the other services there; a fresh bind mount belongs to that user | Default |
+| D64 | 2026-12-18 | The server reaches the guest network over Wi-Fi (a USB adapter), keeping its connection to the home network | No cable to run; the home network keeps working as before | Michael |
+| D65 | 2026-12-18 | Guests find the app through a public DNS record pointing to the server's private guest address; IPv4 only | Guest phones don't use the home DNS server; an IPv6 address there would follow the provider's prefix and go stale | Michael (DNS record), Default (IPv4 only) |
+| D66 | 2026-12-18 | (Replaced by D67) A guest entry point on the main reverse proxy | | Default |
+| D67 | 2026-12-18 | Guests go through a second reverse proxy that only listens on the guest address, is only connected to a separate container network, and only serves containers marked for guests | A network boundary instead of configuration; the main proxy stays unchanged, and another guest service only needs the network and the mark | Michael |
+
+## Open questions
+
+None at the moment.
+
+## Risks
+
+| Risk | Effect | Response |
+|---|---|---|
+| BGG token is delayed or refused | No BGG covers or fallback data | Own photos, BGDB and manual entry still work |
+| Barcode coverage has gaps; the Catan code in BGDB's own docs was not found | Some scans find nothing | Fall back to title search and save the match |
+| BGDB's weekly limit | Low: the collection has about 50 games, which fits in one week with a free token | Store imported data |
+| Estimated trait scores are wrong | Poor recommendations | Admin can correct them |
+| Guest network set up incorrectly | Guests reach private services, also by routing through the server | Firewall by interface, block by default, and test from a guest phone before use, including a route through the server to the home address |
+| Traefik buffers the live updates, or several open tabs use up the browser's connections per host | Lobby pages stop updating | Check in phase 5; HTTP/2 avoids the connection limit |
+| The QR code holds the address the server sees; behind Traefik it could say http or an internal host | Phones open a wrong address | Phase 5: run uvicorn with proxy headers from Traefik and scan the code from a phone |
+
+## Progress log
+
+Newest first.
+
+### 2026-12-18
+
+- Guest Wi-Fi set up: the server is on the guest network with its firewall, a separate guest reverse proxy is deployed (D67), and the public DNS record is in place. Released `v0.1.0`; the image is public on GHCR.
+- History reset to a single commit before making the repository public (it described the homelab in detail).
+
+- Guest Wi-Fi plan changed: Wi-Fi instead of a cable, a public DNS record (D64–D66). Q2 and Q3 answered by D60 and D61.
+- No unauthenticated access to BGG: the XML API answers 401 without a token (tested with one request).
+- Merged the ranking (PR #4), suggestion polish and sample data (PR #5), and BGG-style tags with preferred levels
+  (PR #6).
+- Merged search and filters for the game list (PR #7); planned the game list inside a lobby (D52).
+- Built editing of properties and tags in the admin area.
+- Lobby, part 1: open, join by code or list, leave, change limits, close, expiry; suggestions follow the members live
+  on every phone (D54, D55).
+- Voting in rounds with a result on every phone (D56).
+- Suggesting games from the whole collection inside a lobby, in addition to the automatic ones (D52, D57); loading
+  games got much faster (an expansion lookup was quadratic).
+- Joining by QR code, quick guests and guest cleanup (D58).
+- History and ratings: plays from lobby results, stars, "My plays", and their effect on the ranking (D59–D61).
+
+### 2026-12-17
+
+- Merged the project setup (PR #1) and profiles (PR #2).
+- Merged the admin area and manual game catalog (PR #3).
+- Built profiles, PINs, preferences and the German/English interface.
+- Added the rules from BGG's API terms.
+- Agreed on scope and main decisions.
+- Compared data sources and tested BGDB search, game details and barcode lookup.
+- Created this file and the private GitHub repo.
+- Built the project setup: app skeleton, devcontainer, tests and workflows.

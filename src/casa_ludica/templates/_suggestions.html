@@ -1,0 +1,24 @@
+{# The ranked list; needs the values from suggest.suggestion_context #}
+{% if suggestions %}<p class="hint">{{ t('ranking_hint') }}</p>{% endif %}
+<h2>{{ t('suggestions_for_one') if limits.players == 1 else t('suggestions_for', count=limits.players) }}</h2>
+{% if limits.players < players|length %}<p class="warning">{{ t('fewer_seats', count=players|length) }}</p>{% endif %}
+{% if not suggestions %}
+<p>{{ t('no_suggestions') }}</p>
+{% else %}
+{% if suggestions[0].strongly_disliked %}<p class="line-label">{{ t('below_line') }}</p>{% endif %}
+<ol class="suggestions">
+  {% for s in suggestions %}
+  {% set first_below = s.strongly_disliked and (loop.first or not loop.previtem.strongly_disliked) %}
+  {% if first_below and not loop.first %}
+</ol>
+<p class="line-label">{{ t('below_line') }}</p>
+<ol class="suggestions" start="{{ loop.index }}">
+  {% endif %}
+  <li{% if s.strongly_disliked %} class="disliked"{% endif %}>
+    {% include "_suggestion_body.html" %}
+  </li>
+  {% endfor %}
+</ol>
+{% set more = total - suggestions|length %}
+{% if more == 1 %}<p class="hint">{{ t('more_games_one') }}</p>{% elif more %}<p class="hint">{{ t('more_games', count=more) }}</p>{% endif %}
+{% endif %}

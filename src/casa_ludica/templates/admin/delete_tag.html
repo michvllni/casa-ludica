@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ t('delete') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('delete_tag', name=tag.name) }}</h1>
+<p>{{ t('tag_delete_help', count=tag.games) }}</p>
+<p>{{ t('cannot_undo') }}</p>
+<form class="actions" method="post" action="/admin/tags/{{ tag.id }}/delete">
+  <button class="danger">{{ t('delete') }}</button>
+  <a href="/admin/tags">{{ t('cancel') }}</a>
+</form>
+{% endblock %}

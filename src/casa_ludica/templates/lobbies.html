@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ t('lobbies') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('lobbies') }}</h1>
+{% if request.query_params.get('missing') %}<p class="message error" role="alert">{{ t('lobby_missing') }}</p>{% endif %}
+<form class="join-code" method="get" action="/lobbies/join">
+  <label>{{ t('lobby_code') }}
+    <input name="code" required maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+  </label>
+  <button>{{ t('join') }}</button>
+</form>
+{% if lobbies %}
+<h2>{{ t('open_lobbies') }}</h2>
+<ul class="lobby-list">
+  {% for lobby in lobbies %}
+  <li><a class="choice" href="/lobbies/{{ lobby.code }}"><strong>{{ lobby.code }}</strong>
+    <small>{% if lobby.host %}{{ t('lobby_host', name=lobby.host) }} · {% endif %}{{ t('lobby_members_one') if lobby.members == 1 else t('lobby_members', count=lobby.members) }}</small></a></li>
+  {% endfor %}
+</ul>
+{% else %}<p class="hint">{{ t('no_lobbies') }}</p>{% endif %}
+<h2>{{ t('open_lobby') }}</h2>
+{% if profile %}
+<form class="stack wide" method="post" action="/lobbies">
+  {% with values={'players': none, 'max_minutes': none, 'youngest': none, 'max_complexity': none, 'suggestion_count': default_count} %}{% include "_lobby_settings.html" %}{% endwith %}
+  <div class="actions"><button>{{ t('open_lobby') }}</button></div>
+</form>
+{% else %}
+<p>{{ t('lobby_needs_profile') }} <a href="/">{{ t('choose_profile_link') }}</a></p>
+{% endif %}
+{% endblock %}

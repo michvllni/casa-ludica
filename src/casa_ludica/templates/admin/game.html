@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% set heading = game.title if game else t('add_game') %}
+{% block title %}{{ heading }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<form data-sliders{% if error %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" method="post" enctype="multipart/form-data" action="/admin/games{% if game %}/{{ game.id }}{% endif %}">
+  <div class="stack wide">
+    <label>{{ t('game_title') }}
+      <input name="title" value="{{ values.title }}" required maxlength="120" autocomplete="off">
+    </label>
+    <div class="pairs">
+      {% for field, (lowest, highest) in limits.items() %}
+      <label>{{ t(field) }}
+        <input name="{{ field }}" type="number" inputmode="numeric" min="{{ lowest }}" max="{{ highest }}" value="{{ values[field] }}"{% if field != 'min_age' %} required{% endif %}>
+      </label>
+      {% endfor %}
+    </div>
+    {% if bases %}
+    <label>{{ t('base_game') }}
+      <select name="base_game_id">
+        <option value="">{{ t('no_base_game') }}</option>
+        {% for base in bases %}<option value="{{ base.id }}"{% if values.base_game_id == base.id|string %} selected{% endif %}>{{ base.title }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {% if game and game.cover %}
+    <img class="cover" src="/covers/{{ game.cover }}" alt="">
+    <label class="check"><input type="checkbox" name="remove_photo" value="1"> {{ t('remove_photo') }}</label>
+    {% endif %}
+    <label>{{ t('new_photo') if game and game.cover else t('photo') }}
+      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-too-large="{{ t('photo_too_large') }}">
+    </label>
+    {% if photo_again %}<p class="field-error" role="alert">{{ t('error_photo_again') }}</p>{% endif %}
+    {% for field in ('description_de', 'description_en') %}
+    <label>{{ t(field) }}
+      <textarea name="{{ field }}" rows="4" maxlength="5000" lang="{{ field[-2:] }}">{{ values[field] }}</textarea>
+    </label>
+    {% endfor %}
+  </div>
+  <h2>{{ t('tags') }}</h2>
+  <p>{{ t('tags_help') }}</p>
+  {% macro tag_box(tag) %}<label><input type="checkbox" name="tag" value="{{ tag.id }}"{% if tag.id in chosen_tags %} checked{% endif %}><span>{{ tag.name }}</span></label>{% endmacro %}
+  {% for trait, tags in tag_groups if tags %}
+  <fieldset class="tag-choice">
+    <legend>{{ trait['name_' + language] }}</legend>
+    <div class="segments">{% for tag in tags %}{{ tag_box(tag) }}{% endfor %}</div>
+  </fieldset>
+  {% endfor %}
+  {% if other_tags %}
+  <fieldset class="tag-choice">
+    <legend>{{ t('other_tags') }}</legend>
+    <div class="segments">{% for tag in other_tags %}{{ tag_box(tag) }}{% endfor %}</div>
+  </fieldset>
+  {% endif %}
+  <label class="stack wide">{{ t('new_tags') }}
+    <textarea name="new_tags" rows="2" maxlength="1300" autocomplete="off" placeholder="Worker Placement&#10;Deck, Bag, and Pool Building">{{ new_tags }}</textarea>
+  </label>
+  <h2>{{ t('levels') }}</h2>
+  <p>{{ t('strengths_help') }}</p>
+  {% for trait in traits if trait.kind == 'level' %}
+  {% set strength = strengths.get(trait.id, 0) %}
+  {% set value = number(strength) if strength else t('not_at_all') %}
+  <fieldset aria-describedby="about-{{ trait.id }}">
+    <legend>{{ trait['name_' + language] }}</legend>
+    <p class="hint" id="about-{{ trait.id }}">{{ trait['description_' + language] }}</p>
+    <div class="rating" data-zero="{{ t('not_at_all') }}">
+      <input type="range" name="trait-{{ trait.id }}" min="0" max="5" step="0.5" value="{{ strength }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ value }}">
+      <span class="value" aria-hidden="true">{{ value }}</span>
+    </div>
+  </fieldset>
+  {% endfor %}
+  <div class="actions save-bar">
+    <button>{{ t('save') }}</button>
+    {% if game %}<a class="button danger" href="/admin/games/{{ game.id }}/delete">{{ t('delete') }}</a>{% endif %}
+    <a href="/games{% if game %}/{{ game.id }}{% endif %}">{{ t('back') }}</a>
+  </div>
+</form>
+<script src="/static/sliders.js" type="module"></script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros.html" import game_list %}
+{% block title %}{{ t('delete') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('delete_game', title=game.title) }}</h1>
+{% if expansions %}
+<p>{{ t('has_expansions') }}</p>
+{{ game_list(expansions, t) }}
+<p><a href="/admin/games/{{ game.id }}">{{ t('back') }}</a></p>
+{% else %}
+<p>{{ t('cannot_undo') }}</p>
+<form class="actions" method="post" action="/admin/games/{{ game.id }}/delete">
+  <button class="danger">{{ t('delete') }}</button>
+  <a href="/admin/games/{{ game.id }}">{{ t('cancel') }}</a>
+</form>
+{% endif %}
+{% endblock %}

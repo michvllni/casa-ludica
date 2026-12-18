@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Lint, unit and browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the devcontainer
+        run: npx --yes @devcontainers/cli@0.93.0 up --workspace-folder .
+      - name: Run all checks
+        run: npx --yes @devcontainers/cli@0.93.0 exec --workspace-folder . scripts/check
+      - name: Keep screenshots and traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  image:
+    name: Production image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t casa-ludica:ci .
+      - run: scripts/smoke-image casa-ludica:ci
