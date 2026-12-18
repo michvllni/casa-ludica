@@ -43,7 +43,7 @@
     <div class="cover-editor" data-cover-editor data-size="{{ t('crop_size') }}" hidden>
       <p class="hint">{{ t('crop_hint') }}</p>
       <div class="stage">
-        <canvas></canvas>
+        <div class="picture"><canvas></canvas><div class="shade"></div></div>
         <div class="frame" tabindex="0" role="group" aria-label="{{ t('crop_area') }}">
           {% for corner in ('nw', 'ne', 'sw', 'se') %}<span class="corner {{ corner }}" data-corner="{{ corner }}" tabindex="0" role="button" aria-label="{{ t('corner_' + corner) }}"></span>{% endfor %}
         </div>

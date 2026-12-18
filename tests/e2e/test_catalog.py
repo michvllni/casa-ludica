@@ -120,55 +120,60 @@ def halves():
 
 
 def cover_facts(page):
-    """Size of the saved cover and the colour in its middle."""
+    """Size of the saved cover and the colours near three of its corners."""
     return page.locator("img.cover").evaluate(
         """async image => {
             await image.decode();
-            const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+            const [width, height] = [image.naturalWidth, image.naturalHeight];
+            const canvas = new OffscreenCanvas(width, height);
             const context = canvas.getContext("2d");
             context.drawImage(image, 0, 0);
-            const [width, height] = [image.naturalWidth, image.naturalHeight];
-            const [r, , b] = context.getImageData(width / 2, height / 2, 1, 1).data;
-            const colour = r > 150 && b < 100 ? "red" : b > 150 && r < 100 ? "blue" : "other";
-            return [width, height, colour];
+            const colour = (x, y) => {
+                const [r, , b] = context.getImageData(width * x, height * y, 1, 1).data;
+                return r > 150 && b < 100 ? "red" : b > 150 && r < 100 ? "blue" : "other";
+            };
+            return [width, height, colour(0.1, 0.1), colour(0.9, 0.1), colour(0.9, 0.9)];
         }"""
     )
 
 
-def test_admin_crops_and_turns_the_photo(page: Page, unique):
-    log_in(page)
+def new_game_with_photo(page, title):
     page.goto("/admin/games/new")
-    page.get_by_label("Title").fill(unique)
+    page.get_by_label("Title").fill(title)
     for label, value in (("Players, at least", "2"), ("Players, at most", "4")):
         page.get_by_label(label).fill(value)
     for label, value in (("Minutes, at least", "20"), ("Minutes, at most", "30")):
         page.get_by_label(label).fill(value)
     page.get_by_label("Photo of the box").set_input_files(halves())
     expect(page.get_by_text("Cropped to 100 % × 100 %")).to_be_visible()
+
+
+def test_admin_crops_and_turns_the_photo(page: Page, unique):
+    log_in(page)
+    new_game_with_photo(page, unique)
     page.check_width()
-    # Turned right, the red left half is on top; then keep only the top half
+    # Turned right, the red left half is on top (600 × 900); then cut a fifth off the bottom
     page.get_by_role("button", name="Turn right").click()
     page.get_by_role("button", name="Bottom right corner").focus()
-    for _ in range(5):
-        page.keyboard.press("Shift+ArrowUp")
-    expect(page.get_by_text("Cropped to 100 % × 50 %")).to_be_visible()
+    page.keyboard.press("Shift+ArrowUp")
+    page.keyboard.press("Shift+ArrowUp")
+    expect(page.get_by_text("Cropped to 100 % × 80 %")).to_be_visible()
     page.get_by_role("button", name="Save").click()
     expect(page).to_have_url(GAME_PAGE)
-    assert cover_facts(page) == [600, 450, "red"]
+    assert cover_facts(page) == [600, 720, "red", "red", "blue"]
 
-    # A saved cover can be edited again: turned left it stands upright
+    # A saved cover can be edited again: turned left, red is on the left, blue on the right
     page.get_by_role("link", name="Edit").click()
     page.get_by_role("button", name="Crop or turn the photo").click()
     page.get_by_role("button", name="Turn left").click()
     page.get_by_role("button", name="Save").click()
     expect(page).to_have_url(GAME_PAGE)
-    assert cover_facts(page) == [450, 600, "red"]
+    assert cover_facts(page) == [720, 600, "red", "blue", "blue"]
 
 
 def test_dragging_the_frame_crops(page: Page, unique):
     log_in(page)
-    page.goto("/admin/games/new")
-    page.get_by_label("Photo of the box").set_input_files(halves())
+    new_game_with_photo(page, unique)
     page.locator(".cover-editor").scroll_into_view_if_needed()
     corner = page.get_by_role("button", name="Top left corner").bounding_box()
     picture = page.locator(".cover-editor canvas").bounding_box()
@@ -180,3 +185,28 @@ def test_dragging_the_frame_crops(page: Page, unique):
     expect(page.get_by_text("Cropped to 50 % × 100 %")).to_be_visible()
     page.get_by_role("button", name="Undo cropping and turning").click()
     expect(page.get_by_text("Cropped to 100 % × 100 %")).to_be_visible()
+    # Drag the corner again, then move the whole frame back to the left: the red half stays
+    page.mouse.move(*start)
+    page.mouse.down()
+    page.mouse.move(start[0] + picture["width"] / 2, start[1], steps=5)
+    page.mouse.up()
+    middle = (picture["x"] + picture["width"] * 0.75, picture["y"] + picture["height"] / 2)
+    page.mouse.move(*middle)
+    page.mouse.down()
+    page.mouse.move(middle[0] - picture["width"] / 2, middle[1], steps=5)
+    page.mouse.up()
+    page.get_by_role("button", name="Save").click()
+    expect(page).to_have_url(GAME_PAGE)
+    width, height, *colours = cover_facts(page)
+    # A mouse drag lands on whole pixels, so the cut can be a pixel off
+    assert abs(width - 450) <= 2 and height == 600 and colours == ["red", "red", "red"]
+
+
+def test_a_double_tap_on_save_saves_once(page: Page, unique):
+    log_in(page)
+    new_game_with_photo(page, unique)
+    page.get_by_role("button", name="Turn right").click()
+    page.get_by_role("button", name="Save").dblclick()
+    expect(page).to_have_url(GAME_PAGE)
+    page.goto("/games")
+    expect(page.get_by_role("link", name=unique)).to_have_count(1)

@@ -4,18 +4,21 @@ const editor = document.querySelector("[data-cover-editor]");
 const form = editor?.closest("form");
 const photo = form?.querySelector("input[name=photo]");
 const MAX_SIDE = 2000; // the server scales covers down further
+const MAX_FILE = 24 * 1024 * 1024; // larger photos are refused before sending, so not worth opening
 const MIN_SIZE = 0.1; // the crop frame can't get smaller than a tenth of the picture
 const STEP = 0.02;
 
 if (editor && photo) {
   const canvas = editor.querySelector("canvas");
   const frame = editor.querySelector(".frame");
+  const shade = editor.querySelector(".shade");
   const status = editor.querySelector("[role=status]");
   let source = null; // the picture as loaded, already upright from its camera data
   let turn = 0; // quarter turns clockwise
   let crop = { x: 0, y: 0, w: 1, h: 1 }; // part of the turned picture, as fractions
   let edited = false;
-  let sending = false;
+  let busy = false; // the edited picture is being made, or the form is on its way with it
+  let release = false; // lets our own submit through
 
   const turnedSize = (width, height) => (turn % 2 ? [height, width] : [width, height]);
 
@@ -39,25 +42,32 @@ if (editor && photo) {
     canvas.height = Math.round(height * scale);
     draw(canvas, scale, { x: 0, y: 0 });
     place();
+    announce();
     editor.hidden = false;
   }
 
   function place() {
-    frame.style.left = `${crop.x * 100}%`;
-    frame.style.top = `${crop.y * 100}%`;
-    frame.style.width = `${crop.w * 100}%`;
-    frame.style.height = `${crop.h * 100}%`;
+    for (const element of [frame, shade]) {
+      element.style.left = `${crop.x * 100}%`;
+      element.style.top = `${crop.y * 100}%`;
+      element.style.width = `${crop.w * 100}%`;
+      element.style.height = `${crop.h * 100}%`;
+    }
+  }
+
+  function announce() {
     status.textContent = editor.dataset.size
       .replace("{width}", Math.round(crop.w * 100))
       .replace("{height}", Math.round(crop.h * 100));
   }
 
   function changed() {
+    announce();
     edited = turn !== 0 || crop.x > 0 || crop.y > 0 || crop.w < 1 || crop.h < 1;
     form.dispatchEvent(new Event("input")); // counts as an unsaved change
   }
 
-  async function load(url) {
+  async function load(url, temporary) {
     const image = new Image();
     image.src = url;
     try {
@@ -65,6 +75,8 @@ if (editor && photo) {
     } catch {
       editor.hidden = true;
       return;
+    } finally {
+      if (temporary) URL.revokeObjectURL(url); // the decoded picture stays in the image
     }
     source = image;
     turn = 0;
@@ -74,8 +86,9 @@ if (editor && photo) {
   }
 
   photo.addEventListener("change", () => {
-    if (photo.files.length && !sending) load(URL.createObjectURL(photo.files[0]));
-    else if (!photo.files.length) editor.hidden = true;
+    const file = photo.files[0];
+    if (file && file.size <= MAX_FILE) load(URL.createObjectURL(file), true);
+    else editor.hidden = true;
   });
   const editCover = form.querySelector("[data-edit-cover]");
   if (editCover) editCover.hidden = false;
@@ -130,6 +143,7 @@ if (editor && photo) {
   }
 
   frame.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
     const corner = event.target.dataset.corner;
     const box = canvas.getBoundingClientRect();
     let last = [event.clientX, event.clientY];
@@ -138,13 +152,13 @@ if (editor && photo) {
       adjust(corner, (moved.clientX - last[0]) / box.width, (moved.clientY - last[1]) / box.height);
       last = [moved.clientX, moved.clientY];
     };
+    // Ends with the touch or click, also when it is cancelled
     const stop = () => {
       frame.removeEventListener("pointermove", move);
       changed();
     };
     frame.addEventListener("pointermove", move);
-    frame.addEventListener("pointerup", stop, { once: true });
-    frame.addEventListener("pointercancel", stop, { once: true });
+    frame.addEventListener("lostpointercapture", stop, { once: true });
     event.preventDefault();
   });
 
@@ -160,9 +174,22 @@ if (editor && photo) {
   });
 
   // Saving: the edited picture replaces the chosen file, then the form is sent as usual
+  addEventListener("pageshow", () => {
+    busy = false;
+    release = false;
+  });
   form.addEventListener("submit", (event) => {
-    if (sending || !edited || !source || !form.checkValidity()) return;
+    if (release) {
+      release = false; // the form now leaves with the edited picture
+      return;
+    }
+    if (busy) {
+      event.preventDefault(); // another tap on Save: the first one is still being handled
+      return;
+    }
+    if (!edited || !source || !form.checkValidity()) return;
     event.preventDefault();
+    busy = true;
     const [width, height] = turnedSize(source.naturalWidth, source.naturalHeight);
     const area = { x: crop.x * width, y: crop.y * height, w: crop.w * width, h: crop.h * height };
     const scale = Math.min(1, MAX_SIDE / Math.max(area.w, area.h));
@@ -171,11 +198,14 @@ if (editor && photo) {
     result.height = Math.max(1, Math.round(area.h * scale));
     draw(result, scale, area);
     result.toBlob((blob) => {
-      const files = new DataTransfer();
-      files.items.add(new File([blob], "cover.jpg", { type: "image/jpeg" }));
-      photo.files = files.files;
-      photo.setCustomValidity("");
-      sending = true;
+      // Without a picture (the browser ran out of memory), the photo is sent as it was chosen
+      if (blob) {
+        const files = new DataTransfer();
+        files.items.add(new File([blob], "cover.jpg", { type: "image/jpeg" }));
+        photo.files = files.files;
+        photo.setCustomValidity("");
+      }
+      release = true;
       form.requestSubmit(event.submitter);
     }, "image/jpeg", 0.92);
   });
