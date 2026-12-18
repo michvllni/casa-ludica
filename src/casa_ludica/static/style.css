@@ -381,3 +381,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 .bgg-text { white-space: pre-line; }
 .bgg { margin-top: 2rem; }
 .credit .powered { font-weight: 600; white-space: nowrap; }
+
+/* A new API key, shown once; long enough to need breaking */
+.api-key {
+  overflow-wrap: anywhere;
+  user-select: all;
+}

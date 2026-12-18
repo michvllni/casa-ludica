@@ -6,12 +6,15 @@ import secrets
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from casa_ludica import (
     admin,
+    api,
     api_tokens,
     backups,
     bgdb,
@@ -76,11 +79,24 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         dependencies=[Depends(refuse_other_sites)],
         lifespan=backups.lifespan(database),
     )
+
+    @app.middleware("http")
+    async def limit_api_bodies(request: Request, call_next: Any) -> Response:
+        """FastAPI reads a JSON body before checking the key, so its size is checked first."""
+        if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD"):
+            length = request.headers.get("content-length", "")
+            if not length.isdecimal():
+                return JSONResponse({"detail": "Content-Length is needed"}, status_code=411)
+            if int(length) > api.MAX_BODY:
+                return JSONResponse({"detail": "The request is too large"}, status_code=413)
+        return await call_next(request)
+
     app.state.database = database
     app.state.covers = covers
     app.state.pin_limiter = RateLimiter()
     app.state.admin_limiter = RateLimiter()
     app.state.admin_total_limiter = RateLimiter(attempts=50)
+    app.state.api_limiter = RateLimiter(attempts=20)
     app.state.admin_password = _configured_admin_password()
     app.state.server_tokens = {"bgdb": bgdb.configured_token(), "bgg": bgg.configured_token()}
     app.state.bgdb = bgdb.Client(os.environ.get("CASA_LUDICA_BGDB_URL") or bgdb.API)
@@ -96,6 +112,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         _announce_setup(database, app.state.setup_code)
     app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
     app.mount("/covers", StaticFiles(directory=covers), name="covers")
+    app.include_router(api.router)
     app.include_router(profiles.router)
     app.include_router(games.router)
     app.include_router(suggest.router)

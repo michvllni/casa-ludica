@@ -61,6 +61,8 @@ def test_guessing_from_many_addresses_is_limited(app, admin_password):
         ("POST", "/admin/password"),
         ("GET", "/admin/tokens"),
         ("POST", "/admin/tokens/1"),
+        ("POST", "/admin/api-access"),
+        ("POST", "/admin/api-access/revoke"),
     ],
 )
 def test_admin_pages_need_a_login(device, method, path):

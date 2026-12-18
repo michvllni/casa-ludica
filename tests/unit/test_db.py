@@ -241,3 +241,68 @@ def test_features_and_levels_migration(tmp_path):
     assert [tuple(row) for row in preferences] == [("cards", 0, 1), ("dice", 3, 0)]
     assert tags == ["Dice Rolling"]
     assert strengths == {"complexity": 2.5}
+
+
+def test_conflict_and_theme_become_features(tmp_path):
+    before = tmp_path / "before"
+    before.mkdir()
+    for file in db.MIGRATIONS_DIR.glob("00*.sql"):
+        if int(file.name[:4]) <= 18:
+            (before / file.name).write_text(file.read_text())
+    path = tmp_path / "test.db"
+    db.migrate(path, before)
+    connection = db.connect(path)
+    traits = dict(connection.execute("SELECT slug, id FROM traits"))
+    connection.execute("INSERT INTO profiles (id, name, name_key) VALUES (1, 'Bo', 'bo')")
+    connection.execute("INSERT INTO profiles (id, name, name_key) VALUES (2, 'Clara', 'clara')")
+    connection.executemany(
+        "INSERT INTO level_preferences VALUES (?, ?, ?)",
+        [
+            (1, traits["conflict"], 4),
+            (1, traits["theme"], 2.5),
+            (2, traits["conflict"], 0),
+            (2, traits["luck"], 1),
+        ],
+    )
+    connection.executemany(
+        "INSERT INTO games (id, title, min_players, max_players, min_minutes, max_minutes)"
+        " VALUES (?, ?, 2, 4, 30, 60)",
+        [(1, "Coup"), (2, "Calm")],
+    )
+    connection.executemany(
+        "INSERT INTO game_traits VALUES (?, ?, ?)",
+        [
+            (1, traits["conflict"], 4),
+            (1, traits["theme"], 3),
+            (2, traits["conflict"], 1),
+            (2, traits["luck"], 2),
+        ],
+    )
+    connection.commit()
+    connection.close()
+
+    db.migrate(path)
+    connection = db.connect(path)
+    kinds = dict(connection.execute("SELECT slug, kind FROM traits"))
+    assert kinds["conflict"] == kinds["theme"] == "feature"
+    assert kinds["communication"] == "level"
+    preferences = connection.execute(
+        "SELECT profile_id, slug, score, no_thanks FROM preferences"
+        " JOIN traits ON traits.id = trait_id ORDER BY profile_id, slug"
+    ).fetchall()
+    assert [tuple(row) for row in preferences] == [
+        (1, "conflict", 4, 0),
+        (1, "theme", 2.5, 0),
+        (2, "conflict", 0, 1),
+    ]
+    levels = connection.execute(
+        "SELECT profile_id, slug FROM level_preferences JOIN traits ON traits.id = trait_id"
+    ).fetchall()
+    assert [tuple(row) for row in levels] == [(2, "luck")]
+    tags = connection.execute(
+        "SELECT game_id, name FROM game_tags JOIN tags ON tags.id = tag_id ORDER BY game_id, name"
+    ).fetchall()
+    assert [tuple(row) for row in tags] == [(1, "Take That"), (1, "Thematic")]
+    left = connection.execute("SELECT game_id, trait_id FROM game_traits").fetchall()
+    assert [tuple(row) for row in left] == [(2, traits["luck"])]
+    connection.close()

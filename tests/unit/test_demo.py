@@ -19,7 +19,7 @@ def test_with_demo_players_most_games_stay_above_the_line(tmp_path, app, device)
     page = device().get("/suggest?p=2&p=3&p=4&p=5&sent=1&count=20").text
     above = page.split("Below the line")[0] if "Below the line" in page else page
     assert above.count('<a href="/games/') >= 10
-    assert "Clara: Too much" in page or "Clara: too much" in page
+    assert "Clara: No thanks" in page  # she doesn't want direct conflict
 
 
 def test_demo_games_have_board_tags(tmp_path, app, device):

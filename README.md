@@ -60,6 +60,31 @@ works at once, without a restart, and wins over the variables above; removing it
 variable's key back. Saved keys are stored in the database (and so in its backups) and are never
 shown again.
 
+### API for scripts
+
+Under "API keys", the admin can create one key for scripts (shown once, only its hash is kept).
+With it, `/api/v1` reads and feeds the catalog:
+
+| Request | What it does |
+|---|---|
+| `GET /api/v1/levels` | The levels a game can have (slug, names, meaning) |
+| `GET /api/v1/games`, `GET /api/v1/games/{id}` | Games with their levels and tags |
+| `GET /api/v1/bgdb/search?q=…` | Games on BGDB, and which are in the collection already |
+| `POST /api/v1/games` | Adds a game: from `bgdb_id`, or from title, players and minutes. Fields given win over BGDB's |
+| `PATCH /api/v1/games/{id}` | Changes only the fields given. `levels` merges (`null` removes one); `tags` replaces |
+
+Levels are 0 to 5 in steps of 0.5. Wrong values are refused with 422 and change nothing. Leaving
+out `tags` (or sending `null`) keeps a game's tags; `[]` removes them all. Tag names are matched
+regardless of upper or lower case. Requests may be up to 64 KB.
+
+```sh
+curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -X PATCH https://ludica.example/api/v1/games/12 \
+  -d '{"levels": {"luck": 3, "planning": 3.5, "communication": 1}}'
+```
+
+Twenty wrong keys within five minutes from one address get 429 for a while.
+
 ### Admin password
 
 With one of the two variables above, that password always applies. Without them, open `/admin` after the first start and

@@ -68,13 +68,16 @@ def test_slider_moves_in_half_steps_and_clears_no_thanks(page: Page, unique):
 def test_preferences_fit_the_screen_in_german(page: Page, unique):
     create_profile(page, unique)
     page.get_by_role("button", name="Deutsch").click()
-    conflict = page.get_by_role("group", name="Direkte Konfrontation")
-    expect(conflict).to_be_visible()
-    expect(conflict).to_have_accessible_description(
-        "Wie oft man andere angreift oder ihnen etwas wegnimmt."
+    talk = page.get_by_role("group", name="Kommunikation")
+    expect(talk).to_be_visible()
+    expect(talk).to_have_accessible_description(
+        "Wie viel man miteinander redet, erklärt, verhandelt oder sich abspricht."
     )
-    conflict.get_by_role("slider").fill("2.5")
-    expect(conflict.get_by_text("2,5")).to_be_visible()
+    talk.get_by_role("slider").fill("2.5")
+    expect(talk.get_by_text("2,5")).to_be_visible()
+    # Direct conflict is a feature now (D85), with "no thanks"
+    conflict = page.get_by_role("group", name="Direkte Konfrontation")
+    expect(conflict.get_by_label("Nein danke")).to_be_visible()
     page.check_width()
 
 
