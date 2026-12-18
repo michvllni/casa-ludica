@@ -35,6 +35,16 @@ for (const rating of ratings) {
     if (checkbox) checkbox.checked = false;
     update(rating);
   });
+  // Keys and clicks that leave the value as it is (Home at 0, a tap on the 0 end) also count
+  const choose = () => {
+    if (checkbox?.checked) {
+      checkbox.checked = false;
+      update(rating);
+    }
+  };
+  const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"];
+  slider.addEventListener("keydown", (event) => keys.includes(event.key) && choose());
+  slider.addEventListener("pointerup", choose);
   checkbox?.addEventListener("change", () => update(rating));
 }
 // Also runs when the browser restores the page with earlier input

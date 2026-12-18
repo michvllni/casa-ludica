@@ -94,14 +94,16 @@
   <h2>{{ t('levels') }}</h2>
   <p>{{ t('strengths_help') }}</p>
   {% for trait in traits if trait.kind == 'level' %}
+  {% set rated = trait.id in strengths %}
   {% set strength = strengths.get(trait.id, 0) %}
-  {% set value = number(strength) if strength else t('not_at_all') %}
+  {% set value = (number(strength) if strength else t('not_at_all')) if rated else t('not_rated') %}
   <fieldset aria-describedby="about-{{ trait.id }}">
     <legend>{{ trait['name_' + language] }}</legend>
     <p class="hint" id="about-{{ trait.id }}">{{ trait['description_' + language] }}</p>
-    <div class="rating" data-zero="{{ t('not_at_all') }}">
+    <div class="rating" data-zero="{{ t('not_at_all') }}" data-checked="{{ t('not_rated') }}">
       <input type="range" name="trait-{{ trait.id }}" min="0" max="5" step="0.5" value="{{ strength }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ value }}">
-      <span class="value" aria-hidden="true">{{ value }}</span>
+      <span class="value" aria-hidden="true">{{ value if rated else '–' }}</span>
+      <label class="no-thanks"><input type="checkbox" name="unrated-{{ trait.id }}" value="1"{% if not rated %} checked{% endif %}><span>{{ t('not_rated') }}</span></label>
     </div>
   </fieldset>
   {% endfor %}

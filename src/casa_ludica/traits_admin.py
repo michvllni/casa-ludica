@@ -215,7 +215,8 @@ def _usage(database: sqlite3.Connection, trait_id: int) -> dict[str, int]:
             " SELECT profile_id FROM preferences WHERE trait_id = ? AND (score > 0 OR no_thanks)"
             " UNION ALL SELECT profile_id FROM level_preferences WHERE trait_id = ?1)"
         ),
-        "games": count("SELECT count(*) FROM game_traits WHERE trait_id = ? AND strength > 0"),
+        # A level rated 0 ("not at all") is a rating too; features have no rows here (D48)
+        "games": count("SELECT count(*) FROM game_traits WHERE trait_id = ?"),
         # Features live on games through tags, which stay when the feature goes
         "tagged": count(
             "SELECT count(DISTINCT game_id) FROM game_tags"

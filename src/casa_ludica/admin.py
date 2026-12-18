@@ -377,9 +377,14 @@ def _save_game(
     category_text = text(form, "category_tags")
     categories = _tag_names(category_text) or ()
     strengths = {}
+    unrated = set()  # levels to remove: "not rated" ticked (D86)
     for trait in games.all_traits(database):
         strength = text(form, f"trait-{trait['id']}")
-        if trait["kind"] == "level" and SCORE.fullmatch(strength):
+        if trait["kind"] != "level" or not SCORE.fullmatch(strength):
+            continue
+        if text(form, f"unrated-{trait['id']}"):
+            unrated.add(trait["id"])
+        else:
             strengths[trait["id"]] = float(strength)
     chosen_tags = {
         int(v) for v in form.getlist("tag") if isinstance(v, str) and v.isdecimal() and len(v) < 19
@@ -462,6 +467,10 @@ def _save_game(
                 chosen_tags,
                 new_tags,
                 category_tags=set(categories) & set(new_tags),
+            )
+            database.executemany(
+                "DELETE FROM game_traits WHERE game_id = ? AND trait_id = ?",
+                [(game_id, trait_id) for trait_id in unrated],
             )
             if ean:  # a barcode already saved for another game stays with that one
                 database.execute(

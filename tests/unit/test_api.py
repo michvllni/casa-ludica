@@ -199,3 +199,9 @@ def test_an_import_is_checked_again_under_the_lock(app, api, monkeypatch):
 def test_descriptions_are_cleaned_like_in_the_form(api):
     game = api.post("/api/v1/games", json={**GAME, "description_en": "  One\r\nTwo  "}).json()
     assert game["description_en"] == "One\nTwo"
+
+
+def test_a_level_of_zero_is_kept(api):
+    game = api.post("/api/v1/games", json={**GAME, "levels": {"luck": 0}}).json()
+    assert game["levels"] == {"luck": 0.0}
+    assert "0 out of 5" in api.get(game["page"]).text

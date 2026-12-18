@@ -56,7 +56,7 @@ def test_admin_adds_edits_and_deletes_a_game(page: Page, unique):
     page.get_by_label("Photo of the box").set_input_files(photo())
     page.get_by_label("English description").fill("First line\nSecond line")
     complexity = page.get_by_role("slider", name="Complexity")
-    expect(complexity).to_have_attribute("aria-valuetext", "Not at all")
+    expect(complexity).to_have_attribute("aria-valuetext", "Not rated")
     complexity.fill("3.5")
     expect(complexity).to_have_attribute("aria-valuetext", "3.5")
     page.get_by_role("group", name="Dice").get_by_label("Dice Rolling").check()
@@ -234,3 +234,31 @@ def test_a_double_tap_on_save_saves_once(page: Page, unique):
     expect(page).to_have_url(GAME_PAGE)
     page.goto("/games")
     expect(page.get_by_role("link", name=unique)).to_have_count(1)
+
+
+def test_levels_start_unrated_and_moving_a_slider_rates_them(page: Page, unique):
+    log_in(page)
+    page.goto("/admin/games/new")
+    page.get_by_label("Title").fill(unique)
+    for label, value in (("Players, at least", "2"), ("Players, at most", "4")):
+        page.get_by_label(label).fill(value)
+    for label, value in (("Minutes, at least", "20"), ("Minutes, at most", "30")):
+        page.get_by_label(label).fill(value)
+    luck = page.get_by_role("group", name="Luck")
+    expect(luck.get_by_label("Not rated")).to_be_checked()
+    expect(luck.get_by_role("slider")).to_have_attribute("aria-valuetext", "Not rated")
+    page.check_width()
+    luck.get_by_role("slider").focus()
+    page.keyboard.press("ArrowRight")
+    expect(luck.get_by_label("Not rated")).not_to_be_checked()
+    page.keyboard.press("ArrowLeft")  # back to 0: rated "not at all"
+    planning = page.get_by_role("group", name="Planning")
+    planning.get_by_role("slider").focus()
+    page.keyboard.press("Home")  # stays at 0, but counts as rating it
+    expect(planning.get_by_label("Not rated")).not_to_be_checked()
+    planning.get_by_label("Not rated").check()
+    expect(luck.get_by_role("slider")).to_have_attribute("aria-valuetext", "Not at all")
+    page.get_by_role("button", name="Save").click()
+    expect(page).to_have_url(re.compile(r"/games/\d+$"))
+    expect(page.get_by_text("0 out of 5")).to_be_visible()
+    expect(page.get_by_text("Planning")).to_have_count(0)

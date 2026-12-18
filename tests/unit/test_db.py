@@ -306,3 +306,34 @@ def test_conflict_and_theme_become_features(tmp_path):
     left = connection.execute("SELECT game_id, trait_id FROM game_traits").fetchall()
     assert [tuple(row) for row in left] == [(2, traits["luck"])]
     connection.close()
+
+
+def test_untouched_zero_levels_become_unrated(tmp_path):
+    before = tmp_path / "before"
+    before.mkdir()
+    for file in db.MIGRATIONS_DIR.glob("00*.sql"):
+        if int(file.name[:4]) <= 19:
+            (before / file.name).write_text(file.read_text())
+    path = tmp_path / "test.db"
+    db.migrate(path, before)
+    connection = db.connect(path)
+    traits = dict(connection.execute("SELECT slug, id FROM traits"))
+    connection.execute(
+        "INSERT INTO games (id, title, min_players, max_players, min_minutes, max_minutes)"
+        " VALUES (1, 'Catan', 3, 4, 60, 120)"
+    )
+    connection.executemany(
+        "INSERT INTO game_traits VALUES (1, ?, ?)",
+        [(traits["luck"], 0), (traits["complexity"], 1.5), (traits["planning"], 0.5)],
+    )
+    connection.commit()
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    left = dict(
+        connection.execute(
+            "SELECT slug, strength FROM game_traits JOIN traits ON traits.id = trait_id"
+        )
+    )
+    connection.close()
+    assert left == {"complexity": 1.5, "planning": 0.5}
