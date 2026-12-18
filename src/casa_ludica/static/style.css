@@ -375,3 +375,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 /* Buttons and links styled as buttons set their own display, which would show hidden ones */
 [hidden] { display: none !important; }
+
+/* BoardGameGeek */
+.bgg-facts { padding-left: 1.2rem; color: var(--muted); }
+.bgg-text { white-space: pre-line; }
+.bgg { margin-top: 2rem; }
+.credit .powered { font-weight: 600; white-space: nowrap; }

@@ -21,6 +21,8 @@
     {% if error %}<p class="message error" role="alert">{{ t(error) }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer><a href="/games">{{ t('games') }}</a> <a href="/admin">{{ t('admin') }}</a></footer>
+  <footer><a href="/games">{{ t('games') }}</a> <a href="/admin">{{ t('admin') }}</a>
+    {% if bgg_used %}<p class="hint credit">{{ t('bgg_some_data') }} <a class="powered" href="{{ bgg_site }}" rel="noopener" target="_blank">Powered by BGG</a></p>{% endif %}
+  </footer>
 </body>
 </html>

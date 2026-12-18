@@ -14,6 +14,8 @@ from casa_ludica import (
     admin,
     backups,
     bgdb,
+    bgg,
+    bgg_admin,
     db,
     finder,
     games,
@@ -82,6 +84,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.bgdb = bgdb.Client(
         os.environ.get("CASA_LUDICA_BGDB_URL") or bgdb.API, bgdb.configured_token()
     )
+    # Switched off without a token; then no page shows anything of BGG
+    app.state.bgg = bgg.Client(
+        os.environ.get("CASA_LUDICA_BGG_URL") or bgg.API, bgg.configured_token()
+    )
     # How long one live-update connection stays open before the browser reconnects
     app.state.lobby_stream_seconds = 300
     app.state.setup_code = secrets.token_hex(4)
@@ -97,6 +103,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.include_router(admin.public)
     # Before the admin routes, whose /admin/games/{game_id} would take /admin/games/find
     app.include_router(finder.router)
+    app.include_router(bgg_admin.router)
     app.include_router(admin.router)
     app.include_router(traits_admin.router)
 

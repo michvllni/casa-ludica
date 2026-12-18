@@ -37,6 +37,10 @@
     <button type="button" class="secondary" data-edit-cover="/covers/{{ game.cover }}" hidden>{{ t('edit_photo') }}</button>
     <label class="check"><input type="checkbox" name="remove_photo" value="1"> {{ t('remove_photo') }}</label>
     {% endif %}
+    {% if game and not game.cover and bgg_link and bgg_link.cover %}
+    <img class="cover" src="/covers/{{ bgg_link.cover }}" alt="">
+    <p class="hint">{{ t('bgg_cover_note') }}</p>
+    {% endif %}
     <label>{{ t('new_photo') if game and game.cover else t('photo') }}
       <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-too-large="{{ t('photo_too_large') }}">
     </label>
@@ -108,6 +112,32 @@
   </div>
 </form>
 {% set slug = game.bgdb_slug if game else values.get('bgdb_slug') %}{% if slug or (game.bgdb_id if game else values.get('bgdb_id')) %}{% include "_bgdb_credit.html" %}{% endif %}
+{% if game and (bgg_enabled or bgg_link) %}
+<section class="bgg" aria-labelledby="bgg-heading">
+  <h2 id="bgg-heading">BoardGameGeek</h2>
+  {% if bgg_link %}
+  {% set from_bgg = bgg_link.game %}
+  <p>{{ t('bgg_linked_to') }} <a href="{{ bgg_page(bgg_link.bgg_id) }}" rel="noopener" target="_blank">{{ from_bgg.name }}{% if from_bgg.year %} ({{ from_bgg.year }}){% endif %}</a></p>
+  <ul class="bgg-facts">
+    {% if from_bgg.weight %}<li>{{ t('bgg_weight', value=number((from_bgg.weight * 2)|round / 2), exact=number(from_bgg.weight|round(2)), count=from_bgg.weight_votes) }}</li>{% endif %}
+    {% if from_bgg.min_players and from_bgg.max_players %}<li>{{ t('bgg_players', range=from_bgg.min_players ~ ('' if from_bgg.min_players == from_bgg.max_players else '–' ~ from_bgg.max_players)) }}</li>{% endif %}
+    {% if from_bgg.min_minutes and from_bgg.max_minutes %}<li>{{ t('bgg_minutes', range=from_bgg.min_minutes ~ ('' if from_bgg.min_minutes == from_bgg.max_minutes else '–' ~ from_bgg.max_minutes)) }}</li>{% endif %}
+    {% if from_bgg.min_age %}<li>{{ t('bgg_age', age=from_bgg.min_age) }}</li>{% endif %}
+  </ul>
+  <div class="actions">
+    {% if bgg_enabled %}
+    <form method="post" action="/admin/games/{{ game.id }}/bgg/refresh"><button class="secondary">{{ t('bgg_refresh') }}</button></form>
+    <a href="/admin/games/{{ game.id }}/bgg">{{ t('bgg_other') }}</a>
+    {% endif %}
+    <form method="post" action="/admin/games/{{ game.id }}/bgg/unlink"><button class="secondary">{{ t('bgg_unlink') }}</button></form>
+  </div>
+  {% set bgg_id = bgg_link.bgg_id %}{% include "_bgg_credit.html" %}
+  {% else %}
+  <p class="hint">{{ t('bgg_not_linked') }}</p>
+  <a class="button secondary" href="/admin/games/{{ game.id }}/bgg">{{ t('bgg_find') }}</a>
+  {% endif %}
+</section>
+{% endif %}
 <script src="/static/sliders.js" type="module"></script>
 <script src="/static/cover-editor.js" type="module"></script>
 {% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ t('bgg_find') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('bgg_find') }}</h1>
+<p>{{ t('bgg_find_help', title=game.title) }}</p>
+{% include "_bgg_error.html" %}
+<form class="stack wide search" method="get" action="/admin/games/{{ game.id }}/bgg" role="search">
+  <label>{{ t('search_title') }}
+    <input name="q" value="{{ query }}" maxlength="200" autocomplete="off" enterkeyhint="search">
+  </label>
+  <button class="secondary">{{ t('search') }}</button>
+</form>
+{% if hits is not none %}
+{% if hits %}
+<ul class="hits">
+  {% for hit in hits %}
+  <li>
+    <span><strong>{{ hit.name }}</strong>{% if hit.year %} ({{ hit.year }}){% endif %}{% if hit.expansion %} · {{ t('expansion') }}{% endif %}
+      · <a href="{{ bgg_page(hit.id) }}" rel="noopener" target="_blank">{{ t('bgg_open') }}</a></span>
+    {% if hit.id in taken and taken[hit.id] != game.id %}
+    <a href="/games/{{ taken[hit.id] }}">{{ t('bgg_taken_short') }}</a>
+    {% elif linked and linked.bgg_id == hit.id %}
+    <span>{{ t('bgg_linked_now') }}</span>
+    {% else %}
+    <form method="post" action="/admin/games/{{ game.id }}/bgg">
+      <input type="hidden" name="bgg_id" value="{{ hit.id }}">
+      <button class="secondary" aria-label="{{ t('bgg_link_this', title=hit.name) }}">{{ t('bgg_link') }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="message" role="status">{{ t('bgg_nothing_found') }}</p>
+{% endif %}
+{% endif %}
+{% set bgg_id = None %}{% include "_bgg_credit.html" %}
+<div class="actions"><a href="/admin/games/{{ game.id }}">{{ t('back') }}</a></div>
+{% endblock %}
