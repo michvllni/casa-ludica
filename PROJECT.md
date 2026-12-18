@@ -32,7 +32,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 | 2 | Live lobby and voting | done | 1 |
 | 3 | BGDB, BGG and barcode scanning | in progress | 1; BGG token for the BGG part |
 | 4 | History and ratings | done | 2 |
-| 5 | Deployment to the homelab | in progress | 2 |
+| 5 | Deployment to the homelab | done | 2 |
 | 6 | Guest Wi-Fi access | in progress | 5, Wi-Fi adapter |
 
 ### Phase 0: project setup
@@ -136,7 +136,9 @@ repositories, not here.
 - [x] Nightly database backup, keeping 14 copies; restore tested once (D62)
 - [x] Deployed: `https://ludica.villani.casa` answers from the home network, the session cookie is
   marked `Secure`, and the first nightly backup was written on start
-- [ ] Data survives a container replacement (checked with the next image update)
+- [x] Data survives a container replacement: the game added at 11:18 came through both the 0.3.0
+  and the 0.4.0 update, the one added at 14:34 through the 0.4.0 update, with their barcodes
+  (2026-12-18)
 
 **Done when:** the app runs at `https://ludica.villani.casa` and data survives a container replacement.
 
@@ -391,8 +393,8 @@ None at the moment.
 | BGDB's weekly limit | Low: the collection has about 50 games; the free token allows 250 game lookups a week | Store imported data, keep answers in memory (D74), show the lookups left |
 | Estimated trait scores are wrong | Poor recommendations | Admin can correct them |
 | Guest network set up incorrectly | Guests reach private services, also by routing through the server | Firewall by interface, block by default, and test from a guest phone before use, including a route through the server to the home address |
-| The reverse proxy buffers the live updates, or several open tabs use up the browser's connections per host | Lobby pages stop updating | Check in phase 5; HTTP/2 avoids the connection limit |
-| The QR code holds the address the server sees; behind the reverse proxy it could say http or an internal host | Phones open a wrong address | Phase 5: run uvicorn with proxy headers from the reverse proxy and scan the code from a phone |
+| The reverse proxy buffers the live updates, or several open tabs use up the browser's connections per host | Lobby pages stop updating | Still to check on the live site with two phones in one lobby (moved out of phase 5, which is done); HTTP/2 avoids the connection limit |
+| The QR code holds the address the server sees; behind the reverse proxy it could say http or an internal host | Phones open a wrong address | Proxy headers are trusted from the reverse proxy's network (phase 5; the Secure cookie shows https arrives). Still to check: scan a lobby code from a phone on the live site |
 
 ## Progress log
 
@@ -410,6 +412,8 @@ Newest first.
   switched off until the BGG token arrives; the first real answer will confirm the format.
   Version 0.4.0.
 - BGG's best player count and language poll in suggestions (D81).
+- 0.4.0 is deployed; the BGG part stays off until the token is set. Phase 5 done: data
+  survived both container replacements today.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable
