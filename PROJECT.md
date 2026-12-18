@@ -143,8 +143,9 @@ repositories, not here.
 - [x] Casa Ludica deployed and marked for guests: through the guest proxy the app answers with a
   valid certificate, every other name is refused
 - [x] A phone on the guest Wi-Fi opens the app by name, with a valid certificate
-- [ ] From the guest Wi-Fi, no other service or port on the server answers (only a device on the
-  guest Wi-Fi can show this; tests from the server itself bypass the firewall)
+- [ ] From the guest Wi-Fi, no other service or port on the server answers, also not through a
+  route via the server to its home address (only a device on the guest Wi-Fi can show this; tests
+  from the server itself bypass the firewall)
 
 **Done when:** a guest phone reaches Casa Ludica and nothing else on the server.
 
@@ -375,7 +376,7 @@ Newest first.
 
 ### 2026-12-18
 
-- A phone on the guest Wi-Fi opens the app by name.
+- A phone on the guest Wi-Fi opens the app by name, with a valid certificate.
 - Guest phone test: the server is reachable from the guest Wi-Fi by address, but the name pointed
   guests to the home address, because the router passed lookups to the home DNS server. The router
   now asks public DNS servers (D68).
