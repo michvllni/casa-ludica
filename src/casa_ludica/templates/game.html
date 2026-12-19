@@ -41,7 +41,7 @@
 {% endif %}
 {% if expansions %}
 <h2>{{ t('expansions') }}</h2>
-{{ game_list(expansions, t) }}
+{{ game_list(expansions, t, lent=lent) }}
 {% endif %}
 {% set slug = game.bgdb_slug %}{% if slug or game.bgdb_id %}{% include "_bgdb_credit.html" %}{% endif %}
 {% if bgg_link %}{% set bgg_id = bgg_link.bgg_id %}{% include "_bgg_credit.html" %}{% endif %}

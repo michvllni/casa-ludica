@@ -312,7 +312,8 @@ def show_game(
         expansions=expansions(database, game_id),
         base=find_game(database, game["base_game_id"]) if game["base_game_id"] else None,
         stats=history.game_stats(database, game_id),
-        loan=loans.lent_games(database).get(game_id),
+        lent=(away := loans.lent_games(database)),
+        loan=away.get(game_id),
         borrowers=database.execute("SELECT id, name FROM profiles ORDER BY name_key").fetchall()
         if is_admin
         else [],

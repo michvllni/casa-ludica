@@ -8,8 +8,13 @@
   <button class="secondary" name="action" value="remove_pin">{{ t('remove_pin') }}</button>
   {% endif %}
   <h2>{{ t('delete_profile') }}</h2>
+  {% if borrowed %}
+  <p>{{ t('delete_after_return') }}</p>
+  <ul>{% for game in borrowed %}<li><a href="/games/{{ game.id }}">{{ game.title }}</a> <small>{{ t('since', date=game.lent_on|day) }}</small></li>{% endfor %}</ul>
+  {% else %}
   <p>{{ t('delete_profile_help') }}</p>
   <button class="danger" name="action" value="delete">{{ t('delete_profile') }}</button>
+  {% endif %}
 </form>
 <p><a href="/admin/profiles">{{ t('back') }}</a></p>
 {% endblock %}

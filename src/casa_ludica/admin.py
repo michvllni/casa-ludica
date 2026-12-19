@@ -614,7 +614,7 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
 def lend_game(database: Database, form: Form, game_id: RowId) -> Response:
     """Lends a game to someone with a profile; it isn't suggested until it's back (D102)."""
     borrower = text(form, "profile_id")
-    if borrower.isdigit() and 0 < int(borrower) < 2**63:
+    if borrower.isascii() and borrower.isdecimal() and 0 < int(borrower) < 2**63:
         loans.lend(database, game_id, int(borrower))
     return redirect(f"/games/{game_id}")
 
@@ -639,7 +639,12 @@ def manage_profile(request: Request, database: Database, profile_id: RowId) -> R
     target = database.execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
     if not target:
         return redirect("/admin/profiles")
-    return render(request, "admin/profile.html", target=target)
+    return render(
+        request,
+        "admin/profile.html",
+        target=target,
+        borrowed=loans.borrowed_by(database, profile_id),
+    )
 
 
 @router.post("/profiles/{profile_id}")
@@ -650,6 +655,9 @@ def change_profile(request: Request, database: Database, form: Form, profile_id:
             database.execute("UPDATE profiles SET pin_hash = NULL WHERE id = ?", (profile_id,))
             request.app.state.pin_limiter.reset(profile_id)
         elif action == "delete":
+            # Not while they have a game of ours: who has it would be lost (D102)
+            if loans.borrowed_by(database, profile_id):
+                return redirect(f"/admin/profiles/{profile_id}")
             # Their lobbies pass to someone else and open pages refresh
             for (lobby_id,) in database.execute(
                 "SELECT lobby_id FROM lobby_members WHERE profile_id = ?", (profile_id,)

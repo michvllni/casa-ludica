@@ -75,3 +75,47 @@ def test_an_old_guest_with_a_game_stays(app, admin, device):
     names = [row[0] for row in connection.execute("SELECT name FROM profiles ORDER BY name")]
     connection.close()
     assert names == ["Anna", "Borrower"]
+
+
+def test_lending_before_and_during_a_vote(admin, device):
+    from test_lobby_suggest import game_id, setup, suggest  # noqa: PLC0415
+    from test_voting import game_ids  # noqa: PLC0415
+
+    code, (anna, bo) = setup(admin, device)
+    extra = game_id(anna.get(f"/lobbies/{code}/games").text, "Game 5")
+    suggest(bo, code, extra)
+    assert "Also suggested" in anna.get(f"/lobbies/{code}").text
+    # Lent before the vote: it goes from the lobby at once, not only when voting starts
+    admin.post(f"/admin/games/{extra}/lend", data={"profile_id": "1"})
+    assert "Also suggested" not in anna.get(f"/lobbies/{code}").text
+    anna.post(f"/lobbies/{code}/start")
+    shown = game_ids(anna.get(f"/lobbies/{code}").text)
+    assert len(shown) == 2 and extra not in shown
+    # Lent during the vote: the vote keeps its games
+    admin.post(f"/admin/games/{shown[0]}/lend", data={"profile_id": "2"})
+    assert game_ids(anna.get(f"/lobbies/{code}").text) == shown
+
+
+def test_a_profile_with_a_game_cant_be_deleted(admin, device):
+    add(admin, title="Catan")
+    anna = person(device, "Anna")
+    admin.post("/admin/games/1/lend", data={"profile_id": "1"})
+    page = admin.get("/admin/profiles/1").text
+    assert "Still has these games" in page and "Catan" in page
+    assert 'value="delete"' not in page
+    admin.post("/admin/profiles/1", data={"action": "delete"})
+    assert "Anna" in admin.get("/admin/profiles").text
+    admin.post("/admin/games/1/return")
+    admin.post("/admin/profiles/1", data={"action": "delete"})
+    assert "Anna" not in admin.get("/admin/profiles").text
+    assert anna.get("/me").url.path == "/"
+
+
+def test_a_lent_expansion_is_marked_on_its_base_game(admin, device):
+    add(admin, title="Catan")
+    add(admin, title="Seafarers", base_game_id="1")
+    person(device, "Anna")
+    admin.post("/admin/games/2/lend", data={"profile_id": "1"})
+    assert "Lent to Anna" in device().get("/games/1").text
+    admin.post("/admin/games/1/lend", data={"profile_id": "²"})  # not a number: ignored
+    assert "Lent to Anna since" not in device().get("/games/1").text

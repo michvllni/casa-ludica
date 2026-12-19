@@ -912,7 +912,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     "lent_to_since": ("Verliehen an {name} seit {date}.", "Lent to {name} since {date}."),
     "lend_to": ("Verleihen an", "Lend to"),
     "lend": ("Verleihen", "Lend"),
-    "returned": ("Zurückbekommen", "Returned"),
+    "returned": ("Zurückgegeben", "Returned"),
+    "delete_after_return": (
+        "Hat noch diese Spiele. Das Profil kann gelöscht werden, wenn sie zurück sind:",
+        "Still has these games. The profile can be deleted once they're back:",
+    ),
     "lent_not_suggested": (
         "Verliehene Spiele werden nicht vorgeschlagen, bis sie zurück sind.",
         "Lent games aren't suggested until they're back.",
