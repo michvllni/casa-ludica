@@ -392,8 +392,16 @@ def test_sorting_and_tiles(page: Page, unique):
     page.goto(f"/games?q={unique}")
     games = page.locator(".games strong")
     expect(games).to_have_text([f"{unique}a", f"{unique}b"])
-    page.get_by_label("Sort by").select_option(label="Communication: most first")
-    page.get_by_role("button", name="Show").click()
+    # Choosing shows the list right away, no button needed; a level starts most first (D108)
+    expect(page.get_by_label("Order")).to_have_value("asc")  # titles A-Z
+    page.get_by_label("Sort by").select_option(label="Communication")
+    expect(page).to_have_url(re.compile(r"sort=communication"))
+    expect(games).to_have_text([f"{unique}b", f"{unique}a"])
+    page.get_by_label("Order").select_option(label="Ascending")
+    expect(page).to_have_url(re.compile(r"order=asc"))
+    expect(games).to_have_text([f"{unique}a", f"{unique}b"])
+    page.get_by_label("Order").select_option(label="Descending")
+    expect(page).to_have_url(re.compile(r"order=desc"))
     expect(games).to_have_text([f"{unique}b", f"{unique}a"])
 
     page.get_by_role("group", name="View").get_by_role("link", name="Tiles").click()

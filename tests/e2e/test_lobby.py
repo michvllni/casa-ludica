@@ -22,7 +22,7 @@ def second_phone(page: Page, browser: Browser, base_url: str) -> Page:
 def test_two_phones_see_each_other_live(page: Page, browser: Browser, base_url, unique):
     create_profile(page, f"{unique}A")
     page.goto("/")
-    page.get_by_role("link", name="Lobbies").click()
+    page.get_by_role("main").get_by_role("link", name="Lobbies").click()
     page.check_width()
     page.get_by_label("Number of suggestions").fill("2")
     page.get_by_role("button", name="Open a lobby").click()

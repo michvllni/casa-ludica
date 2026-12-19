@@ -484,3 +484,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   .feature-choices input:checked + span,
   .feature-choices input[value="-1"]:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
+
+/* Sort by and order side by side, wrapping on narrow screens (D108) */
+.sort-fields { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.sort-fields label { flex: 1 1 10rem; }

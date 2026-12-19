@@ -35,6 +35,14 @@ def test_list_shows_every_game_with_its_state(admin, device):
     assert page.count("Suggest Game") == 4
     by_title = anna.get(f"/lobbies/{code}/games?sort=title&q=game").text
     assert re.findall(r"<strong>(Game \d)</strong>", by_title) == [f"Game {n}" for n in range(6)]
+    # Any level and either order here too (D108)
+    backwards = anna.get(f"/lobbies/{code}/games?sort=title&order=desc&q=game").text
+    assert re.findall(r"<strong>(Game \d)</strong>", backwards) == [
+        f"Game {n}" for n in range(5, -1, -1)
+    ]
+    worst = anna.get(f"/lobbies/{code}/games?order=asc").text
+    assert re.findall(r'<a href="/games/\d+"><strong>(.*?)</strong>', worst)[0] == "Huge"
+    assert '<option value="complexity">Complexity</option>' in worst
 
 
 def test_suggestions_come_in_addition(admin, app, device):
@@ -182,3 +190,21 @@ def test_suggesting_without_a_profile(admin, device):
     code, (anna, _) = setup(admin, device)
     page = anna.get(f"/lobbies/{code}/games").text
     assert suggest(device(), code, game_id(page, "Game 5")).url.query == b"done=not_member"
+
+
+def test_sorted_by_a_level_with_its_value(admin, device):
+    """A level sorts the lobby's games too, each showing its value; unrated games last, ties by
+    title; the sort stays in the links back from suggesting (D108)."""
+    for title, complexity in (("Light", "1"), ("Heavy", "4"), ("Also light", "1")):
+        add(admin, title=title, min_players="1", max_players="6", **{"trait-13": complexity})
+    add(admin, title="Plain", min_players="1", max_players="6", **{"unrated-13": "1"})
+    anna = person(device, "Anna")
+    code = open_lobby(anna)
+    found = r'<a href="/games/\d+"><strong>(.*?)</strong>'
+    page = anna.get(f"/lobbies/{code}/games?sort=complexity").text
+    assert re.findall(found, page) == ["Heavy", "Also light", "Light", "Plain"]
+    assert "Complexity: 4 / 5" in page and "Complexity: Not rated" in page
+    page = anna.get(f"/lobbies/{code}/games?sort=complexity&order=asc").text
+    assert re.findall(found, page) == ["Also light", "Light", "Heavy", "Plain"]
+    assert 'value="sort=complexity&amp;order=asc"' in page  # where suggesting comes back to
+    assert "Complexity:" not in anna.get(f"/lobbies/{code}/games").text  # only when sorted by it
