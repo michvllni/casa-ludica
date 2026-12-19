@@ -3,7 +3,6 @@
 const box = document.querySelector("[data-welcome]");
 const form = box.querySelector("form");
 const texts = JSON.parse(document.getElementById("welcome-texts").textContent);
-const number = new Intl.NumberFormat(document.documentElement.lang);
 
 // The guest page writes JSON in UTF-8 as base64url
 const decode = (fragment) => {
