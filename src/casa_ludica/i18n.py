@@ -916,18 +916,27 @@ TEXTS: dict[str, tuple[str, str]] = {
     "history": ("Gespielt", "Played"),
     "guest_title": ("Deine Spielvorlieben", "Your game preferences"),
     "guest_intro": (
-        "Fülle das vor deinem Besuch aus. Du bekommst einen Link: Öffne ihn bei uns im WLAN "
-        "auf deinem Handy, dann ist dein Profil sofort bereit für die Spielauswahl.",
-        "Fill this in before your visit. You'll get a link: open it on your phone on our Wi-Fi "
-        "and your profile is ready for choosing games right away.",
+        "Fülle das vor deinem Besuch aus, am besten auf deinem Handy. Du bekommst einen Link:"
+        " Öffne ihn bei uns im WLAN, dann ist dein Profil sofort bereit für die Spielauswahl.",
+        "Fill this in before your visit, ideally on your phone. You'll get a link: open it on"
+        " our Wi-Fi and your profile is ready for choosing games right away.",
     ),
     "guest_make_link": ("Link erstellen", "Make my link"),
     "guest_your_link": ("Dein Link", "Your link"),
     "guest_link_hint": (
-        "Behalte ihn auf deinem Handy, zum Beispiel als Lesezeichen oder in einer Nachricht an "
-        "dich selbst, und öffne ihn, wenn du bei uns bist.",
-        "Keep it on your phone, for example as a bookmark or in a message to yourself, and open "
-        "it when you're with us.",
+        "Dieser Browser merkt sich deine Antworten und den Link. Wenn du bei uns bist, öffne"
+        " einfach diese Seite noch einmal auf demselben Gerät und tippe auf den Link. Zur"
+        " Sicherheit kopiere ihn oder schick ihn dir selbst: Im privaten Modus oder nach"
+        " längerer Zeit vergessen manche Browser ihn.",
+        "This browser remembers your answers and the link. When you're with us, just open this"
+        " page again on the same device and tap the link. To be safe, copy it or send it to"
+        " yourself: in private mode or after a while, some browsers forget it.",
+    ),
+    "guest_link_not_kept": (
+        "Dieser Browser kann sich nichts merken, zum Beispiel im privaten Modus. Kopiere den"
+        " Link oder schick ihn dir selbst und öffne ihn, wenn du bei uns bist.",
+        "This browser can't remember anything, for example in private mode. Copy the link or"
+        " send it to yourself, and open it when you're with us.",
     ),
     "guest_copy": ("Link kopieren", "Copy link"),
     "guest_copied": ("Kopiert", "Copied"),

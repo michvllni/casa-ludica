@@ -37,7 +37,7 @@
     </form>
     <section class="guest-link" data-result hidden aria-labelledby="link-heading">
       <h2 id="link-heading" tabindex="-1">{{ t('guest_your_link') }}</h2>
-      <p>{{ t('guest_link_hint') }}</p>
+      <p data-hint data-not-kept="{{ t('guest_link_not_kept') }}">{{ t('guest_link_hint') }}</p>
       <p class="link"><a data-link href="#"></a></p>
       <div class="actions">
         <button type="button" data-copy data-copied="{{ t('guest_copied') }}">{{ t('guest_copy') }}</button>
