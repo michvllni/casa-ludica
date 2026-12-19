@@ -6,7 +6,7 @@ ANSWERS = {
     "v": 1,
     "n": "Anna",
     "f": {"dice": 1, "bluffing": -1, "cards": 1, "theme": 0, "unknown": 1},
-    "l": {"complexity": 2.5, "luck": None, "communication": -1},
+    "l": {"complexity": 3, "luck": None, "communication": -1},
     "m": 90,
 }
 
@@ -43,7 +43,7 @@ def test_answers_from_the_link_make_a_guest_profile(app, device):
     profile, features, levels = saved(app, "Anna")
     assert profile["is_guest"] == 1 and profile["preferred_minutes"] == 90
     assert features == {"dice": 1, "bluffing": -1, "cards": 1}
-    assert levels == {"complexity": 2.5, "communication": -1}
+    assert levels == {"complexity": 3, "communication": -1}
     # This device now uses the profile
     assert phone.get("/me").url.path == "/me"  # not sent to choose a profile
 
@@ -74,7 +74,7 @@ def test_answers_can_go_into_the_profile_already_used(app, device):
     assert profile["is_guest"] == 0
     assert features["dice"] == 1
     # Only what the link answers changes: luck and the length stay as Bo set them
-    assert levels == {"luck": 3.0, "complexity": 2.5, "communication": -1}
+    assert levels == {"luck": 3, "complexity": 3, "communication": -1}
     assert profile["preferred_minutes"] == 90
     # Without a profile on the device, "into" makes a new one
     other = device()
@@ -101,11 +101,11 @@ def test_broken_answers_are_refused(app, device):
 
 
 def test_only_whole_answers_count(app, device):
-    """Features are 1 or -1, levels -1 or 0.5 to 5 (D105); anything else is left out."""
+    """Features are 1 or -1, levels -1 or 1 to 5 (D105, D106); anything else is left out."""
     answers = {
         "v": 1,
         "f": {"dice": 1, "bluffing": -1, "cards": 0, "theme": -2, "conflict": True},
-        "l": {"luck": -1, "planning": 0, "complexity": -0.5, "communication": 5},
+        "l": {"luck": -1, "planning": 0, "complexity": 2.5, "fast": -2, "communication": 5},
     }
     device().post("/welcome", data={"answers": json.dumps(answers), "name": "Bo"})
     _, features, levels = saved(app, "Bo")

@@ -3,7 +3,6 @@
 const box = document.querySelector("[data-welcome]");
 const form = box.querySelector("form");
 const texts = JSON.parse(document.getElementById("welcome-texts").textContent);
-const number = new Intl.NumberFormat(document.documentElement.lang);
 
 // The guest page writes JSON in UTF-8 as base64url
 const decode = (fragment) => {
@@ -34,11 +33,9 @@ const show = (data) => {
   for (const [slug, value] of Object.entries(data.l ?? {})) {
     const name = texts.names.level[slug];
     if (!name) continue;
-    // What the server saves: -1 (no thanks) or 0.5 to 5 in half steps
+    // What the server saves: -1 (no thanks) or 1 to 5 (D106)
     if (value === -1) add(name, texts.no_thanks);
-    else if (Number.isInteger(value * 2) && value > 0 && value <= 5) {
-      add(name, `${number.format(value)} / 5`);
-    }
+    else if (Number.isInteger(value) && value >= 1 && value <= 5) add(name, `${value} / 5`);
   }
   if (typeof data.m === "number" && data.m > 0) {
     add(texts.length, `${data.m}${data.m >= texts.max_minutes ? "+" : ""} ${texts.minutes}`);

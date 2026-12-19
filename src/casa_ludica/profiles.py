@@ -25,7 +25,6 @@ router = APIRouter()
 
 MAX_MINUTES = 180  # the slider's end, meaning this long or longer
 MINUTES = {str(value): value for value in range(15, MAX_MINUTES + 1, 15)}
-SCORE = re.compile(r"[0-4](\.[05])?|5(\.0)?")  # 0 to 5 in steps of 0.5
 EMOJI_JOINER = re.compile(r"(?<=[^\w\s])\u200d(?=[^\w\s])")
 BLANK_LETTERS = re.compile("[\u115f\u1160\u3164\uffa0]")  # letters that show nothing
 
@@ -249,7 +248,7 @@ def save_preferences(
 
 
 FEATURE_CHOICES = {"1": 1, "0": 0, "-1": -1}  # like, don't care, no thanks (D105)
-NO_THANKS_STOP = "-0.5"  # a level slider's first stop, saved as -1 (D105)
+LEVELS = {"-1", "0", "1", "2", "3", "4", "5"}  # no thanks, don't care, the level wanted (D106)
 
 
 def apply_preferences(
@@ -286,13 +285,11 @@ def apply_preferences(
 def _save_level(
     database: sqlite3.Connection, profile_id: int, trait_id: int, field: Callable[[str], str]
 ) -> None:
-    # One slider (D105): its stop left of 0 is "no thanks", 0 "don't care", then the level wanted
+    # One slider in whole steps (D105, D106): -1 no thanks, 0 don't care, 1 to 5 the level wanted
     level = field(f"level-{trait_id}")
-    if level == NO_THANKS_STOP:
-        level = "-1"
-    elif not SCORE.fullmatch(level):
+    if level not in LEVELS:
         return  # not part of this form
-    if float(level) == 0:
+    if level == "0":
         database.execute(
             "DELETE FROM level_preferences WHERE profile_id = ? AND trait_id = ?",
             (profile_id, trait_id),
@@ -301,7 +298,7 @@ def _save_level(
     database.execute(
         "INSERT INTO level_preferences (profile_id, trait_id, level) VALUES (?, ?, ?)"
         " ON CONFLICT (profile_id, trait_id) DO UPDATE SET level = excluded.level",
-        (profile_id, trait_id, float(level)),
+        (profile_id, trait_id, int(level)),
     )
 
 

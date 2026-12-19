@@ -27,12 +27,13 @@ def test_set_preferences_and_find_them_again(page: Page, unique):
     slider.press("ArrowLeft")
     expect(slider).to_have_attribute("aria-valuetext", "No thanks")
     expect(luck.get_by_text("No thanks")).to_be_visible()
+    expect(slider).to_have_value("-1")  # whole steps, nothing between (D106)
     slider.press("ArrowRight")
-    slider.press("ArrowRight")
+    expect(slider).to_have_attribute("aria-valuetext", "Don't care")
     slider.press("ArrowRight")
     expect(slider).to_have_attribute("aria-valuetext", "1")
     planning = page.get_by_role("group", name="Planning").get_by_role("slider")
-    planning.fill("-0.5")
+    planning.fill("-1")
 
     dice.get_by_role("radio", name="I like it").check()
     cards.get_by_role("radio", name="No thanks").check()
@@ -53,7 +54,7 @@ def test_set_preferences_and_find_them_again(page: Page, unique):
     expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
     expect(cards.get_by_role("radio", name="No thanks")).to_be_checked()
     expect(luck.get_by_role("slider")).to_have_value("1")
-    expect(planning).to_have_value("-0.5")
+    expect(planning).to_have_value("-1")
     expect(planning).to_have_attribute("aria-valuetext", "No thanks")
     expect(length).to_have_value("90")
     expect(page.get_by_text("90 min")).to_be_visible()
@@ -93,8 +94,8 @@ def test_preferences_fit_the_screen_in_german(page: Page, unique):
     expect(talk).to_have_accessible_description(
         "Wie viel man miteinander redet, erklärt, verhandelt oder sich abspricht."
     )
-    talk.get_by_role("slider").fill("2.5")
-    expect(talk.get_by_text("2,5")).to_be_visible()
+    talk.get_by_role("slider").fill("3")
+    expect(talk.get_by_text("3", exact=True)).to_be_visible()
     # Direct conflict is a feature now (D85), with "no thanks"
     conflict = page.get_by_role("group", name="Direkte Konfrontation")
     expect(conflict.get_by_role("radio", name="Nein danke")).to_be_visible()
