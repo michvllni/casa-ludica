@@ -28,7 +28,7 @@ def traits() -> tuple[list[dict], list[dict]]:
         connection = db.connect(path)
         rows = connection.execute("SELECT * FROM traits ORDER BY position, id").fetchall()
         connection.close()
-    features = [{**row, "score": 0, "no_thanks": 0} for row in map(dict, rows)
+    features = [{**row, "choice": 0} for row in map(dict, rows)
                 if row["kind"] == "feature"]  # fmt: skip
     levels = [{**row, "level": None} for row in map(dict, rows) if row["kind"] == "level"]
     return features, levels

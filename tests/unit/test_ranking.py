@@ -18,17 +18,18 @@ def game(title="G", players=(2, 4), minutes=(30, 60), age=0, expansions=(), **st
 
 
 def player(number=1, no_thanks=(), minutes=None, **scores):
-    return Player(number, f"P{number}", scores, frozenset(no_thanks), minutes)
+    liked = frozenset(slug for slug, score in scores.items() if score > 0)
+    return Player(number, f"P{number}", liked, frozenset(no_thanks), minutes)
 
 
 def titles(suggestions):
     return [s.game.title for s in suggestions]
 
 
-def test_match_weights_strengths_by_what_the_player_likes():
-    fan = player(dice=5, cards=1)
-    assert match(fan, game(dice=5)) == pytest.approx(25 / 30)
-    assert match(fan, game(cards=5)) == pytest.approx(5 / 30)
+def test_every_liked_feature_counts_the_same():
+    fan = player(dice=1, cards=1)  # likes both (D105)
+    assert match(fan, game(dice=5)) == 0.5
+    assert match(fan, game(cards=5)) == 0.5
     assert match(fan, game(dice=5, cards=5)) == 1
     assert match(fan, game(luck=5)) == 0
 
@@ -144,7 +145,7 @@ def test_below_the_line_more_dislikes_come_last():
 
 
 def test_far_from_a_preferred_level_goes_below_the_line():
-    calm = Player(1, "Clara", {"cards": 5}, levels={"conflict": 0})
+    calm = Player(1, "Clara", frozenset({"cards"}), levels={"conflict": 0.5})
     fans = [player(n, cards=5) for n in (2, 3, 4)]
     games = [
         game("Coup", players=(2, 6), cards=5, conflict=5),
@@ -159,7 +160,7 @@ def test_far_from_a_preferred_level_goes_below_the_line():
 
 
 def test_too_little_only_lowers_the_own_match():
-    thinker = Player(1, "Anna", {}, levels={"complexity": 5})
+    thinker = Player(1, "Anna", frozenset(), levels={"complexity": 5})
     result = rank([thinker], [game("Light", complexity=0), game("Heavy", complexity=4)], Limits(2))
     assert titles(result) == ["Heavy", "Light"]
     assert not result[1].too_much
@@ -167,9 +168,9 @@ def test_too_little_only_lowers_the_own_match():
 
 
 def test_own_ratings_count_for_three_tenths():
-    plain = Player(1, "P1", {})
-    loved = Player(1, "P1", {}, ratings={hash("G") % 10_000: 5})
-    hated = Player(1, "P1", {}, ratings={hash("G") % 10_000: 1})
+    plain = Player(1, "P1", frozenset())
+    loved = Player(1, "P1", frozenset(), ratings={hash("G") % 10_000: 5})
+    hated = Player(1, "P1", frozenset(), ratings={hash("G") % 10_000: 1})
     assert match(plain, game()) == pytest.approx(0.5)
     assert match(loved, game()) == pytest.approx(0.7 * 0.5 + 0.3)
     assert match(hated, game()) == pytest.approx(0.7 * 0.5)
@@ -178,14 +179,14 @@ def test_own_ratings_count_for_three_tenths():
 
 def test_rated_games_move_up_and_down():
     first, second = game("A", dice=5), game("B", dice=5)
-    fan = Player(1, "P1", {"dice": 5}, ratings={second.id: 5, first.id: 2})
+    fan = Player(1, "P1", frozenset({"dice"}), ratings={second.id: 5, first.id: 2})
     assert titles(rank([fan], [first, second], Limits(players=2))) == ["B", "A"]
 
 
 def test_recent_plays_give_way_in_proportion():
     played, fresh = game("A"), game("B")
-    one = Player(1, "P1", {}, recent=frozenset({played.id}))
-    two = Player(2, "P2", {})
+    one = Player(1, "P1", frozenset(), recent=frozenset({played.id}))
+    two = Player(2, "P2", frozenset())
     ranked = rank([one, two], [played, fresh], Limits(players=2))
     assert titles(ranked) == ["B", "A"]
     assert ranked[1].played_recently == [1]
@@ -217,7 +218,7 @@ def test_the_best_count_is_small_next_to_what_players_like():
 
 
 def test_levels_a_game_was_not_rated_for_are_skipped():
-    calm_fan = Player(1, "Bo", {}, levels={"luck": 0, "planning": 5})
+    calm_fan = Player(1, "Bo", frozenset(), levels={"luck": 0, "planning": 5})
     rated = game("Rated", planning=5, luck=0)
     unrated_luck = game("Unrated luck", planning=5)
     assert match(calm_fan, rated) == match(calm_fan, unrated_luck) == 1
@@ -226,6 +227,22 @@ def test_levels_a_game_was_not_rated_for_are_skipped():
 
 
 def test_unrated_levels_are_never_too_much():
-    calm = Player(1, "Clara", {}, levels={"conflict": 0, "complexity": 1})
+    calm = Player(1, "Clara", frozenset(), levels={"conflict": 0, "complexity": 1})
     result = rank([calm], [game("Unrated")], Limits(players=2, max_complexity=2))
     assert result[0].too_much == [] and result[0].fits
+
+
+def test_a_refused_level_counts_like_a_refused_feature():
+    """No thanks to a level (-1, D105): the game should have none of it; some gives a note and
+    a penalty for its amount, 3 or more puts it below the line."""
+    calm = Player(1, "Clara", frozenset(), levels={"luck": -1})
+    games = [
+        game("Dice fest", players=(2, 6), luck=4),
+        game("A bit", players=(2, 6), luck=1),
+        game("Chess", players=(2, 6), luck=0),
+    ]
+    result = rank([calm, player(2)], games, Limits(2))
+    assert titles(result) == ["Chess", "A bit", "Dice fest"]
+    assert result[1].disliked == [(1, "luck")] and not result[1].strongly_disliked
+    assert result[2].strongly_disliked and not result[2].too_much
+    assert match(calm, game(luck=0)) == 1

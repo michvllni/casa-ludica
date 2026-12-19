@@ -24,7 +24,7 @@ def load_players(database: sqlite3.Connection, ids: list[int]) -> list[ranking.P
         ids,
     ).fetchall()
     preferences = database.execute(
-        f"SELECT profile_id, slug, score, no_thanks FROM preferences JOIN traits"  # noqa: S608
+        f"SELECT profile_id, slug, choice FROM preferences JOIN traits"  # noqa: S608
         f" ON traits.id = trait_id WHERE profile_id IN ({marks})",
         ids,
     ).fetchall()
@@ -56,8 +56,8 @@ def load_players(database: sqlite3.Connection, ids: list[int]) -> list[ranking.P
             ranking.Player(
                 id=row["id"],
                 name=row["name"],
-                scores={p["slug"]: p["score"] for p in mine},
-                no_thanks=frozenset(p["slug"] for p in mine if p["no_thanks"]),
+                likes=frozenset(p["slug"] for p in mine if p["choice"] == 1),
+                no_thanks=frozenset(p["slug"] for p in mine if p["choice"] == -1),
                 preferred_minutes=row["preferred_minutes"],
                 levels={p["slug"]: p["level"] for p in levels if p["profile_id"] == row["id"]},
                 ratings=ratings.get(row["id"], {}),

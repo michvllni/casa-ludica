@@ -204,6 +204,10 @@ fieldset .hint { margin: 0 0 0.4rem; line-height: 1.3; }
 
 .rating:has(:checked) input[type="range"] { opacity: 0.4; }
 .value { min-width: 4.5rem; font-weight: 600; text-align: center; white-space: nowrap; }
+/* Level sliders (D105): room for "No thanks", so every slider is as long as the others,
+   and no coloured fill while there is no level yet */
+.rating[data-below] .value { min-width: 6.5em; }
+.rating[data-unset] input[type="range"] { accent-color: var(--muted); }
 
 .no-thanks { position: relative; }
 
@@ -465,14 +469,17 @@ button:disabled { opacity: 0.4; cursor: default; }
 .guest-link .link { overflow-wrap: anywhere; font-size: 0.9rem; }
 .answers { padding-left: 1.2rem; }
 
-/* Features: three choices side by side, the chosen one filled (D105) */
+/* Features: three choices side by side, the chosen one filled (D105). The radio covers its whole
+   button; the span after it shows the state, so this works without :has() */
 .feature-choices { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 0.4rem; background: var(--border); border: 1px solid var(--border); border-radius: 0.6rem; overflow: hidden; }
 /* Side by side when they fit, wrapping with large text; the 1px gaps draw the dividers */
-.feature-choices label { position: relative; flex: 1 1 6.5em; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.25rem 0.4rem; margin: 0; background: var(--surface); text-align: center; font-weight: 400; cursor: pointer; }
+.feature-choices label { position: relative; flex: 1 1 6.5em; display: flex; margin: 0; background: var(--surface); font-weight: 400; cursor: pointer; }
 .feature-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.feature-choices label:has(input:checked) { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.feature-choices label:has(input[value="no"]:checked) { background: var(--text); color: var(--background); }
-.feature-choices label:has(input:focus-visible) { outline: 3px solid var(--text); outline-offset: -5px; }
+.feature-choices span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.25rem 0.4rem; text-align: center; }
+.feature-choices input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.feature-choices input[value="-1"]:checked + span { background: var(--text); color: var(--background); }
+/* In the span's own text colour, so it shows on every state */
+.feature-choices input:focus-visible + span { outline: 3px solid currentColor; outline-offset: -5px; }
 @media (forced-colors: active) {
-  .feature-choices label:has(input:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .feature-choices input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }

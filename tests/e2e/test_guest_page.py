@@ -42,6 +42,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it").check()
     page.get_by_role("group", name="Bluffing").get_by_role("radio", name="No thanks").check()
     page.get_by_role("slider", name="Complexity").fill("2.5")
+    page.get_by_role("slider", name="Luck").fill("-0.5")  # no thanks (D105)
     page.get_by_role("button", name="Make my link").click()
     heading = page.get_by_role("heading", name="Your link")
     expect(heading).to_be_focused()
@@ -68,6 +69,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(answers).to_contain_text("Dice: I like it")
     expect(answers).to_contain_text("Bluffing: No thanks")
     expect(answers).to_contain_text("Complexity: 2.5 / 5")
+    expect(answers).to_contain_text("Luck: No thanks")
     expect(page.get_by_label("Name")).to_have_value(name)
     assert "#" not in page.url  # the answers leave the address bar
     page.screenshot(path=f"test-results/welcome-{page.context.browser.browser_type.name}.png")
@@ -76,6 +78,9 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     dice = page.get_by_role("group", name="Dice")
     expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
     expect(page.get_by_role("slider", name="Complexity")).to_have_value("2.5")
+    expect(page.get_by_role("slider", name="Luck")).to_have_value("-0.5")
+    page.get_by_role("slider", name="Luck").scroll_into_view_if_needed()
+    page.screenshot(path=f"test-results/levels-{page.context.browser.browser_type.name}.png")
 
     # The same link again, on a phone that now has a profile: Enter makes a new one, and saving
     # into the phone's profile is a separate form

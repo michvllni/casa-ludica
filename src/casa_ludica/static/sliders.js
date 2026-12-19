@@ -7,12 +7,13 @@ function update(rating) {
   const slider = rating.querySelector("input[type=range]");
   const refused = rating.querySelector("input[type=checkbox]")?.checked;
   const value = Number(slider.value);
-  // "zero" is the text for the far left, "unit" follows the number, "more" marks an open end,
-  // "checked" is read out while the checkbox is ticked ("no thanks" when it is missing)
-  const { zero, unit = "", more, checked } = rating.dataset;
+  // "zero" is the text at 0, "below" left of it, "unit" follows the number, "more" marks an
+  // open end, "checked" is read out while the checkbox is ticked ("no thanks" when it is missing)
+  const { zero, below, unit = "", more, checked } = rating.dataset;
   const plus = more && slider.value === slider.max ? "+" : "";
-  const text = value === 0 ? zero : number.format(value) + plus + unit;
+  const text = value < 0 ? below : value === 0 ? zero : number.format(value) + plus + unit;
   rating.querySelector(".value").textContent = refused ? "–" : text;
+  if (below !== undefined) rating.toggleAttribute("data-unset", value <= 0);
   slider.setAttribute("aria-valuetext", refused ? (checked ?? noThanks) : text);
 }
 

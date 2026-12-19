@@ -348,7 +348,7 @@ def _lobby_page(
     )
 
 
-GUEST_CHOICES = {"like": (5, 0), "no": (0, 1)}  # form value: (score, no_thanks); a like is 5 (D105)
+GUEST_CHOICES = {"like": 1, "no": -1}  # form value: choice (D105)
 
 
 @router.post("/lobbies/{code}/guest")
@@ -385,9 +385,8 @@ def join_as_guest(
                 (name, profiles.name_key(name)),
             ).lastrowid
             database.executemany(
-                "INSERT INTO preferences (profile_id, trait_id, score, no_thanks)"
-                " VALUES (?, ?, ?, ?)",
-                [(guest_id, trait_id, *GUEST_CHOICES[v]) for trait_id, v in chosen.items()],
+                "INSERT INTO preferences (profile_id, trait_id, choice) VALUES (?, ?, ?)",
+                [(guest_id, trait_id, GUEST_CHOICES[v]) for trait_id, v in chosen.items()],
             )
             if find_lobby(database, code):
                 database.execute(

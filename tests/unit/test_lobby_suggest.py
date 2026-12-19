@@ -145,7 +145,7 @@ def test_back_cannot_leave_the_site(admin, device):
 
 def test_notes_for_refused_features(admin, device):
     add(admin, title="Dice game", min_players="1", tag="1")
-    anna = person(device, "Anna", **{"trait-3": "0", "no-thanks-3": "1"})
+    anna = person(device, "Anna", **{"trait-3": "-1"})
     code = open_lobby(anna)
     page = anna.get(f"/lobbies/{code}/games").text
     assert "like “Dice”" in page

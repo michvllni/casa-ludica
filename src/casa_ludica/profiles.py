@@ -212,7 +212,7 @@ def me(
     if not profile:
         return redirect("/")
     traits = database.execute(
-        "SELECT traits.*, coalesce(score, 0) AS score, coalesce(no_thanks, 0) AS no_thanks"
+        "SELECT traits.*, coalesce(choice, 0) AS choice"
         " FROM traits LEFT JOIN preferences ON trait_id = traits.id AND profile_id = ?"
         " WHERE kind = 'feature' ORDER BY position, traits.id",
         (profile["id"],),
@@ -248,6 +248,10 @@ def save_preferences(
     return redirect("/me?saved=1")
 
 
+FEATURE_CHOICES = {"1": 1, "0": 0, "-1": -1}  # like, don't care, no thanks (D105)
+NO_THANKS_STOP = "-0.5"  # a level slider's first stop, saved as -1 (D105)
+
+
 def apply_preferences(
     database: sqlite3.Connection, profile_id: int, field: Callable[[str], str]
 ) -> None:
@@ -258,20 +262,13 @@ def apply_preferences(
         if kind == "level":
             _save_level(database, profile_id, trait_id, field)
             continue
-        score = field(f"trait-{trait_id}")
-        # "no" from the three choices (D105); a score with a no-thanks box from older pages
-        no_thanks = score == "no" or bool(field(f"no-thanks-{trait_id}"))
-        if no_thanks:
-            score = "0"
-        if not SCORE.fullmatch(score):
+        choice = FEATURE_CHOICES.get(field(f"trait-{trait_id}"))
+        if choice is None:
             continue  # not part of this form, for example a trait added in the meantime
-        if float(score) > 0:
-            score = "5"  # every like counts the same (D105)
         database.execute(
-            "INSERT INTO preferences (profile_id, trait_id, score, no_thanks)"
-            " VALUES (?, ?, ?, ?) ON CONFLICT (profile_id, trait_id)"
-            " DO UPDATE SET score = excluded.score, no_thanks = excluded.no_thanks",
-            (profile_id, trait_id, 0.0 if no_thanks else float(score), no_thanks),
+            "INSERT INTO preferences (profile_id, trait_id, choice) VALUES (?, ?, ?)"
+            " ON CONFLICT (profile_id, trait_id) DO UPDATE SET choice = excluded.choice",
+            (profile_id, trait_id, choice),
         )
     if field("minutes"):  # the Me page always sends it, "0" for any length
         database.execute(
@@ -283,10 +280,13 @@ def apply_preferences(
 def _save_level(
     database: sqlite3.Connection, profile_id: int, trait_id: int, field: Callable[[str], str]
 ) -> None:
+    # One slider (D105): its stop left of 0 is "no thanks", 0 "don't care", then the level wanted
     level = field(f"level-{trait_id}")
-    if not SCORE.fullmatch(level):
+    if level == NO_THANKS_STOP:
+        level = "-1"
+    elif not SCORE.fullmatch(level):
         return  # not part of this form
-    if field(f"any-{trait_id}"):
+    if float(level) == 0:
         database.execute(
             "DELETE FROM level_preferences WHERE profile_id = ? AND trait_id = ?",
             (profile_id, trait_id),

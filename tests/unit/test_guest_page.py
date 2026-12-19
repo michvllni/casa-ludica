@@ -18,9 +18,11 @@ def test_the_guest_page_is_built_in_both_languages(tmp_path):
     assert '<html lang="de">' in german and "Deine Spielvorlieben" in german
     assert '<html lang="en">' in english and "Your game preferences" in english
     assert 'data-app="https://example.test"' in english
-    # Every feature and level, named by slug, with the Me page's sliders
+    # Every feature and level, named by slug: three choices per feature, sliders for levels
     for slug in ("dice", "bluffing", "complexity", "communication"):
         assert f'data-slug="{slug}"' in english
+    assert english.count('value="-1"') == english.count('class="feature"') > 0
+    assert 'data-slug="board"' not in english
     assert 'name="minutes"' in english
     assert 'href="../static/style.css"' in english and 'href="static/style.css"' in german
     for name in ("style.css", "sliders.js", "guest.js", "icon.svg"):

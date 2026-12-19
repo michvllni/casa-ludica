@@ -21,8 +21,8 @@ def test_guest_joins_with_quick_answers(app, device):
     assert "Join as a guest" not in response.text
     me = phone.get("/me").text
     assert "here as a guest" in me
-    assert 'name="trait-3" value="5" checked' in me
-    assert 'name="trait-4" value="no" checked' in me
+    assert 'name="trait-3" value="1" checked' in me
+    assert 'name="trait-4" value="-1" checked' in me
     assert 'name="no-thanks-3" value="1" checked' not in me
     choose = device().get("/").text
     assert re.search(r"Gus</span> <small>guest</small>", choose)

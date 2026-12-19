@@ -81,13 +81,13 @@ def test_unknown_lobby(device, code):
 def test_suggestions_follow_the_members(admin, device):
     add(admin, title="Dice game", min_players="1", tag="1")
     add(admin, title="Card game", min_players="1", tag="2")
-    anna = person(device, "Anna", **{"trait-3": "5"})
+    anna = person(device, "Anna", **{"trait-3": "1"})
     code = open_lobby(anna, count="2")
     assert re.findall(r"<strong>(.*?)</strong>", anna.get(f"/lobbies/{code}/live").text)[:2] == [
         "Dice game",
         "Card game",
     ]
-    bo = person(device, "Bo", **{"trait-4": "5", "trait-3": "0", "no-thanks-3": "1"})
+    bo = person(device, "Bo", **{"trait-4": "1", "trait-3": "-1"})
     bo.post(f"/lobbies/{code}/join")
     page = anna.get(f"/lobbies/{code}/live").text
     assert page.index("Card game") < page.index("Below the line") < page.index("Dice game")
