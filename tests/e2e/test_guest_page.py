@@ -102,3 +102,13 @@ def test_without_a_link_the_welcome_page_offers_a_new_profile(page: Page):
     expect(page.get_by_text("This page opens with the link")).to_be_visible()
     page.get_by_role("link", name="New profile").click()
     expect(page.get_by_role("heading", name="New profile")).to_be_visible()
+
+
+def test_without_storage_the_page_says_to_keep_the_link(page: Page, guest_page):
+    """Private mode may refuse storage: then the page doesn't promise to remember the link."""
+    page.add_init_script("Storage.prototype.setItem = () => { throw new Error('refused') }")
+    page.goto(guest_page + "en/")
+    page.get_by_label("Name").fill("Gus")
+    page.get_by_role("button", name="Make my link").click()
+    expect(page.get_by_text("This browser can't remember anything")).to_be_visible()
+    expect(page.get_by_text("open this page again")).to_have_count(0)

@@ -72,7 +72,10 @@ form.addEventListener("submit", (event) => {
   try {
     localStorage.setItem(KEPT, JSON.stringify(data));
   } catch {
-    // private browsing may refuse; the link still works
+    // Storage is refused (private browsing, blocked): the link still works, but this page
+    // won't show it again, so don't promise that
+    const hint = result.querySelector("[data-hint]");
+    hint.textContent = hint.dataset.notKept;
   }
   show(data);
   status.textContent = "";
