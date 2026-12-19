@@ -234,3 +234,85 @@ def test_rotating_the_key_says_so_and_offers_an_env_file(admin):
     assert "Rotate the key" in page and "stops working at once" in page
     assert key not in page  # shown only once
     assert "Key rotated: the old one no longer works." in admin.post("/admin/api-access").text
+
+
+# --- BoardGameGeek ----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def with_bgg(app):
+    from test_bgg import FakeBgg
+    from test_bgg import client as bgg_client
+
+    fake = FakeBgg()
+    app.state.bgg = bgg_client(fake)
+    return fake
+
+
+def test_bgg_search_and_link(app, api, with_bgg):
+    from bgg_sample import CASTLE_BGG_ID
+
+    game_id = api.post("/api/v1/games", json=GAME).json()["id"]
+    assert api.get(f"/api/v1/games/{game_id}").json()["bgg"] is None
+    hits = api.get("/api/v1/bgg/search", params={"q": "Castle"}).json()
+    castle = next(hit for hit in hits if hit["bgg_id"] == CASTLE_BGG_ID)
+    assert castle["game_id"] is None and set(castle) == {
+        "bgg_id",
+        "name",
+        "year",
+        "expansion",
+        "game_id",
+    }
+
+    linked = api.post(f"/api/v1/games/{game_id}/bgg", json={"bgg_id": CASTLE_BGG_ID})
+    assert linked.status_code == 200
+    assert linked.json()["bgg"]["id"] == CASTLE_BGG_ID
+    assert (app.state.covers / f"bgg/{CASTLE_BGG_ID}.jpg").is_file()
+    hits = api.get("/api/v1/bgg/search", params={"q": "Castle"}).json()
+    assert next(h for h in hits if h["bgg_id"] == CASTLE_BGG_ID)["game_id"] == game_id
+
+    # Another game can't take the same BGG game; unlinking frees it
+    other = api.post("/api/v1/games", json=GAME | {"title": "Other"}).json()["id"]
+    asked = len(with_bgg.requests)
+    with_bgg.status = 500  # refused before BGG is asked, whatever BGG would say
+    taken = api.post(f"/api/v1/games/{other}/bgg", json={"bgg_id": CASTLE_BGG_ID})
+    assert taken.status_code == 409 and len(with_bgg.requests) == asked
+    with_bgg.status = None
+    unlinked = api.delete(f"/api/v1/games/{game_id}/bgg")
+    assert unlinked.status_code == 200 and unlinked.json()["bgg"] is None
+    assert not (app.state.covers / f"bgg/{CASTLE_BGG_ID}.jpg").exists()
+
+
+def test_bgg_without_a_key_or_with_bad_requests(app, api, with_bgg):
+    game_id = api.post("/api/v1/games", json=GAME).json()["id"]
+    assert api.post("/api/v1/games/999/bgg", json={"bgg_id": 5}).status_code == 404
+    assert api.post(f"/api/v1/games/{game_id}/bgg", json={"bgg_id": 0}).status_code == 422
+    assert api.post(f"/api/v1/games/{game_id}/bgg", json={"bgg_id": 5, "x": 1}).status_code == 422
+    with_bgg.status = 429
+    limited = api.get("/api/v1/bgg/search", params={"q": "Castle"})
+    assert limited.status_code == 429
+    app.state.bgg.use_token(app.state.bgg.token)  # a new key ends BGG's wait
+    with_bgg.status = 202
+    busy = api.get("/api/v1/bgg/search", params={"q": "Busy"})
+    assert busy.status_code == 503 and busy.headers["retry-after"] == "10"
+    assert "try again" in busy.json()["detail"]
+    asked = len(with_bgg.requests)
+    app.state.bgg.use_token(None)
+    no_key = api.get("/api/v1/bgg/search", params={"q": "Castle"})
+    assert no_key.status_code == 503 and "no key" in no_key.json()["detail"]
+    assert api.post(f"/api/v1/games/{game_id}/bgg", json={"bgg_id": 5}).status_code == 503
+    assert len(with_bgg.requests) == asked  # BGG isn't asked without a key
+
+
+def test_bgg_needs_the_key(device):
+    assert device().get("/api/v1/bgg/search", params={"q": "x"}).status_code == 401
+    assert device().post("/api/v1/games/1/bgg", json={"bgg_id": 5}).status_code == 401
+    assert device().delete("/api/v1/games/1/bgg").status_code == 401
+
+
+def test_a_delete_needs_no_length_but_chunks_are_still_refused(device, api):
+    assert api.delete("/api/v1/games/999/bgg").status_code == 404
+    chunked = api.request(
+        "DELETE", "/api/v1/games/999/bgg", headers={"Transfer-Encoding": "chunked"}
+    )
+    assert chunked.status_code == 411

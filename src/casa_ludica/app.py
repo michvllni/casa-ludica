@@ -89,6 +89,10 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         """FastAPI reads a JSON body before checking the key, so its size is checked first."""
         if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD"):
             length = request.headers.get("content-length", "")
+            # A DELETE carries no body; without a length or chunks there is nothing to read
+            bodiless = request.method == "DELETE" and "transfer-encoding" not in request.headers
+            if not length and bodiless:
+                return await call_next(request)
             if not length.isdecimal():
                 return JSONResponse({"detail": "Content-Length is needed"}, status_code=411)
             if int(length) > api.MAX_BODY:

@@ -13,7 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from casa_ludica import admin, bgdb, db, games, importer
+from casa_ludica import admin, bgdb, bgg, bgg_data, db, games, importer
 from casa_ludica.security import RateLimiter, hash_token
 from casa_ludica.web import Database
 
@@ -101,8 +101,10 @@ def _game_json(database: sqlite3.Connection, game_id: int) -> dict[str, Any]:
         "base_game_id",
         "bgdb_id",
     )
+    link = bgg_data.linked(database, game_id)
     return {
         **{field: game[field] for field in fields},
+        "bgg": {"id": link.bgg_id, "name": link.game.name} if link else None,
         "has_cover": bool(game["cover"]),
         "levels": levels,
         "tags": tags,
@@ -191,6 +193,78 @@ def search_bgdb(request: Request, database: Database, q: str) -> list[dict[str, 
         }
         for hit in hits
     ]
+
+
+class BggLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    bgg_id: int = Field(ge=1, lt=10**9)
+
+
+def _bgg(request: Request) -> bgg.Client:
+    client: bgg.Client = request.app.state.bgg
+    if not client.enabled:
+        raise HTTPException(503, "BGG has no key on this server")
+    return client
+
+
+def _bgg_failed(error: bgg.BggError) -> HTTPException:
+    if error.kind == "taken":
+        return HTTPException(409, "Another game is linked to this BGG game")
+    if error.kind == "not_found":
+        return HTTPException(404, "BGG doesn't know this game")
+    if error.kind == "busy":  # BGG prepares the answer; asking again shortly works
+        return HTTPException(503, "BGG: busy, try again shortly", headers={"Retry-After": "10"})
+    headers = {"Retry-After": str(error.wait_seconds)} if error.wait_seconds else None
+    status = 429 if error.kind == "limit" else 502
+    return HTTPException(status, f"BGG: {error.kind}", headers=headers)
+
+
+@router.get("/bgg/search")
+def search_bgg(request: Request, database: Database, q: str) -> list[dict[str, Any]]:
+    """Games on BGG by title, and which of them are linked to a game in the collection.
+    Through the server's BGG client, so BGG's rules hold: spaced out, results kept (D79)."""
+    try:
+        hits = _bgg(request).search(q[:100])
+    except bgg.BggError as error:
+        raise _bgg_failed(error) from error
+    return [
+        {
+            "bgg_id": hit.id,
+            "name": hit.name,
+            "year": hit.year,
+            "expansion": hit.expansion,
+            "game_id": bgg_data.owner(database, hit.id),
+        }
+        for hit in hits
+    ]
+
+
+@router.post("/games/{game_id}/bgg")
+def link_bgg(
+    request: Request, database: Database, game_id: admin.RowId, body: BggLink
+) -> dict[str, Any]:
+    """Links the game to a BGG game like the game form does: BGG's data and covers, stored
+    apart from our own fields (D79). Linking again refreshes the data."""
+    client = _bgg(request)
+    if not games.find_game(database, game_id):
+        raise HTTPException(404, "No such game")
+    other = bgg_data.owner(database, body.bgg_id)
+    if other is not None and other != game_id:  # refused before asking BGG, like the form
+        raise _bgg_failed(bgg.BggError("taken"))
+    try:
+        bgg_data.link(database, request.app.state.covers, client, game_id, body.bgg_id)
+    except bgg.BggError as error:
+        raise _bgg_failed(error) from error
+    return _game_json(database, game_id)
+
+
+@router.delete("/games/{game_id}/bgg")
+def unlink_bgg(request: Request, database: Database, game_id: admin.RowId) -> dict[str, Any]:
+    if not games.find_game(database, game_id):
+        raise HTTPException(404, "No such game")
+    bgg_data.unlink(database, request.app.state.covers, game_id)
+    return _game_json(database, game_id)
 
 
 @router.post("/games", status_code=201)
