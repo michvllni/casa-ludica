@@ -77,6 +77,9 @@ the catalog:
 | `GET /api/v1/tags` | Every tag, spelled as on BGG, with how many games have it |
 | `GET /api/v1/games`, `GET /api/v1/games/{id}` | Games with their levels and tags |
 | `GET /api/v1/bgdb/search?q=…` | Games on BGDB, and which are in the collection already |
+| `GET /api/v1/bgg/search?q=…` | Games on BGG, and which game in the collection is linked to each (needs a BGG key, otherwise 503) |
+| `POST /api/v1/games/{id}/bgg` | Link a game to a BGG game, `{"bgg_id": 123}`, like the game form: BGG's data and cover are stored apart from our fields; again to refresh |
+| `DELETE /api/v1/games/{id}/bgg` | Undo a game's BGG link and remove its BGG covers |
 | `POST /api/v1/games` | Adds a game: from `bgdb_id`, or from title, players and minutes. Fields given win over BGDB's |
 | `PATCH /api/v1/games/{id}` | Changes only the fields given. `levels` merges (`null` removes one); `tags` replaces |
 

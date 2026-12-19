@@ -167,6 +167,7 @@ def summary(game: dict) -> dict:
         **{field: game[field] for field in fields},
         "levels": game["levels"],
         "tags": game["tags"],
+        "bgg": game.get("bgg"),
         "page": game["page"],
     }
 
@@ -184,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="test the address and the key")
     commands.add_parser("games", help="the collection without descriptions")
-    for name in ("get", "post", "patch"):
+    for name in ("get", "post", "patch", "delete"):
         command = commands.add_parser(name, help=f"{name.upper()} a path under {PREFIX}")
         command.add_argument("path")
     tags = commands.add_parser("tags", help="add or remove tags of a game, keeping the others")
@@ -211,8 +212,8 @@ def main(argv: list[str] | None = None) -> int:
             result = call(url, key, "PATCH", game_path, {"tags": names})
         elif args.command == "games":
             result = [summary(game) for game in call(url, key, "GET", PREFIX + "games")]
-        elif args.command == "get":
-            result = call(url, key, "GET", args.path)
+        elif args.command in ("get", "delete"):
+            result = call(url, key, args.command.upper(), args.path)
         else:
             result = call(url, key, args.command.upper(), args.path, read_body())
     except Problem as problem:
