@@ -1,0 +1,41 @@
+{# The sliders for features, levels and length; shared by the Me page and the guest page (D104).
+   Needs traits, levels, max_minutes and preferred_minutes. #}
+  {% for trait in traits %}
+  {% set description = trait['description_' + language] %}
+  <fieldset data-slug="{{ trait.slug }}"{% if description %} aria-describedby="about-{{ trait.id }}"{% endif %}>
+    <legend>{{ trait['name_' + language] }}</legend>
+    {% if description %}<p class="hint" id="about-{{ trait.id }}">{{ description }}</p>{% endif %}
+    {% set value = '–' if trait.no_thanks else t('dont_care') if trait.score == 0 else number(trait.score) %}
+    <div class="rating" data-zero="{{ t('dont_care') }}">
+      <input type="range" name="trait-{{ trait.id }}" min="0" max="5" step="0.5" value="{{ trait.score }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ t('no_thanks') if trait.no_thanks else value }}">
+      <span class="value" aria-hidden="true">{{ value }}</span>
+      <label class="no-thanks"><input type="checkbox" name="no-thanks-{{ trait.id }}" value="1"{% if trait.no_thanks %} checked{% endif %}><span>{{ t('no_thanks') }}</span></label>
+    </div>
+  </fieldset>
+  {% endfor %}
+  <h2>{{ t('levels') }}</h2>
+  <p>{{ t('levels_help') }}</p>
+  {% for trait in levels %}
+  {% set mind = trait.level is not none %}
+  {% set level = trait.level if mind else 0 %}
+  {% set value = number(level) if mind else t('dont_care') %}
+  <fieldset data-slug="{{ trait.slug }}" aria-describedby="about-{{ trait.id }}">
+    <legend>{{ trait['name_' + language] }}</legend>
+    <p class="hint" id="about-{{ trait.id }}">{{ trait['description_' + language] }}</p>
+    <div class="rating" data-zero="{{ number(0) }}" data-checked="{{ t('dont_care') }}">
+      <input type="range" name="level-{{ trait.id }}" min="0" max="5" step="0.5" value="{{ level }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ value }}">
+      <span class="value" aria-hidden="true">{{ value if mind else '–' }}</span>
+      <label class="no-thanks"><input type="checkbox" name="any-{{ trait.id }}" value="1"{% if not mind %} checked{% endif %}><span>{{ t('dont_care') }}</span></label>
+    </div>
+  </fieldset>
+  {% endfor %}
+  <fieldset class="spaced" aria-describedby="about-length">
+    <legend>{{ t('length') }}</legend>
+    <p class="hint" id="about-length">{{ t('length_hint') }}</p>
+    {% set minutes = preferred_minutes or 0 %}
+    {% set value = t('length_any') if not minutes else number(minutes) ~ ('+' if minutes == max_minutes else '') ~ ' ' ~ t('minutes') %}
+    <div class="rating" data-zero="{{ t('length_any') }}" data-unit=" {{ t('minutes') }}" data-more="1">
+      <input type="range" name="minutes" min="0" max="{{ max_minutes }}" step="15" value="{{ minutes }}" aria-label="{{ t('length') }}" aria-valuetext="{{ value }}">
+      <span class="value" aria-hidden="true">{{ value }}</span>
+    </div>
+  </fieldset>

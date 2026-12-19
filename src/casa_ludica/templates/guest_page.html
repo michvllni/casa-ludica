@@ -1,0 +1,53 @@
+<!doctype html>
+{# The guest page on GitHub Pages (D104): built by scripts/build_guest_page.py, served without
+   this app. Answers stay in the guest's browser and go into a link to /welcome. #}
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ t('guest_title') }} – Casa Ludica</title>
+  <link rel="icon" href="{{ root }}static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ root }}static/style.css">
+</head>
+<body>
+  <header>
+    <span class="brand"><img src="{{ root }}static/icon.svg" alt="" width="28" height="28">Casa Ludica</span>
+    <form class="languages" method="get" aria-label="{{ t('language') }}">
+      <button formaction="{{ root }}" lang="de" aria-label="Deutsch" aria-pressed="{{ 'true' if language == 'de' else 'false' }}">DE</button>
+      <button formaction="{{ root }}en/" lang="en" aria-label="English" aria-pressed="{{ 'true' if language == 'en' else 'false' }}">EN</button>
+    </form>
+  </header>
+  <main>
+    <h1>{{ t('guest_title') }}</h1>
+    <p>{{ t('guest_intro') }}</p>
+    <form data-sliders data-guest data-app="{{ app_url }}" data-unsaved="{{ t('unsaved') }}" data-no-thanks="{{ t('no_thanks') }}">
+      <div class="stack">
+        <label>{{ t('name') }}
+          <input name="name" required maxlength="30" autocomplete="nickname">
+        </label>
+      </div>
+      <h2>{{ t('features') }}</h2>
+      <p>{{ t('preferences_help') }}</p>
+      {% include "_preferences.html" %}
+      <div class="actions">
+        <button>{{ t('guest_make_link') }}</button>
+      </div>
+    </form>
+    <section class="guest-link" data-result hidden aria-labelledby="link-heading">
+      <h2 id="link-heading" tabindex="-1">{{ t('guest_your_link') }}</h2>
+      <p>{{ t('guest_link_hint') }}</p>
+      <p class="link"><a data-link href="#"></a></p>
+      <div class="actions">
+        <button type="button" data-copy data-copied="{{ t('guest_copied') }}">{{ t('guest_copy') }}</button>
+        <button type="button" class="secondary" data-share data-title="{{ t('guest_share_title') }}" hidden>{{ t('guest_share') }}</button>
+      </div>
+      <p class="hint" role="status" data-status></p>
+      <p class="hint">{{ t('guest_privacy') }}</p>
+    </section>
+  </main>
+  <script src="{{ root }}static/sliders.js" type="module"></script>
+  <script src="{{ root }}static/guest.js" type="module"></script>
+</body>
+</html>
