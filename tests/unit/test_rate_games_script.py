@@ -134,7 +134,8 @@ class _Site(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_DELETE(self):  # noqa: N802
-        body = json.dumps({"deleted": self.path}).encode()
+        sent = self.headers.get("Content-Length")
+        body = json.dumps({"deleted": self.path, "length": sent}).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -178,4 +179,5 @@ def test_a_query_with_spaces_arrives_encoded(site):
 def test_delete_sends_no_body(site, tmp_path, monkeypatch, capsys):
     env = env_file(tmp_path, f"CASA_LUDICA_URL={site}\nCASA_LUDICA_API_KEY={KEY}\n")
     assert script.main(["--env", str(env), "delete", "/api/v1/games/3/bgg"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"deleted": "/api/v1/games/3/bgg"}
+    answer = json.loads(capsys.readouterr().out)
+    assert answer == {"deleted": "/api/v1/games/3/bgg", "length": None}

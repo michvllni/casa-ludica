@@ -273,8 +273,11 @@ def test_bgg_search_and_link(app, api, with_bgg):
 
     # Another game can't take the same BGG game; unlinking frees it
     other = api.post("/api/v1/games", json=GAME | {"title": "Other"}).json()["id"]
+    asked = len(with_bgg.requests)
+    with_bgg.status = 500  # refused before BGG is asked, whatever BGG would say
     taken = api.post(f"/api/v1/games/{other}/bgg", json={"bgg_id": CASTLE_BGG_ID})
-    assert taken.status_code == 409
+    assert taken.status_code == 409 and len(with_bgg.requests) == asked
+    with_bgg.status = None
     unlinked = api.delete(f"/api/v1/games/{game_id}/bgg")
     assert unlinked.status_code == 200 and unlinked.json()["bgg"] is None
     assert not (app.state.covers / f"bgg/{CASTLE_BGG_ID}.jpg").exists()
@@ -288,15 +291,23 @@ def test_bgg_without_a_key_or_with_bad_requests(app, api, with_bgg):
     with_bgg.status = 429
     limited = api.get("/api/v1/bgg/search", params={"q": "Castle"})
     assert limited.status_code == 429
+    app.state.bgg.use_token(app.state.bgg.token)  # a new key ends BGG's wait
+    with_bgg.status = 202
+    busy = api.get("/api/v1/bgg/search", params={"q": "Busy"})
+    assert busy.status_code == 503 and busy.headers["retry-after"] == "10"
+    assert "try again" in busy.json()["detail"]
+    asked = len(with_bgg.requests)
     app.state.bgg.use_token(None)
-    assert api.get("/api/v1/bgg/search", params={"q": "Castle"}).status_code == 503
+    no_key = api.get("/api/v1/bgg/search", params={"q": "Castle"})
+    assert no_key.status_code == 503 and "no key" in no_key.json()["detail"]
     assert api.post(f"/api/v1/games/{game_id}/bgg", json={"bgg_id": 5}).status_code == 503
-    assert with_bgg.requests == [r for r in with_bgg.requests if "search" in r.full_url]
+    assert len(with_bgg.requests) == asked  # BGG isn't asked without a key
 
 
 def test_bgg_needs_the_key(device):
     assert device().get("/api/v1/bgg/search", params={"q": "x"}).status_code == 401
     assert device().post("/api/v1/games/1/bgg", json={"bgg_id": 5}).status_code == 401
+    assert device().delete("/api/v1/games/1/bgg").status_code == 401
 
 
 def test_a_delete_needs_no_length_but_chunks_are_still_refused(device, api):

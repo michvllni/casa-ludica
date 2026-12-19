@@ -213,8 +213,10 @@ def _bgg_failed(error: bgg.BggError) -> HTTPException:
         return HTTPException(409, "Another game is linked to this BGG game")
     if error.kind == "not_found":
         return HTTPException(404, "BGG doesn't know this game")
+    if error.kind == "busy":  # BGG prepares the answer; asking again shortly works
+        return HTTPException(503, "BGG: busy, try again shortly", headers={"Retry-After": "10"})
     headers = {"Retry-After": str(error.wait_seconds)} if error.wait_seconds else None
-    status = {"limit": 429, "busy": 503}.get(error.kind, 502)
+    status = 429 if error.kind == "limit" else 502
     return HTTPException(status, f"BGG: {error.kind}", headers=headers)
 
 
@@ -247,6 +249,9 @@ def link_bgg(
     client = _bgg(request)
     if not games.find_game(database, game_id):
         raise HTTPException(404, "No such game")
+    other = bgg_data.owner(database, body.bgg_id)
+    if other is not None and other != game_id:  # refused before asking BGG, like the form
+        raise _bgg_failed(bgg.BggError("taken"))
     try:
         bgg_data.link(database, request.app.state.covers, client, game_id, body.bgg_id)
     except bgg.BggError as error:

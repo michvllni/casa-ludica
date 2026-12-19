@@ -67,8 +67,9 @@ matches, offer to add it:
 - Without a BGDB match, send title, min/max players, min/max minutes and min_age from the box or
   your research.
 
-**Link to BoardGameGeek** when the game has no `bgg` yet and the server has a BGG key (otherwise
-these answer 503; skip them):
+**Link to BoardGameGeek** when the game has no `bgg` yet. "503: BGG has no key on this server"
+means skip linking; "503: BGG: busy" means BGG is preparing the answer, so try again after about
+10 seconds; 429 means wait as long as Retry-After says.
 
 - `API get "/api/v1/bgg/search?q=<title>"`: BGG's games by title, each with `game_id` when a game
   in the collection is already linked to it. Pick the base game (not an expansion) and the
@@ -76,7 +77,8 @@ these answer 503; skip them):
 - `echo '{"bgg_id": 123}' | API post /api/v1/games/<id>/bgg` links it: BGG's data and cover are
   stored apart from our fields, and the game's page shows the cover when it has no own photo.
   `API delete /api/v1/games/<id>/bgg` undoes a wrong link. BGG answers slowly (5 s between
-  requests), so link one game at a time.
+  requests), so link one game at a time. After a timeout, `API get /api/v1/games/<id>` and
+  check `bgg` before trying again: the server may have finished the link.
 
 ## 4. Research
 
