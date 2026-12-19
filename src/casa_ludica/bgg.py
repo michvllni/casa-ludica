@@ -28,7 +28,7 @@ IMAGE_HOSTS = ("cf.geekdo-images.com",)
 USER_AGENT = "casa-ludica (+https://github.com/michvllni/casa-ludica)"
 TIMEOUT = 15
 SPACING = 5.0  # seconds between two requests to the API
-MAX_HITS = 30  # search results kept; a search with this many may have cut some off
+MAX_HITS = 500  # search results kept; a search with this many may have cut some off
 MAX_ANSWER = 5 * 1024 * 1024
 MAX_IMAGE = 10 * 1024 * 1024
 SEARCH_SECONDS = 10 * 60
@@ -158,15 +158,23 @@ class Client:
             self._blocked_until = 0.0
 
     def search(self, query: str) -> list[Hit]:
+        """BGG's games by title. A title in quotes ("Wave") finds that exact name only."""
         query = " ".join(query.split())[:100]
+        # Typed quotes vary by keyboard: "Wave", „Wave“, “Wave”, «Wave»
+        exact = len(query) > 2 and query[0] in '"„“”«' and query[-1] in '"“”»'
+        if exact:
+            query = query[1:-1].strip()
         if not query:
             return []
+        key = f'"{query.casefold()}"' if exact else query.casefold()
         now = self.clock()
         with self._lock:
-            kept = self._cache.get(query.casefold())
+            kept = self._cache.get(key)
             if kept and kept[0] > now:
                 return kept[1]
         params = {"query": query, "type": ",".join(GAME_TYPES)}
+        if exact:
+            params["exact"] = "1"
         root = _xml(self._get("/search?" + urllib.parse.urlencode(params)))
         # BGG may list a game twice, for example an expansion also as a board game, and with an
         # alternate name first; the entries are merged, preferring the primary name
@@ -191,7 +199,7 @@ class Client:
         with self._lock:
             self._cache = {k: v for k, v in self._cache.items() if v[0] > now}
             if len(self._cache) < MAX_KEPT:
-                self._cache[query.casefold()] = (now + SEARCH_SECONDS, found)
+                self._cache[key] = (now + SEARCH_SECONDS, found)
         return found
 
     def game(self, bgg_id: int) -> tuple[str, Game]:

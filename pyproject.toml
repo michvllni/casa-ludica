@@ -1,6 +1,6 @@
 [project]
 name = "casa-ludica"
-version = "0.8.1"
+version = "0.8.2"
 description = "Board game recommendations for game night"
 readme = "README.md"
 requires-python = ">=3.14"

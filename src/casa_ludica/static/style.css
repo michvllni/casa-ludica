@@ -146,6 +146,7 @@ button, .button, .choice {
 .field-error { margin: 0.35rem 0 0; color: var(--error); }
 
 .hint { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+.required { color: var(--accent); font-weight: 600; }
 
 .actions {
   display: flex;

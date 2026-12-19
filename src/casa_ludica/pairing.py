@@ -1,8 +1,9 @@
 """Finding the BGG game for a game found on BGDB, to link it without asking (D96).
 
-The find page starts BGG's search for the title next to BGDB's, without waiting for it. The form
-for a chosen hit remembers it with that search; once the game is saved, a background job waits
-for BGG's answer, pairs the hit with it and links the game. No page ever waits for BGG.
+The form for a game chosen from a title search remembers it and starts BGG's exact search for
+its names (original first), so broad titles don't drown it. A script on the form asks for BGG's
+cover, which pairs the game and shows the cover once BGG has answered (D97). Once the game is
+saved, a background job links it, pairing first if the cover didn't. No page waits for BGG.
 """
 
 import logging
@@ -10,6 +11,7 @@ import sqlite3
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import FastAPI
@@ -26,8 +28,16 @@ MAX_PENDING = 3  # searches waiting for BGG; more are not started, so other BGG 
 _searches = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bgg-search")
 _pending: dict[str, Future[list[bgg.Hit]]] = {}
 _pending_lock = threading.Lock()
-# BGDB id -> (the hit, the find page's search)
-_chosen: dict[str, tuple[bgdb.Hit, str]] = {}
+
+
+@dataclass
+class _Chosen:
+    hit: bgdb.Hit
+    bgg_id: int | None = None  # paired already, for the cover
+    cover: tuple[bytes, str] | None = None
+
+
+_chosen: dict[str, _Chosen] = {}  # by BGDB id
 
 
 def search_ahead(client: bgg.Client, query: str) -> Future[list[bgg.Hit]] | None:
@@ -92,16 +102,24 @@ def partner(database: sqlite3.Connection, hit: bgdb.Hit, found: list[bgg.Hit]) -
     return None
 
 
-def remember(client: bgg.Client, bgdb_id: str, game: dict[str, Any], query: str) -> None:
-    """Notes the BGDB game chosen from a title search, for pairing once it is saved."""
-    if not client.enabled or not query:
+def _searches_for(hit: bgdb.Hit) -> list[str]:
+    """BGG's exact searches for the hit's names, the original first."""
+    names = (hit.original_name, hit.name)
+    return list(dict.fromkeys(f'"{n.strip()}"' for n in names if n and n.strip()))
+
+
+def remember(client: bgg.Client, bgdb_id: str, game: dict[str, Any]) -> None:
+    """Notes the BGDB game chosen from a title search and starts BGG's searches for it."""
+    if not client.enabled:
         return
+    chosen = _Chosen(bgdb.hit_of(game))
     with _pending_lock:
         _chosen.pop(bgdb_id, None)
-        _chosen[bgdb_id] = (bgdb.hit_of(game), query)
+        _chosen[bgdb_id] = chosen
         while len(_chosen) > REMEMBERED:
             del _chosen[next(iter(_chosen))]
-    search_ahead(client, query)
+    for query in _searches_for(chosen.hit):
+        search_ahead(client, query)
 
 
 def link_after_saving(app: FastAPI, game_id: int, bgdb_id: str) -> None:
@@ -112,16 +130,51 @@ def link_after_saving(app: FastAPI, game_id: int, bgdb_id: str) -> None:
     client: bgg.Client = app.state.bgg
     if chosen is None or not client.enabled:
         return
-    hit, query = chosen
 
     def work() -> None:
-        # Joins the find page's search; when too many wait, asks the client itself, which
-        # answers from its cache or waits its turn (fine in the background)
-        search = search_ahead(client, query) or _searches.submit(client.search, query)
-        found = _answer(search)
         with closing(db.connect(app.state.database)) as database:
-            paired = partner(database, hit, found) if found else None
-            if paired is not None:
-                matches.link(app, database, game_id, paired.id)
+            bgg_id = chosen.bgg_id or _pair(client, database, chosen)
+            if bgg_id is not None:
+                matches.link(app, database, game_id, bgg_id)
 
     app.state.run_later(work)
+
+
+def _pair(client: bgg.Client, database: sqlite3.Connection, chosen: _Chosen) -> int | None:
+    found: dict[int, bgg.Hit] = {}
+    for query in _searches_for(chosen.hit):
+        # Joins the search started with the form; when too many wait, asks the client itself,
+        # which answers from its cache or waits its turn (fine off the page)
+        search = search_ahead(client, query) or _searches.submit(client.search, query)
+        hits = _answer(search)
+        if len(hits) >= bgg.MAX_HITS:
+            return None  # cut off: the right game may be missing
+        for hit in hits:
+            found.setdefault(hit.id, hit)
+    paired = partner(database, chosen.hit, list(found.values())) if found else None
+    return paired.id if paired else None
+
+
+def cover(app: FastAPI, bgdb_id: str) -> tuple[bytes, str] | None:
+    """BGG's cover for the chosen BGDB game, as received, and its file ending; None without a
+    clear pair or a cover. Waits for BGG, so it is asked for by a script, never by a page."""
+    with _pending_lock:
+        chosen = _chosen.get(bgdb_id)
+    client: bgg.Client = app.state.bgg
+    if chosen is None or not client.enabled:
+        return None
+    if chosen.cover is not None:
+        return chosen.cover
+    with closing(db.connect(app.state.database)) as database:
+        bgg_id = chosen.bgg_id or _pair(client, database, chosen)
+    if bgg_id is None:
+        return None
+    chosen.bgg_id = bgg_id
+    try:
+        _, game = client.game(bgg_id)
+        picture = client.image(game.image) if game.image else None
+    except bgg.BggError as error:
+        log.warning("BGG: no cover for %s (%s)", bgg_id, error.kind)
+        return None
+    chosen.cover = picture
+    return picture

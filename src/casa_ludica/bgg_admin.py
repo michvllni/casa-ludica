@@ -10,6 +10,7 @@ from casa_ludica.admin import _require_admin
 from casa_ludica.web import Database, Form, redirect, render, text
 
 router = APIRouter(prefix="/admin/games", dependencies=[Depends(_require_admin)])
+PAGE_SIZE = 30
 
 
 def _client(request: Request) -> bgg.Client:
@@ -32,11 +33,14 @@ async def find_on_bgg(
     database: Database,
     game_id: int,
     q: Annotated[str | None, Query(max_length=200)] = None,
+    page: Annotated[int, Query(ge=1, le=100)] = 1,
 ) -> Response:
-    """Search BGG by title (the game's own by default) to choose the game to link."""
+    """Search BGG by title (the game's own by default) to choose the game to link; "in quotes"
+    for that exact name. PAGE_SIZE results a page."""
     client = _client(request)
     game = _game(database, game_id)
-    return await _page(request, database, client, game, game["title"] if q is None else q)
+    query = game["title"] if q is None else q
+    return await _page(request, database, client, game, query, page=page)
 
 
 async def _page(
@@ -47,14 +51,19 @@ async def _page(
     query: str,
     error: bgg.BggError | None = None,
     status: int = 200,
+    page: int = 1,
 ) -> Response:
     hits = None
+    more = False
     query = " ".join(query.split())[:100]
     if query and error is None:
         try:
-            hits = await run_in_threadpool(client.search, query)
+            found = await run_in_threadpool(client.search, query)
         except bgg.BggError as problem:
             error = problem
+        else:
+            hits = found[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
+            more = len(found) > page * PAGE_SIZE
     taken = {}
     for hit in hits or []:
         other = bgg_data.owner(database, hit.id)
@@ -70,6 +79,8 @@ async def _page(
         taken=taken,
         linked=bgg_data.linked(database, game["id"]),
         bgg_error=error,
+        page=page,
+        more=more,
     )
 
 

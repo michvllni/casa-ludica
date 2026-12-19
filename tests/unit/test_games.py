@@ -309,3 +309,12 @@ def test_a_refused_form_keeps_what_was_rated(admin):
     luck = re.search(r'name="unrated-1"[^>]*>', form)[0]
     planning = re.search(r'name="unrated-2"[^>]*>', form)[0]
     assert "checked" not in luck and "checked" in planning
+
+
+def test_the_form_marks_its_required_fields(admin):
+    page = admin.get("/admin/games/new").text
+    star = '<span class="required" aria-hidden="true">*</span>'
+    assert page.count(star) == 6  # the explanation, the title and four numbers
+    assert f"{star} Required" in page
+    age = page[page.index("Minimum age (optional)") :]
+    assert star not in age[: age.index('name="min_age"')]

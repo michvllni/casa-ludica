@@ -36,6 +36,10 @@ def test_admin_adds_a_game_by_barcode_and_title(page: Page, unique):
     expect(page.get_by_label("German description")).to_have_value("Ein erfundenes Spiel für Tests.")
     expect(page.get_by_role("slider", name="Complexity")).to_have_attribute("aria-valuetext", "3")
     expect(page.get_by_label("Dice Rolling")).to_be_checked()
+    # BGG's cover for it shows up once found; BGG is asked at most every few seconds (D97)
+    cover = page.locator("img[data-bgg-cover]")
+    expect(cover).to_be_visible(timeout=20000)
+    assert cover.evaluate("image => image.decode().then(() => image.naturalWidth)") == 300
     page.check_width()
     page.get_by_role("button", name="Save").click()
 

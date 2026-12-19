@@ -12,14 +12,15 @@
   {% if category_tags %}<input type="hidden" name="category_tags" value="{{ category_tags }}">{% endif %}
   {% endif %}
   <div class="stack wide">
-    <label>{{ t('game_title') }}
+    <p class="hint"><span class="required" aria-hidden="true">*</span> {{ t('required_fields') }}</p>
+    <label>{{ t('game_title') }} <span class="required" aria-hidden="true">*</span>
       <input name="title" value="{{ values.title }}" required maxlength="120" autocomplete="off"{% if title_choices|length > 1 %} list="title-choices"{% endif %}>
     </label>
     {% if title_choices|length > 1 %}<datalist id="title-choices">{% for name in title_choices %}<option value="{{ name }}">{% endfor %}</datalist>
     <p class="hint">{{ t('title_choices_hint') }}</p>{% endif %}
     <div class="pairs">
       {% for field, (lowest, highest) in limits.items() %}
-      <label>{{ t(field) }}
+      <label>{{ t(field) }}{% if field != 'min_age' %} <span class="required" aria-hidden="true">*</span>{% endif %}
         <input name="{{ field }}" type="number" inputmode="numeric" min="{{ lowest }}" max="{{ highest }}" value="{{ values[field] }}"{% if field != 'min_age' %} required{% endif %}>
       </label>
       {% endfor %}
@@ -44,6 +45,8 @@
     {% if game and upc_match %}
     <p class="hint">{{ t('upc_match_note') }} <a href="{{ bgg_page(upc_match) }}" rel="noopener" target="_blank">BoardGameGeek #{{ upc_match }}</a>.{% if not bgg_enabled %} {{ t('upc_match_link_later') }}{% endif %}</p>
     <label class="check"><input type="checkbox" name="remove_upc_match" value="1"> {{ t('upc_remove_match') }}</label>
+    {% elif bgg_cover %}
+    <img class="cover" data-bgg-cover="/admin/games/new/cover?bgdb_id={{ values.bgdb_id|urlencode }}" alt="" hidden>
     {% elif not game and values.get('upc_bgg_id') and bgg_enabled %}
     <p class="hint">{{ t('upc_cover_coming') }}</p>
     {% endif %}
@@ -151,4 +154,5 @@
 {% endif %}
 <script src="/static/sliders.js" type="module"></script>
 <script src="/static/cover-editor.js" type="module"></script>
+{% if bgg_cover %}<script src="/static/bgg-cover.js" type="module"></script>{% endif %}
 {% endblock %}

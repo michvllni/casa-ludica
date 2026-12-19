@@ -262,3 +262,13 @@ def test_levels_start_unrated_and_moving_a_slider_rates_them(page: Page, unique)
     expect(page).to_have_url(re.compile(r"/games/\d+$"))
     expect(page.get_by_text("0 out of 5")).to_be_visible()
     expect(page.get_by_text("Planning")).to_have_count(0)
+
+
+def test_required_fields_are_marked(page: Page):
+    log_in(page)
+    page.goto("/admin/games/new")
+    stars = page.locator(".required")
+    expect(stars).to_have_count(6)
+    expect(page.get_by_label("Title")).to_have_attribute("required", "")
+    page.check_width()
+    page.screenshot(path=f"test-results/required-{page.context.browser.browser_type.name}.png")

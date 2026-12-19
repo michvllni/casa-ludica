@@ -10,6 +10,7 @@
   </label>
   <button class="secondary">{{ t('search') }}</button>
 </form>
+<p class="hint">{{ t('bgg_exact_hint') }}</p>
 {% if hits is not none %}
 {% if hits %}
 <ul class="hits">
@@ -30,6 +31,12 @@
   </li>
   {% endfor %}
 </ul>
+{% if page > 1 or more %}
+<nav class="actions" aria-label="{{ t('bgg_pages') }}">
+  {% if page > 1 %}<a href="/admin/games/{{ game.id }}/bgg?q={{ query|urlencode }}&amp;page={{ page - 1 }}">{{ t('bgg_fewer') }}</a>{% endif %}
+  {% if more %}<a href="/admin/games/{{ game.id }}/bgg?q={{ query|urlencode }}&amp;page={{ page + 1 }}">{{ t('bgg_more') }}</a>{% endif %}
+</nav>
+{% endif %}
 {% else %}
 <p class="message" role="status">{{ t('bgg_nothing_found') }}</p>
 {% endif %}
