@@ -908,6 +908,21 @@ TEXTS: dict[str, tuple[str, str]] = {
         "No plays yet. They appear when someone presses “We're playing it” in a lobby.",
     ),
     "history": ("Gespielt", "Played"),
+    "lent_to": ("Verliehen an {name}", "Lent to {name}"),
+    "lent_to_since": ("Verliehen an {name} seit {date}.", "Lent to {name} since {date}."),
+    "lend_to": ("Verleihen an", "Lend to"),
+    "lend": ("Verleihen", "Lend"),
+    "returned": ("Zurückgegeben", "Returned"),
+    "delete_after_return": (
+        "Hat noch diese Spiele. Das Profil kann gelöscht werden, wenn sie zurück sind:",
+        "Still has these games. The profile can be deleted once they're back:",
+    ),
+    "lent_not_suggested": (
+        "Verliehene Spiele werden nicht vorgeschlagen, bis sie zurück sind.",
+        "Lent games aren't suggested until they're back.",
+    ),
+    "borrowed_games": ("Ausgeliehene Spiele", "Games you borrowed"),
+    "since": ("seit {date}", "since {date}"),
     "played_once": ("Einmal gespielt, am {date}.", "Played once, on {date}."),
     "played_times": (
         "{count}-mal gespielt, zuletzt am {date}.",

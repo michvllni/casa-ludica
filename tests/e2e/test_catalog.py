@@ -340,3 +340,36 @@ def test_looking_up_shows_that_it_is_searching(page: Page, unique):
     expect(page.get_by_text(f"Slow{unique} – Sonderausgabe")).to_be_visible()
     # The results page has its button back
     expect(page.get_by_role("button", name="Look up").last).to_be_enabled()
+
+
+def test_lending_a_game_and_getting_it_back(page: Page, unique):
+    borrower = f"Anna{unique}"
+    page.goto("/profiles/new")
+    page.get_by_label("Name").fill(borrower)
+    page.get_by_role("button", name="Create profile").click()
+    expect(page.get_by_role("heading", name="My preferences")).to_be_visible()
+    log_in(page)
+    page.goto("/admin/games/new")
+    page.get_by_label("Title").fill(unique)
+    for label, value in (("Players, at least", "2"), ("Players, at most", "4")):
+        page.get_by_label(label).fill(value)
+    for label, value in (("Minutes, at least", "20"), ("Minutes, at most", "30")):
+        page.get_by_label(label).fill(value)
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("heading", name=unique)).to_be_visible()
+
+    page.get_by_label("Lend to").select_option(label=borrower)
+    page.get_by_role("button", name="Lend", exact=True).click()
+    expect(page.get_by_text(f"Lent to {borrower} since")).to_be_visible()
+    page.check_width()
+    page.screenshot(path=f"test-results/lent-{page.context.browser.browser_type.name}.png")
+    page.goto(f"/games?q={unique}")
+    expect(page.get_by_text(f"Lent to {borrower}")).to_be_visible()
+    page.goto("/me")
+    borrowed = page.get_by_role("region", name="Games you borrowed")
+    expect(borrowed.get_by_role("link", name=unique)).to_be_visible()
+
+    borrowed.get_by_role("link", name=unique).click()
+    page.get_by_role("button", name="Returned").click()
+    expect(page.get_by_text("Lent to")).to_have_count(0)
+    expect(page.get_by_label("Lend to")).to_be_visible()

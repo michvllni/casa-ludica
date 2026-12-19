@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Request, Response
 from starlette.datastructures import FormData
 
+from casa_ludica import loans
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
     SESSION_COOKIE,
@@ -83,11 +84,13 @@ LOBBY_ADDRESS = re.compile(r"/lobbies/[A-Z]{4}")
 
 
 def old_guests(database: sqlite3.Connection) -> list[int]:
-    """Guests made more than 30 days ago who didn't keep their profile (D14)."""
+    """Guests made more than 30 days ago who didn't keep their profile (D14), unless they
+    still have a game of ours (D102)."""
     return [
         row[0]
         for row in database.execute(
-            "SELECT id FROM profiles WHERE is_guest = 1 AND created_at < datetime('now', ?)",
+            "SELECT id FROM profiles WHERE is_guest = 1 AND created_at < datetime('now', ?)"
+            " AND id NOT IN (SELECT profile_id FROM loans WHERE returned_on IS NULL)",
             (f"-{GUEST_DAYS} days",),
         )
     ]
@@ -230,6 +233,7 @@ def me(
         saved=bool(saved),
         kept=bool(kept),
         guest_days=GUEST_DAYS,
+        borrowed=loans.borrowed_by(database, profile["id"]),
     )
 
 

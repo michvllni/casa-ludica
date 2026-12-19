@@ -398,6 +398,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D99 | 2026-12-19 | The game form marks its required fields (title, players and minutes, at least and at most) with an asterisk in the accent colour, explained by "* Required" at the top; the asterisk is hidden from screen readers, which announce the fields' required attribute instead | It wasn't clear which fields must be filled in to save | Michael (asterisks on required fields) |
 | D100 | 2026-12-19 | The game list always says how many games it shows: "26 games", or "3 of 26 games" when searched or filtered | The size of the collection was only visible while filtering | Michael (show the number of games) |
 | D101 | 2026-12-19 | Waiting is shown and refusals are explained: buttons and links that look something up or save say so ("Searching…", "Loading…", "Saving…", with a small turning ring) and can't be used twice; the add form says "Looking for a cover…" until BGG's cover is there or isn't. The game form checks itself before sending and lists every problem at the top, each linked to its field and repeated under it (missing, too small or large, not a whole number, at most before at least); the server does the same with everything it refuses, not only the first problem | It was unclear whether the page was still working and why saving failed; the browser's own bubbles are easy to miss on phones | Michael (feedback while querying, say why saving fails) |
+| D102 | 2026-12-19 | Games can be lent to someone with a profile: the admin lends and takes back on the game page; the game list and page say who has it, the borrower's own page lists it; lent games aren't suggested and don't show in lobbies (a vote's games and its winner stay). Loans are kept after the return for a later history; a guest with a lent game isn't removed, and a profile with one can't be deleted. Who has a game is shown to everyone, like names in lobbies: the app is only on the home and guest network | To know who has which game, and not to suggest a game that isn't on the shelf | Michael (flag lent games via the profile) |
 
 ## Open questions
 
@@ -456,6 +457,7 @@ Newest first.
   paging on BGG's search page (D98); required fields marked (D99); the game count
   always shown (D100). Version 0.8.2.
 - Feedback while searching or saving, and every reason a game isn't saved (D101). Version 0.8.3.
+- Lending games to profiles; lent games aren't suggested (D102). Version 0.9.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

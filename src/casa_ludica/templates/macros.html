@@ -15,13 +15,13 @@
 </span>
 {% endmacro %}
 
-{% macro game_list(games, t, expansions={}, level_traits=[], level_values={}) %}
+{% macro game_list(games, t, expansions={}, level_traits=[], level_values={}, lent={}) %}
 <ul class="games">
   {% for game in games %}
   <li><a class="choice" href="/games/{{ game.id }}">
     {% set cover = game.cover or bgg_covers.get(game.id) %}
     {% if cover %}<img src="/covers/{{ cover }}" alt="" loading="lazy">{% else %}<img src="/static/icon.svg" alt="" class="placeholder">{% endif %}
-    <span><strong>{{ game.title }}</strong><small class="facts">{{ facts(game, t) }}</small>{% if game.id in expansions %}<small>{{ t('with_expansion', title=expansions[game.id].title) }}</small>{% endif %}</span>
+    <span><strong>{{ game.title }}</strong><small class="facts">{{ facts(game, t) }}</small>{% if game.id in expansions %}<small>{{ t('with_expansion', title=expansions[game.id].title) }}</small>{% endif %}{% if game.id in lent %}<small class="lent">{{ t('lent_to', name=lent[game.id].name) }}</small>{% endif %}</span>
     {% if level_traits %}{{ level_bars(level_values.get(game.id, {}), level_traits, t) }}{% endif %}
   </a></li>
   {% endfor %}
