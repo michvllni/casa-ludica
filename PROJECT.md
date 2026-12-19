@@ -389,6 +389,9 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D90 | 2026-12-18 | The API keys page says, in a section closed by default, what each key is for and where it comes from (GameUPC: by email, the address is at the bottom of gameupc.com and not repeated here; BGDB: a free account, then theboardgamedb.com/account/api; BGG: "Applications", approval takes a week or more). The footer credits BGDB always, GameUPC when it has a key or kept matches, and BGG (with its logo) when it has a key or data | Requested by Michael | Requested by Michael; showing a credit only for services in use is a Default |
 | D91 | 2026-12-18 | GameUPC's matches keep only the BGG id; no pictures from GameUPC's links to BGG are fetched, shown or stored, and the 0.7.0 ones are removed on start. With a BGG key, a kept match links the game through BGG's API, which brings the cover under BGG's terms; the link is checked when stored, so "delete all BGG data" or a link by hand meanwhile win. Without a key, the id finds the game again on the next scan, links to its BGG page, and once a key is set the game form links it in one click. A verified match searches BGDB by its name at once | GameUPC's pictures are BGG's: using them without BGG's API and terms would be a licensing gap | Michael (BGG only directly, GameUPC's name for BGDB); the details are a Default |
 | D92 | 2026-12-19 | The API can search BGG and link or unlink a game (`/api/v1/bgg/search`, `/api/v1/games/{id}/bgg`), through the server's BGG client like the game form, so BGG's rules hold (spaced out, server-side, stored apart); games in the API show their BGG link | Linking the whole collection, and new games from the rate-games skill, needs no admin session or server login | Michael |
+| D93 | 2026-12-19 | BGDB's odd tag names (lower-case doubles like "cooperative board game", cut-off ones like "Polic", "Party" for BGG's "Party Game") are imported as the BGG tag they mean, or left out (`importer.TAG_ALIASES`). The existing games were cleaned up through the API | The doubles split features and searches; the cut-off ones mean nothing | Michael |
+| D94 | 2026-12-19 | A game's page lists its levels in the levels' own order (Admin → Levels), not by value, like the game form and the API | Every game reads the same way, so games compare at a glance | Michael |
+| D95 | 2026-12-19 | The game list shows each game's levels as six small bars (0–5) in the levels' own order, in the accent colour, with a legend above the list and every value as hover text and in one screen-reader label; an unrated level is an empty dashed track, not a zero | Games compare at a glance while scrolling. Bars read more reliably than a spider chart at this size | Michael (indicator in the list); bars over a spider chart are a Default |
 
 ## Open questions
 
@@ -438,6 +441,9 @@ Newest first.
 - GameUPC gives only the BGG id and name; covers come from BGG's API by linking the game, and
   a sure match searches BGDB by its name at once (D91). Version 0.7.1.
 - BGG search and linking in the API, and in the rate-games skill (D92). Version 0.7.2.
+- All games rated (levels from research, BGG weights) and linked to BGG; junk tags cleaned up, and
+  BGDB's odd tag names are mapped on import (D93); levels in a fixed order on game pages (D94), and as small bars in the game list (D95).
+  Version 0.8.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

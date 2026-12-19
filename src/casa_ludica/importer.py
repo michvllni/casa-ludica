@@ -48,6 +48,31 @@ def _usable_tag(name: Any) -> bool:
     return isinstance(name, str) and 1 <= len(name) <= 60 and name.isprintable()
 
 
+# BGDB names some tags differently from BGG, cuts some off, or doubles them in lower case. These
+# arrive as the BGG tag they mean, or not at all (None) (D93)
+TAG_ALIASES: dict[str, str | None] = {
+    "adventure board game": "Adventure",
+    "board wargame": "Wargame",
+    "cooperative board game": "Cooperative Game",
+    "deduction game": "Deduction",
+    "dexterity": "Action / Dexterity",
+    "dice": "Dice Rolling",
+    "dice game": "Dice Rolling",
+    "investigation game": "Deduction",
+    "mystery / cri": "Murder/Mystery",
+    "party": "Party Game",
+    "polic": None,
+    "resource management mechanic": None,
+    "roll-and-move game": "Roll / Spin and Move",
+    "tile-based game": "Tile Placement",
+}
+
+
+def _tag_name(name: str) -> str | None:
+    name = " ".join(name.split())
+    return TAG_ALIASES.get(name.casefold(), name)
+
+
 def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
     entries = [_dict(n) for n in _list(game.get("names"))]
     names = [n["name"] for n in entries if _usable_name(n.get("name"))]
@@ -97,7 +122,9 @@ def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
             name = _dict(entry).get("name")
             if not _usable_tag(name):
                 continue
-            name = " ".join(name.split())
+            name = _tag_name(name)
+            if name is None:
+                continue
             if name.casefold() in known:
                 imported.chosen_tags.add(known[name.casefold()])
             elif name not in imported.new_tags and len(imported.new_tags) < 20:
