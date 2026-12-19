@@ -28,6 +28,7 @@ IMAGE_HOSTS = ("cf.geekdo-images.com",)
 USER_AGENT = "casa-ludica (+https://github.com/michvllni/casa-ludica)"
 TIMEOUT = 15
 SPACING = 5.0  # seconds between two requests to the API
+MAX_HITS = 30  # search results kept; a search with this many may have cut some off
 MAX_ANSWER = 5 * 1024 * 1024
 MAX_IMAGE = 10 * 1024 * 1024
 SEARCH_SECONDS = 10 * 60
@@ -186,7 +187,7 @@ class Client:
                 year = known.year or year
                 expansion = known.expansion or expansion
             hits[bgg_id] = Hit(bgg_id, name, year, expansion, names)
-        found = list(hits.values())[:30]
+        found = list(hits.values())[:MAX_HITS]
         with self._lock:
             self._cache = {k: v for k, v in self._cache.items() if v[0] > now}
             if len(self._cache) < MAX_KEPT:

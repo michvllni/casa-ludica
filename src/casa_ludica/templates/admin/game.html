@@ -8,7 +8,7 @@
 {% if not game and values.get('bgdb_id') %}<p class="message" role="status">{{ t('imported_check') }}</p>{% endif %}
 <form data-sliders{% if error %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" method="post" enctype="multipart/form-data" action="/admin/games{% if game %}/{{ game.id }}{% endif %}">
   {% if not game %}
-  {% for field in ('bgdb_id', 'bgdb_slug', 'ean', 'upc_bgg_id', 'bgg_game') if values.get(field) %}<input type="hidden" name="{{ field }}" value="{{ values[field] }}">{% endfor %}
+  {% for field in ('bgdb_id', 'bgdb_slug', 'ean', 'upc_bgg_id') if values.get(field) %}<input type="hidden" name="{{ field }}" value="{{ values[field] }}">{% endfor %}
   {% if category_tags %}<input type="hidden" name="category_tags" value="{{ category_tags }}">{% endif %}
   {% endif %}
   <div class="stack wide">

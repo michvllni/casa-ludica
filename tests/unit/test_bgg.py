@@ -452,21 +452,70 @@ def test_a_game_added_from_a_title_search_is_linked_to_bggs_game_without_a_step(
     assert "BGG" not in page.split("<footer")[0]
     assert f"/admin/games/new?bgdb_id={CASTLE_ID}&amp;q=castle" in page
 
-    # BGDB dates the tower 2001, BGG 2003: not the same game for sure, so no pair
-    tower = admin.get(f"/admin/games/new?bgdb_id={TOWER_ID}&q=castle").text
-    assert "bgg_game" not in tower
+    # BGDB dates the tower 2001, BGG 2003: not the same game for sure, so no link
+    tower = form_values(admin.get(f"/admin/games/new?bgdb_id={TOWER_ID}&q=castle").text)
+    saved = admin.post("/admin/games", data=tower, follow_redirects=False)
+    tower_id = int(saved.headers["location"].split("/")[2])
+    assert bgg_data.linked(store, tower_id) is None
+
     form = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}&q=castle").text
     assert "BoardGameGeek #" not in form and "linked" not in form  # nothing about the pair
-    searches = [r for r in fake.requests if r.full_url.split("?")[0].endswith("/search")]
-    assert len(searches) == 1  # the find page's search, kept for the forms
-    values = form_values(form)
-    assert values["bgg_game"] == str(CASTLE_BGG_ID)
-    saved = admin.post("/admin/games", data=values, follow_redirects=False)
+    saved = admin.post("/admin/games", data=form_values(form), follow_redirects=False)
     assert re.fullmatch(r"/games/\d+", saved.headers["location"])
     game_id = int(saved.headers["location"].split("/")[2])
     assert bgg_data.linked(store, game_id).bgg_id == CASTLE_BGG_ID
-    # Held here now, it pairs with nothing else
-    assert "bgg_game" not in admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}&q=castle").text
+    searches = [r for r in fake.requests if r.full_url.split("?")[0].endswith("/search")]
+    assert len(searches) == 1  # the find page's search, kept for the rest
+
+    # Saving the same form again (a second copy) links nothing: the choice was used up
+    again = admin.post("/admin/games", data=form_values(form), follow_redirects=False)
+    assert bgg_data.linked(store, int(again.headers["location"].split("/")[2])) is None
+
+
+def test_the_same_search_runs_once_and_few_wait(monkeypatch):
+    import threading
+
+    from casa_ludica import pairing
+
+    release = threading.Event()
+    asked = []
+
+    class SlowBgg:
+        enabled = True
+
+        def search(self, query):
+            asked.append(query)
+            release.wait(5)
+            return []
+
+    slow = SlowBgg()
+    monkeypatch.setattr(pairing, "_pending", {})
+    first = pairing.search_ahead(slow, "Castle  builders")
+    assert pairing.search_ahead(slow, "castle builders") is first
+    pairing.search_ahead(slow, "b")
+    pairing.search_ahead(slow, "c")
+    assert pairing.search_ahead(slow, "d") is None  # three wait already
+    release.set()
+    first.result(timeout=5)
+    for search in list(pairing._pending.values()):
+        search.result(timeout=5)
+    assert sorted(asked) == ["Castle builders", "b", "c"]
+    assert pairing._pending == {}
+
+
+def test_a_link_made_meanwhile_is_never_replaced_by_the_background_link(app, store):
+    from casa_ludica import matches
+
+    use_fake_bgg(app)
+    app.state.run_later = lambda work: work()
+    bgg_data.link(store, app.state.covers, app.state.bgg, 1, TOWER_BGG_ID)
+    matches.link(app, store, 1, CASTLE_BGG_ID)
+    assert bgg_data.linked(store, 1).bgg_id == TOWER_BGG_ID
+    # Also when the link comes in while BGG is being asked: checked again when storing
+    with pytest.raises(bgg.BggError) as refused:
+        bgg_data.link(store, app.state.covers, app.state.bgg, 1, CASTLE_BGG_ID, only_unlinked=True)
+    assert refused.value.kind == "changed"
+    assert bgg_data.linked(store, 1).bgg_id == TOWER_BGG_ID
 
 
 def test_a_bgdb_hit_pairs_only_with_the_one_bgg_game_that_fits(store):
@@ -481,8 +530,13 @@ def test_a_bgdb_hit_pairs_only_with_the_one_bgg_game_that_fits(store):
     pair = pairing.partner
     assert pair(store, bgdb_hit("BURGBAUER!"), [castle, remake]) == castle
     assert pair(store, bgdb_hit("Neu", original="Castle Builders"), [castle, remake]) == castle
-    assert pair(store, bgdb_hit("Castle Builders", year=None), [castle, remake]) is None
-    assert pair(store, bgdb_hit("Castle Builders"), [castle, undated]) is None
+    assert pair(store, bgdb_hit("Castle Builders", year=None), [castle]) is None
+    assert pair(store, bgdb_hit("Castle Builders", year=2019), [castle, undated]) is None
+    assert pair(store, bgdb_hit("Castle Builders"), [castle, undated]) == castle
+    assert pair(store, bgdb_hit("?!"), [bgg.Hit(8, "!!", 2001, False, ("!!",))]) is None
+    # A search cut off at BGG's limit may have dropped the right game
+    others = [bgg.Hit(100 + n, f"Other {n}", 2001, False) for n in range(bgg.MAX_HITS - 1)]
+    assert pair(store, bgdb_hit("Burgbauer"), [castle, *others]) is None
     assert pair(store, bgdb_hit("Burgbauer", expansion=True), [castle]) is None
     assert pair(store, bgdb_hit("Something"), [castle]) is None
 
