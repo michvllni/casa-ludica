@@ -1,3 +1,4 @@
+from contextlib import closing
 from html import unescape
 from html.parser import HTMLParser
 
@@ -257,3 +258,50 @@ def test_editing_never_changes_the_source(admin, app):
         row = connection.execute("SELECT bgdb_id, bgdb_slug FROM games").fetchone()
         barcodes = connection.execute("SELECT count(*) FROM barcodes").fetchone()[0]
     assert tuple(row) == (CASTLE_ID, "castle-builders") and barcodes == 0
+
+
+def test_bgdbs_odd_tag_names_arrive_as_bggs(app):
+    """Lower-case doubles and cut-off names become the BGG tag they mean, or nothing (D93)."""
+    from casa_ludica import importer
+
+    game = {
+        "name": "Odd Tags",
+        "credits": {
+            "mechanics": [
+                {"name": "Dice"},
+                {"name": "Dice  Rolling"},
+                {"name": "Roll-and-Move Game"},
+            ],
+            "categories": [
+                {"name": "cooperative board game"},
+                {"name": "Polic"},
+                {"name": "Mystery / Cri"},
+                {"name": "Party"},
+                {"name": "Medieval"},
+            ],
+        },
+    }
+    with closing(db.connect(app.state.database)) as connection:
+        # As on a fresh database: the BGG tags they mean don't exist yet
+        connection.execute(
+            "DELETE FROM tags WHERE name IN ('Cooperative Game', 'Party Game', 'Murder/Mystery',"
+            " 'Roll / Spin and Move')"
+        )
+        imported = importer.from_bgdb(connection, game)
+        names = {
+            row["name"]
+            for row in connection.execute("SELECT id, name FROM tags")
+            if row["id"] in imported.chosen_tags
+        } | set(imported.new_tags)
+    assert names == {
+        "Dice Rolling",
+        "Roll / Spin and Move",
+        "Cooperative Game",
+        "Murder/Mystery",
+        "Party Game",
+        "Medieval",
+    }
+    assert len(imported.new_tags) == len(set(imported.new_tags))
+    # New tags get BGG's kind for the name they arrive as, not BGDB's section
+    assert set(imported.category_tags) == {"Murder/Mystery", "Party Game", "Medieval"}
+    assert {"Cooperative Game", "Roll / Spin and Move"} <= set(imported.new_tags)

@@ -1,5 +1,6 @@
 """The JSON API for scripts (D83)."""
 
+import html
 import re
 
 import pytest
@@ -316,3 +317,32 @@ def test_a_delete_needs_no_length_but_chunks_are_still_refused(device, api):
         "DELETE", "/api/v1/games/999/bgg", headers={"Transfer-Encoding": "chunked"}
     )
     assert chunked.status_code == 411
+
+
+def test_a_games_levels_show_in_the_levels_own_order(api):
+    """Not by value: every game lists them the same way (D94)."""
+    levels = {"luck": 1, "planning": 2, "complexity": 5, "communication": 4}
+    game_id = api.post("/api/v1/games", json=GAME | {"levels": levels}).json()["id"]
+    order = [level["slug"] for level in api.get("/api/v1/levels").json()]
+    names = {level["slug"]: level["name_en"] for level in api.get("/api/v1/levels").json()}
+    page = api.get(f"/games/{game_id}").text.split('<dl class="strengths">')[1]
+    shown = sorted(levels, key=lambda slug: page.index(f"<dt>{html.escape(names[slug])}</dt>"))
+    assert shown == [slug for slug in order if slug in levels]
+
+
+def test_the_game_list_shows_each_games_levels_as_bars(api):
+    """Six bars in the levels' own order; an unrated level is an empty track (D95)."""
+    rated = api.post("/api/v1/games", json=GAME | {"levels": {"luck": 2.5, "complexity": 5}})
+    api.post("/api/v1/games", json=GAME | {"title": "Unrated"})
+    page = api.get("/games").text
+    order = [level["name_en"] for level in api.get("/api/v1/levels").json()]
+    assert "Bars, left to right:" in page
+    item = page.split(f'href="/games/{rated.json()["id"]}"')[1].split("</li>")[0]
+    label = re.search(r'class="level-bars" role="img" aria-label="([^"]+)"', item).group(1)
+    label = html.unescape(label)
+    assert [part.split(":")[0] for part in label.split(", ")] == order
+    assert "Luck: 2.5 out of 5" in label and "Complexity: 5 out of 5" in label
+    assert "Planning & strategy: Not rated" in label
+    heights = re.findall(r'style="height: ([\d.]+)%"', item)
+    assert [float(h) for h in heights] == [50, 0, 100, 0, 0, 0]
+    assert item.count('class="level-bar unrated"') == len(order) - 2

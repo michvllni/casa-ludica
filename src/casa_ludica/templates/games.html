@@ -8,5 +8,6 @@
 {% set search_action = "/games" %}{% include "_game_search.html" %}
 {% if filtered %}<p class="hint" role="status">{{ t('found', count=games|length, total=total) }}</p>{% endif %}
 {% endif %}
-{% if games %}{{ game_list(games, t, expansions) }}{% elif total %}<p>{{ t('nothing_found') }}</p>{% else %}<p>{{ t('no_games') }}</p>{% endif %}
+{% if games and level_traits %}<p class="hint level-legend">{{ t('level_bars_legend') }} {% for trait in level_traits %}<span>{{ trait['name_' + language] }}</span>{% endfor %}</p>{% endif %}
+{% if games %}{{ game_list(games, t, expansions, level_traits, level_values) }}{% elif total %}<p>{{ t('nothing_found') }}</p>{% else %}<p>{{ t('no_games') }}</p>{% endif %}
 {% endblock %}

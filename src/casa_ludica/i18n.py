@@ -371,6 +371,7 @@ TEXTS: dict[str, tuple[str, str]] = {
         " neither for nor against the game in suggestions.",
     ),
     "not_at_all": ("Gar nicht", "Not at all"),
+    "level_bars_legend": ("Balken von links nach rechts:", "Bars, left to right:"),
     "not_rated": ("Nicht bewertet", "Not rated"),
     "delete_game": ("„{title}“ löschen?", "Delete “{title}”?"),
     "cannot_undo": (

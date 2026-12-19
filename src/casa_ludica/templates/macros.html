@@ -6,13 +6,23 @@
 {% if game.min_age %}<span>{{ t('age', age=game.min_age) }}</span>{% endif %}
 {% endmacro %}
 
-{% macro game_list(games, t, expansions={}) %}
+{% macro level_text(trait, value, t) %}{{ trait['name_' + language] }}: {{ t('of_five', value=number(value)) if value is not none else t('not_rated') }}{% endmacro %}
+
+{# A game's levels as small bars, in the levels' own order; an unrated level shows an empty track (D95) #}
+{% macro level_bars(values, level_traits, t) %}
+<span class="level-bars" role="img" aria-label="{% for trait in level_traits %}{{ level_text(trait, values.get(trait.id), t) }}{{ ', ' if not loop.last }}{% endfor %}">
+  {%- for trait in level_traits %}{% set v = values.get(trait.id) %}<span class="level-bar{{ ' unrated' if v is none }}" title="{{ level_text(trait, v, t) }}"><span style="height: {{ (v or 0) * 20 }}%"></span></span>{% endfor -%}
+</span>
+{% endmacro %}
+
+{% macro game_list(games, t, expansions={}, level_traits=[], level_values={}) %}
 <ul class="games">
   {% for game in games %}
   <li><a class="choice" href="/games/{{ game.id }}">
     {% set cover = game.cover or bgg_covers.get(game.id) %}
     {% if cover %}<img src="/covers/{{ cover }}" alt="" loading="lazy">{% else %}<img src="/static/icon.svg" alt="" class="placeholder">{% endif %}
     <span><strong>{{ game.title }}</strong><small class="facts">{{ facts(game, t) }}</small>{% if game.id in expansions %}<small>{{ t('with_expansion', title=expansions[game.id].title) }}</small>{% endif %}</span>
+    {% if level_traits %}{{ level_bars(level_values.get(game.id, {}), level_traits, t) }}{% endif %}
   </a></li>
   {% endfor %}
 </ul>

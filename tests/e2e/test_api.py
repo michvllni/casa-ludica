@@ -150,3 +150,27 @@ def test_without_a_clipboard_the_key_is_selected_for_copying(page: Page):
     expect(page.get_by_text("Copying didn't work")).to_be_visible()
     expect(page.locator("pre.api-key-env")).to_be_visible()
     assert "CASA_LUDICA_API_KEY=" in page.evaluate("String(window.getSelection())")
+
+
+def test_the_game_list_shows_level_bars(page: Page, unique, screen):
+    """Each game's levels as six small bars, readable in light and dark mode (D95)."""
+    log_in(page)
+    headers = {"Authorization": f"Bearer {create_key(page)}"}
+    levels = {"complexity": 2, "luck": 4.5, "planning": 1, "fast": 5, "communication": 3}
+    game = page.request.post(
+        "/api/v1/games",
+        headers=headers,
+        data={"title": unique, **GAME_FIELDS, "levels": levels},
+    )
+    assert game.ok
+    for scheme in ("light", "dark"):
+        page.emulate_media(color_scheme=scheme)
+        page.goto(f"/games?q={unique}")
+        bars = page.locator(".level-bars")
+        expect(bars).to_have_count(1)
+        expect(bars).to_have_attribute("aria-label", re.compile(r"^Luck: 4\.5 out of 5, "))
+        expect(page.locator(".level-bar.unrated")).to_have_count(1)  # creativity
+        box = bars.bounding_box()
+        assert box and box["width"] > 20 and box["height"] > 20
+        page.check_width()
+        page.screenshot(path=f"test-results/level-bars-{screen.replace(' ', '-')}-{scheme}.png")

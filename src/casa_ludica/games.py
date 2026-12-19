@@ -241,10 +241,28 @@ def search(
     }
 
 
+def level_values(database: sqlite3.Connection) -> dict[int, dict[int, float]]:
+    """Every game's rated levels: game id -> level id -> 0 to 5."""
+    values: dict[int, dict[int, float]] = {}
+    for row in database.execute(
+        "SELECT game_id, trait_id, strength FROM game_traits"
+        " JOIN traits ON traits.id = trait_id WHERE kind = 'level'"
+    ):
+        values.setdefault(row["game_id"], {})[row["trait_id"]] = row["strength"]
+    return values
+
+
 @router.get("/games")
 def list_games(request: Request, database: Database, is_admin: IsAdmin) -> Response:
+    # Each game shows its levels as small bars, always in the levels' own order (D95)
+    levels = [trait for trait in all_traits(database) if trait["kind"] == "level"]
     return render(
-        request, "games.html", is_admin=is_admin, **search(database, request.query_params)
+        request,
+        "games.html",
+        is_admin=is_admin,
+        level_traits=levels,
+        level_values=level_values(database),
+        **search(database, request.query_params),
     )
 
 
@@ -285,7 +303,7 @@ def show_game(
         is_admin=is_admin,
         tags=tags,
         features=features,
-        levels=sorted(levels, key=lambda item: -item[1]),
+        levels=levels,  # always in the levels' own order, like everywhere else (D94)
         expansions=expansions(database, game_id),
         base=find_game(database, game["base_game_id"]) if game["base_game_id"] else None,
         stats=history.game_stats(database, game_id),
