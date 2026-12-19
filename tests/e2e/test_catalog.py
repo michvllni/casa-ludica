@@ -301,8 +301,20 @@ def test_the_form_says_why_it_cant_be_saved(page: Page, unique):
     page.check_width()
     page.screenshot(path=f"test-results/not-saved-{page.context.browser.browser_type.name}.png")
 
-    # Fixed, it saves, and the button says so meanwhile
+    # The message under a field isn't part of its name
+    expect(page.get_by_role("spinbutton", name="Players, at most", exact=True)).to_have_attribute(
+        "aria-invalid", "true"
+    )
+
+    # Partly fixed: the title's message goes, the others stay once each
     title.fill(unique)
+    page.get_by_role("button", name="Save").click()
+    expect(summary.get_by_role("listitem")).to_have_count(3)
+    expect(title).not_to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#error-title")).to_have_count(0)
+    expect(page.locator("#error-max_players")).to_have_count(1)
+
+    # Fixed, it saves
     page.get_by_label("Players, at least").fill("2")
     page.get_by_label("Players, at most").fill("4")
     page.get_by_label("Minutes, at most").fill("90")

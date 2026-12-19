@@ -25,6 +25,7 @@ for (const form of document.querySelectorAll("form[data-checked]")) {
 
   const clear = () => {
     form.parentElement.querySelector("[data-problems]")?.remove();
+    // The server's messages too: they are about the last attempt
     for (const old of form.querySelectorAll("[data-problem]")) old.remove();
     for (const field of form.querySelectorAll("[aria-invalid]")) {
       field.removeAttribute("aria-invalid");
@@ -74,10 +75,14 @@ for (const form of document.querySelectorAll("form[data-checked]")) {
       });
       item.append(link);
       list.append(item);
-      const note = document.createElement("p");
+      // A field with two problems (a number too large and out of order) shows the first
+      if (document.getElementById(`error-${field.name}`)) continue;
+      const note = document.createElement("span");
       note.className = "field-error";
       note.id = `error-${field.name}`;
       note.dataset.problem = "";
+      // Not part of the label's text, so not of the field's name; read as its description
+      note.setAttribute("aria-hidden", "true");
       note.textContent = message;
       field.after(note); // inside its label, so paired fields keep their message below them
       field.setAttribute("aria-invalid", "true");

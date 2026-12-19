@@ -6,7 +6,8 @@
 {% include "_source_error.html" %}
 {% if already_owned %}<p class="message error" role="alert">{{ t('already_imported') }} <a href="/games/{{ already_owned.id }}">{{ already_owned.title }}</a></p>{% endif %}
 {% if not game and values.get('bgdb_id') %}<p class="message" role="status">{{ t('imported_check') }}</p>{% endif %}
-{% macro problem(name) %}{% if name in errors %}<p class="field-error" id="error-{{ name }}">{{ t(errors[name]) }}</p>{% endif %}{% endmacro %}
+{# A span: it may sit in a label. Hidden from the field's name; read as its description #}
+{% macro problem(name) %}{% if name in errors %}<span class="field-error" id="error-{{ name }}" aria-hidden="true" data-problem>{{ t(errors[name]) }}</span>{% endif %}{% endmacro %}
 {% macro marked(name) %} id="field-{{ name }}"{% if name in errors %} aria-invalid="true" aria-describedby="error-{{ name }}"{% endif %}{% endmacro %}
 {% if errors %}
 <div class="message error" role="alert" tabindex="-1" data-problems>

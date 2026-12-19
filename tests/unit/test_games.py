@@ -336,8 +336,11 @@ def test_a_refused_game_lists_every_problem_by_field(admin):
         ("max_minutes", "Please check the playing time"),
     ):
         assert f'<a href="#field-{field}">{text}' in page
-        assert f'id="field-{field}" ' in page or f'id="field-{field}"' in page
+        assert f'id="field-{field}"' in page
         assert f'aria-describedby="error-{field}"' in page
-        assert f'<p class="field-error" id="error-{field}">{text}' in page
+        assert (
+            f'<span class="field-error" id="error-{field}" aria-hidden="true" data-problem>{text}'
+            in page
+        )
     # Fields without a problem aren't marked
     assert 'aria-describedby="error-min_players"' not in page
