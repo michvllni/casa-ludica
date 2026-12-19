@@ -5,6 +5,9 @@
       <span class="score" title="{{ t('group_match') }}">{{ t('percent', value=(s.details.average * 100)|round|int) }}</span>
     </div>
     <p class="facts">{{ facts(s.game, t) }}</p>
+    {% if sorted_trait is defined and sorted_trait %}{% set v = s.game.strengths.get(sorted_trait.slug) %}
+    <p class="hint">{{ sorted_trait['name_' + language] }}: {{ t('not_rated') if v is none else number(v) ~ ' / 5' }}</p>
+    {% endif %}
     {% if s.expansion %}<p>{{ t('with_expansion', title=s.expansion.title) }}</p>{% endif %}
     {% if suggested_names is defined and s.game.id in suggested_names %}<p class="suggested-by">{{ t('suggested_by', names=suggested_names[s.game.id]|join(', ')) }}</p>{% endif %}
     {% if s.played_recently %}<p class="hint">{{ t('played_recently', names=s.played_recently|names(players)) }}</p>{% endif %}

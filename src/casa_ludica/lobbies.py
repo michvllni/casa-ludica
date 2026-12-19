@@ -686,6 +686,8 @@ def lobby_games(
         descending=descending,
         sort_fields=["match", "title"],
         sort_levels=levels,
+        # Sorted by a level: each game says its value, so the order can be read (D108)
+        sorted_trait=next((trait for trait in levels if trait["slug"] == sort), None),
         search_action=f"/lobbies/{lobby['code']}/games",
         ranked=ranked,
         states=_game_states(database, lobby, profile, automatic, ranked, limits),

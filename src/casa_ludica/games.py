@@ -268,9 +268,12 @@ def sort_choice(query: Any, fields: list[str]) -> tuple[str, bool]:
     """The field to sort by (the first one unless another is asked for) and whether it goes
     down. The order is its own field (D108); without one, titles go A-Z, everything else most
     first."""
-    sort = query.get("sort", "")
+    sort, order = query.get("sort", ""), query.get("order", "")
+    # Links from before D108 say "<level>-most" or "<level>-least"
+    slug, _, way = sort.rpartition("-")
+    if sort not in fields and slug in fields and way in ("most", "least") and not order:
+        sort, order = slug, "desc" if way == "most" else "asc"
     sort = sort if sort in fields else fields[0]
-    order = query.get("order", "")
     if order not in ORDERS:
         order = "asc" if sort == "title" else "desc"
     return sort, order == "desc"

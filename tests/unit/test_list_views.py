@@ -36,7 +36,11 @@ def test_sorted_by_title_or_any_level(admin, device):
         "Brass",
         "Azul",
     ]
-    for nonsense in ("sort=nope", "sort=complexity-most", "order=sideways", "sort=title"):
+    # Links from before D108 still work
+    old = phone.get("/games?sort=complexity-least").text
+    assert titles(old) == ["Codenames", "Dixit", "Azul", "Brass"]
+    assert '<option value="complexity" selected>' in old and '<option value="asc" selected>' in old
+    for nonsense in ("sort=nope", "sort=complexity-sideways", "order=sideways", "sort=title"):
         page = phone.get(f"/games?{nonsense}").text
         assert titles(page) == ["Azul", "Brass", "Codenames", "Dixit"]
         assert '<option value="title" selected>' in page

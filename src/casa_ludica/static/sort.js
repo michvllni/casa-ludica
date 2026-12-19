@@ -6,6 +6,8 @@ for (const select of document.querySelectorAll("select[data-sort]")) {
     if (select.name === "sort") {
       select.form.elements.order.value = select.value === "title" ? "asc" : "desc";
     }
-    select.form.requestSubmit();
+    // requestSubmit runs the form's checks; iOS before 16 lacks it
+    if (select.form.requestSubmit) select.form.requestSubmit();
+    else select.form.submit();
   });
 }
