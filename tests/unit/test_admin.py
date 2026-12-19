@@ -55,6 +55,8 @@ def test_guessing_from_many_addresses_is_limited(app, admin_password):
         ("POST", "/admin/games/1"),
         ("GET", "/admin/games/1/delete"),
         ("POST", "/admin/games/1/delete"),
+        ("POST", "/admin/games/1/lend"),
+        ("POST", "/admin/games/1/return"),
         ("GET", "/admin/profiles"),
         ("GET", "/admin/profiles/1"),
         ("POST", "/admin/profiles/1"),

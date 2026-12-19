@@ -9,7 +9,18 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile
 
-from casa_ludica import api_tokens, bgdb, bgg, bgg_data, games, importer, lobbies, matches, pairing
+from casa_ludica import (
+    api_tokens,
+    bgdb,
+    bgg,
+    bgg_data,
+    games,
+    importer,
+    loans,
+    lobbies,
+    matches,
+    pairing,
+)
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
@@ -597,6 +608,21 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
         delete_cover(deleted["cover"], request.app.state.covers)
         bgg_data.forget_covers(request.app.state.covers, bgg_cover)
     return redirect("/games")
+
+
+@router.post("/games/{game_id}/lend")
+def lend_game(database: Database, form: Form, game_id: RowId) -> Response:
+    """Lends a game to someone with a profile; it isn't suggested until it's back (D102)."""
+    borrower = text(form, "profile_id")
+    if borrower.isdigit() and 0 < int(borrower) < 2**63:
+        loans.lend(database, game_id, int(borrower))
+    return redirect(f"/games/{game_id}")
+
+
+@router.post("/games/{game_id}/return")
+def return_game(database: Database, game_id: RowId) -> Response:
+    loans.give_back(database, game_id)
+    return redirect(f"/games/{game_id}")
 
 
 # --- Profiles --------------------------------------------------------------------------------

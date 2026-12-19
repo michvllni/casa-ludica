@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Request, Response
 from starlette.datastructures import QueryParams
 
-from casa_ludica import bgg_data, history, ranking
+from casa_ludica import bgg_data, history, loans, ranking
 from casa_ludica.web import Database, IsAdmin, query_number, redirect, render
 
 router = APIRouter()
@@ -122,8 +122,9 @@ def save_game(
     return game_id
 
 
-def ranking_games(database: sqlite3.Connection) -> list[ranking.Game]:
-    """Base games with their levels, features (from tags) and expansions, for ranking."""
+def ranking_games(database: sqlite3.Connection, *, with_lent: bool = False) -> list[ranking.Game]:
+    """Base games with their levels, features (from tags) and expansions, for ranking.
+    Lent games, and expansions that are lent, are left out unless with_lent (D102)."""
     strengths: dict[int, dict[str, float]] = {}
     for row in database.execute(
         "SELECT game_id, slug, strength FROM game_traits JOIN traits ON traits.id = trait_id"
@@ -154,6 +155,9 @@ def ranking_games(database: sqlite3.Connection) -> list[ranking.Game]:
         )
 
     rows = all_games(database)
+    if not with_lent:
+        away = loans.lent_games(database)
+        rows = [row for row in rows if row["id"] not in away]
     expansions: dict[int, list[ranking.Game]] = {}
     for row in rows:
         if row["base_game_id"]:
@@ -214,7 +218,7 @@ def search(
     )
     texts = _search_texts(database)
     found = []
-    for game in every if every is not None else ranking_games(database):
+    for game in every if every is not None else ranking_games(database, with_lent=True):
         if any(word not in texts.get(game.id, "") for word in words):
             continue
         # An expansion's tags count too, since it is played together with the base game
@@ -262,6 +266,7 @@ def list_games(request: Request, database: Database, is_admin: IsAdmin) -> Respo
         is_admin=is_admin,
         level_traits=levels,
         level_values=level_values(database),
+        lent=loans.lent_games(database),
         **search(database, request.query_params),
     )
 
@@ -307,4 +312,8 @@ def show_game(
         expansions=expansions(database, game_id),
         base=find_game(database, game["base_game_id"]) if game["base_game_id"] else None,
         stats=history.game_stats(database, game_id),
+        loan=loans.lent_games(database).get(game_id),
+        borrowers=database.execute("SELECT id, name FROM profiles ORDER BY name_key").fetchall()
+        if is_admin
+        else [],
     )

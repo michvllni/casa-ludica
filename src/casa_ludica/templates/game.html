@@ -7,6 +7,7 @@
 <h1>{{ game.title }}</h1>
 {% if base %}<p><a href="/games/{{ base.id }}">{{ t('expansion_for', title=base.title) }}</a></p>{% endif %}
 <p class="facts">{{ facts(game, t) }}</p>
+{% if loan %}<p class="lent">{{ t('lent_to_since', name=loan.name, date=loan.lent_on|day) }}</p>{% endif %}
 {% set from_bgg = bgg_link.game if bgg_link else None %}
 {% if from_bgg %}
 {# BGG's values, shown where ours are missing or as extra advice; named as BGG's #}
@@ -44,6 +45,25 @@
 {% endif %}
 {% set slug = game.bgdb_slug %}{% if slug or game.bgdb_id %}{% include "_bgdb_credit.html" %}{% endif %}
 {% if bgg_link %}{% set bgg_id = bgg_link.bgg_id %}{% include "_bgg_credit.html" %}{% endif %}
+{% if is_admin %}
+{# Lending (D102): a lent game isn't suggested until it's back #}
+{% if loan %}
+<form method="post" action="/admin/games/{{ game.id }}/return" class="lending">
+  <button class="secondary">{{ t('returned') }}</button>
+</form>
+{% elif borrowers %}
+<form method="post" action="/admin/games/{{ game.id }}/lend" class="lending">
+  <label>{{ t('lend_to') }}
+    <select name="profile_id" required>
+      <option value="">–</option>
+      {% for person in borrowers %}<option value="{{ person.id }}">{{ person.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="secondary">{{ t('lend') }}</button>
+  <p class="hint">{{ t('lent_not_suggested') }}</p>
+</form>
+{% endif %}
+{% endif %}
 <div class="actions">
   {% if is_admin %}<a class="button" href="/admin/games/{{ game.id }}">{{ t('edit') }}</a>{% endif %}
   <a href="/games">{{ t('back') }}</a>

@@ -188,7 +188,7 @@ def _voting_context(
     wanted = {o.game_id for o in option_rows}
     ranked = ranking.rank(
         players,
-        [g for g in games.ranking_games(database) if g.id in wanted],
+        [g for g in games.ranking_games(database, with_lent=True) if g.id in wanted],
         limits,
         only_playable=False,
     )
@@ -199,7 +199,12 @@ def _voting_context(
     winner = None
     if lobby["winner_id"] is not None:
         winner = next(
-            (g for g in games.ranking_games(database) if g.id == lobby["winner_id"]), None
+            (
+                g
+                for g in games.ranking_games(database, with_lent=True)
+                if g.id == lobby["winner_id"]
+            ),
+            None,
         )
     return {
         "options": shown,
@@ -243,7 +248,7 @@ def _live_context(
             s.game.id: s
             for s in ranking.rank(
                 players,
-                [g for g in games.ranking_games(database) if g.id in wanted],
+                [g for g in games.ranking_games(database, with_lent=True) if g.id in wanted],
                 limits,
                 only_playable=False,
             )
