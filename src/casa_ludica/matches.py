@@ -40,8 +40,8 @@ def _link(
     bgg_id: int,
     from_match: bool = True,
 ) -> None:
-    """Never replaces a link made meanwhile: the check is repeated when the link is stored."""
-    """Links the game to the BGG game when BGG has a key and the game has no link yet."""
+    """Links the game to the BGG game when BGG has a key and the game has no link yet. Never
+    replaces a link made meanwhile: the check is repeated when the link is stored."""
     client: bgg.Client = app.state.bgg
     if not client.enabled or bgg_data.linked(database, game_id) is not None:
         return

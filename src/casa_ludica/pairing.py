@@ -115,7 +115,10 @@ def link_after_saving(app: FastAPI, game_id: int, bgdb_id: str) -> None:
     hit, query = chosen
 
     def work() -> None:
-        found = _answer(search_ahead(client, query))
+        # Joins the find page's search; when too many wait, asks the client itself, which
+        # answers from its cache or waits its turn (fine in the background)
+        search = search_ahead(client, query) or _searches.submit(client.search, query)
+        found = _answer(search)
         with closing(db.connect(app.state.database)) as database:
             paired = partner(database, hit, found) if found else None
             if paired is not None:

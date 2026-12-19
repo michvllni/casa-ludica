@@ -464,10 +464,14 @@ def test_a_game_added_from_a_title_search_is_linked_to_bggs_game_without_a_step(
     assert re.fullmatch(r"/games/\d+", saved.headers["location"])
     game_id = int(saved.headers["location"].split("/")[2])
     assert bgg_data.linked(store, game_id).bgg_id == CASTLE_BGG_ID
+    from casa_ludica import pairing
+
+    assert CASTLE_ID not in pairing._chosen  # the choice is used up by saving
     searches = [r for r in fake.requests if r.full_url.split("?")[0].endswith("/search")]
     assert len(searches) == 1  # the find page's search, kept for the rest
 
-    # Saving the same form again (a second copy) links nothing: the choice was used up
+    # Saving the same form again (a second copy) links nothing, even with BGG's game free again
+    admin.post(f"/admin/games/{game_id}/bgg/unlink")
     again = admin.post("/admin/games", data=form_values(form), follow_redirects=False)
     assert bgg_data.linked(store, int(again.headers["location"].split("/")[2])) is None
 
@@ -500,7 +504,31 @@ def test_the_same_search_runs_once_and_few_wait(monkeypatch):
     for search in list(pairing._pending.values()):
         search.result(timeout=5)
     assert sorted(asked) == ["Castle builders", "b", "c"]
+    # Each search is forgotten once done (its callback runs just after the result is out)
+    for _ in range(100):
+        if not pairing._pending:
+            break
+        threading.Event().wait(0.01)
     assert pairing._pending == {}
+
+
+def test_a_saved_game_is_paired_even_while_other_searches_wait(app, admin, store, monkeypatch):
+    from concurrent.futures import Future
+
+    from bgdb_sample import CASTLE_ID
+    from test_import import form_values, use_fake_bgdb
+
+    from casa_ludica import pairing
+
+    use_fake_bgdb(app)
+    use_fake_bgg(app)
+    app.state.run_later = lambda work: work()
+    form = form_values(admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}&q=castle").text)
+    # Three other searches wait for BGG, so no new one may start
+    monkeypatch.setattr(pairing, "_pending", {str(n): Future() for n in range(3)})
+    saved = admin.post("/admin/games", data=form, follow_redirects=False)
+    game_id = int(saved.headers["location"].split("/")[2])
+    assert bgg_data.linked(store, game_id).bgg_id == CASTLE_BGG_ID
 
 
 def test_a_link_made_meanwhile_is_never_replaced_by_the_background_link(app, store):
