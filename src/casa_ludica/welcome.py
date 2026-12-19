@@ -14,8 +14,6 @@ from fastapi import APIRouter, Request, Response
 from casa_ludica.profiles import (
     MAX_MINUTES,
     MINUTES,
-    NO_THANKS_STOP,
-    SCORE,
     apply_preferences,
     clean_name,
     name_key,
@@ -40,19 +38,6 @@ def read_answers(raw: str) -> dict[str, Any] | None:
     return data
 
 
-def _plain(value: object) -> bool:
-    """A JSON number that isn't true or false."""
-    return isinstance(value, int | float) and not isinstance(value, bool)
-
-
-def _number(value: object) -> str:
-    """A slider value as the form sends it, or "" when it isn't one."""
-    if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 5:
-        return ""  # also before float(): a huge whole number would not fit
-    written = str(float(value))
-    return written if SCORE.fullmatch(written) else ""
-
-
 def answer_fields(database: sqlite3.Connection, data: dict[str, Any]) -> dict[str, str]:
     """The answers as the fields of the preferences form, so they are saved the same way."""
     features = data.get("f") if isinstance(data.get("f"), dict) else {}
@@ -61,12 +46,11 @@ def answer_fields(database: sqlite3.Connection, data: dict[str, Any]) -> dict[st
     for trait_id, slug, kind in database.execute("SELECT id, slug, kind FROM traits"):
         if kind == "feature":
             value = features.get(slug)
+            # Whole numbers only (type, not isinstance: true and false are ints too)
             if type(value) is int and value in (1, -1):  # like or no thanks (D105)
                 fields[f"trait-{trait_id}"] = str(value)
-        elif _plain(value := levels.get(slug)) and value == -1:
-            fields[f"level-{trait_id}"] = NO_THANKS_STOP
-        elif (level := _number(value)) and float(level) > 0:
-            fields[f"level-{trait_id}"] = level
+        elif type(value := levels.get(slug)) is int and value != 0 and -1 <= value <= 5:
+            fields[f"level-{trait_id}"] = str(value)  # no thanks or 1 to 5 (D106)
     # Only what the guest answered: saved into a profile, the rest of it stays as it is
     minutes = data.get("m")
     if isinstance(minutes, int) and not isinstance(minutes, bool) and str(minutes) in MINUTES:

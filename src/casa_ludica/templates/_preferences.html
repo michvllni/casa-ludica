@@ -16,14 +16,14 @@
   <h2>{{ t('levels') }}</h2>
   <p>{{ t('levels_help') }}</p>
   {% for trait in levels %}
-  {# One slider (D105): no thanks, don't care (the start), then 0.5 to 5 #}
-  {% set level = -0.5 if trait.level == -1 else trait.level or 0 %}
+  {# One slider in whole steps (D105, D106): -1 no thanks, 0 don't care (the start), 1 to 5 #}
+  {% set level = trait.level or 0 %}
   {% set value = t('no_thanks') if level < 0 else t('dont_care') if level == 0 else number(level) %}
   <fieldset data-slug="{{ trait.slug }}" aria-describedby="about-{{ trait.id }}">
     <legend>{{ trait['name_' + language] }}</legend>
     <p class="hint" id="about-{{ trait.id }}">{{ trait['description_' + language] }}</p>
     <div class="rating" data-zero="{{ t('dont_care') }}" data-below="{{ t('no_thanks') }}"{% if level <= 0 %} data-unset{% endif %}>
-      <input type="range" name="level-{{ trait.id }}" min="-0.5" max="5" step="0.5" value="{{ level }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ value }}">
+      <input type="range" name="level-{{ trait.id }}" min="-1" max="5" step="1" value="{{ level }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ value }}">
       <span class="value" aria-hidden="true">{{ value }}</span>
     </div>
   </fieldset>

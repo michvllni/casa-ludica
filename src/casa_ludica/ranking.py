@@ -63,7 +63,7 @@ class Player:
     likes: frozenset[str]  # liked feature slugs (D105)
     no_thanks: frozenset[str] = frozenset()
     preferred_minutes: int | None = None
-    levels: dict[str, float] = field(default_factory=dict)  # slug -> 0.5 to 5, or -1: no thanks
+    levels: dict[str, int] = field(default_factory=dict)  # slug -> 1 to 5, or -1: no thanks
     ratings: dict[int, float] = field(default_factory=dict)  # game id -> average stars, 1 to 5
     recent: frozenset[int] = frozenset()  # ids of games played lately
 

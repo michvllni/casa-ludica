@@ -180,7 +180,7 @@ PROFILES = [
     ),
     ("Clara", 60, {"cooperative", "word-quiz", "cards"}, {"conflict"}, {}),
     ("David", 90, {"negotiation", "dexterity"}, set(), {"planning": 3}),
-    ("Emma", 30, {"cards", "bluffing"}, {"dexterity"}, {"fast": 5, "luck": 2.5}),
+    ("Emma", 30, {"cards", "bluffing"}, {"dexterity"}, {"fast": 5, "luck": 3}),
     ("Felix", None, {"theme"}, set(), {}),
 ]
 

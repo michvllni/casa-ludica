@@ -372,3 +372,36 @@ def test_features_become_three_choices_and_board_goes(tmp_path):
     connection.close()
     assert [tuple(row) for row in rows] == [("cards", -1), ("dice", 1)]
     assert board == 0 and tags == 0
+
+
+def test_player_levels_become_whole_steps(tmp_path):
+    """0025 (D106): half levels round up, no thanks stays -1."""
+    before = tmp_path / "before"
+    before.mkdir()
+    for file in db.MIGRATIONS_DIR.glob("00*.sql"):
+        if int(file.name[:4]) <= 24:
+            (before / file.name).write_text(file.read_text())
+    path = tmp_path / "casa.db"
+    db.migrate(path, before)
+    connection = db.connect(path)
+    with connection:
+        connection.execute("INSERT INTO profiles (name, name_key) VALUES ('Bo', 'bo')")
+        connection.executemany(
+            "INSERT INTO level_preferences (profile_id, trait_id, level)"
+            " SELECT 1, id, ? FROM traits WHERE slug = ?",
+            [(-1, "luck"), (0.5, "planning"), (2.5, "complexity"), (4, "fast")],
+        )
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    rows = connection.execute(
+        "SELECT slug, level, typeof(level) FROM level_preferences"
+        " JOIN traits ON traits.id = trait_id ORDER BY slug"
+    ).fetchall()
+    connection.close()
+    assert [tuple(row) for row in rows] == [
+        ("complexity", 3, "integer"),
+        ("fast", 4, "integer"),
+        ("luck", -1, "integer"),
+        ("planning", 1, "integer"),
+    ]

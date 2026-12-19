@@ -109,8 +109,8 @@ def test_changing_the_pin_signs_out_other_devices(device):
 
 
 def level(page, trait):
-    """The slider's value: -0.5 for no thanks, 0 when the player doesn't mind (D105)."""
-    return float(re.search(rf'name="level-{trait}"[^>]* value="([^"]*)"', page)[1])
+    """The slider's value: -1 for no thanks, 0 when the player doesn't mind (D105, D106)."""
+    return int(re.search(rf'name="level-{trait}"[^>]* value="([^"]*)"', page)[1])
 
 
 def saved_levels(app):
@@ -128,14 +128,14 @@ def test_levels_are_saved_and_can_be_cleared(app, device):
     page = phone.get("/me").text
     assert level(page, 1) == 0  # luck: don't care
     assert 'name="trait-1"' not in page  # levels are not features
-    phone.post("/me", data={"level-1": "-0.5", "level-13": "1.5"})
+    phone.post("/me", data={"level-1": "-1", "level-13": "2"})
     page = phone.get("/me").text
-    assert (level(page, 1), level(page, 13)) == (-0.5, 1.5)
-    assert saved_levels(app) == {"luck": -1, "complexity": 1.5}  # no thanks is -1
-    phone.post("/me", data={"level-1": "0", "level-13": "1.5"})
+    assert (level(page, 1), level(page, 13)) == (-1, 2)
+    assert saved_levels(app) == {"luck": -1, "complexity": 2}  # no thanks is -1
+    phone.post("/me", data={"level-1": "0", "level-13": "2"})
     page = phone.get("/me").text
-    assert (level(page, 1), level(page, 13)) == (0, 1.5)
-    assert saved_levels(app) == {"complexity": 1.5}  # don't care is no row
+    assert (level(page, 1), level(page, 13)) == (0, 2)
+    assert saved_levels(app) == {"complexity": 2}  # don't care is no row
 
 
 def test_preferences_are_saved_per_profile(device):
@@ -157,15 +157,15 @@ def test_preferences_are_saved_per_profile(device):
     assert minutes(page) == 0
 
 
-@pytest.mark.parametrize("score", ["5.5", "-2", "-1.5", "2.3", "6", "nan", "1e0", "", "no"])
+@pytest.mark.parametrize("score", ["5.5", "-2", "-0.5", "2.5", "6", "nan", "1e0", "", "no", "3.0"])
 def test_scores_outside_the_slider_are_ignored(device, score):
     phone = device()
     create(phone, "Bo")
-    phone.post("/me", data={"trait-3": "1", "level-1": "2.5"})
+    phone.post("/me", data={"trait-3": "1", "level-1": "3"})
     assert phone.post("/me", data={"trait-3": score, "level-1": score}).status_code == 200
     page = phone.get("/me").text
     assert rating(page, 3) == "like"
-    assert level(page, 1) == 2.5
+    assert level(page, 1) == 3
 
 
 @pytest.mark.parametrize("method, path", [("GET", "/me"), ("POST", "/me"), ("POST", "/me/pin")])
