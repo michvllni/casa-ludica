@@ -255,7 +255,11 @@ footer .credits .credit { margin: 0.25rem 0; }
 .level-bar span { position: absolute; bottom: 0; left: 0; right: 0; border-radius: 2px 2px 0 0; background: var(--accent); }
 .level-bar.unrated { background: transparent; outline: 1px dashed color-mix(in srgb, var(--border) 60%, transparent); outline-offset: -1px; }
 .level-legend span + span::before { content: " · "; }
-@media (forced-colors: active) { .level-bar span { background: CanvasText; } .level-bar { outline: 1px solid CanvasText; } }
+@media (forced-colors: active) {
+  .level-bars { forced-color-adjust: none; }
+  .level-bar { background: Canvas; outline: 1px solid CanvasText; }
+  .level-bar span { background: CanvasText; }
+}
 
 .facts { display: flex; flex-wrap: wrap; gap: 0 0.9rem; color: var(--muted); }
 .cover { display: block; max-width: 100%; max-height: 18rem; margin: 0.5rem 0; border-radius: 0.6rem; }

@@ -282,6 +282,11 @@ def test_bgdbs_odd_tag_names_arrive_as_bggs(app):
         },
     }
     with closing(db.connect(app.state.database)) as connection:
+        # As on a fresh database: the BGG tags they mean don't exist yet
+        connection.execute(
+            "DELETE FROM tags WHERE name IN ('Cooperative Game', 'Party Game', 'Murder/Mystery',"
+            " 'Roll / Spin and Move')"
+        )
         imported = importer.from_bgdb(connection, game)
         names = {
             row["name"]
@@ -296,3 +301,7 @@ def test_bgdbs_odd_tag_names_arrive_as_bggs(app):
         "Party Game",
         "Medieval",
     }
+    assert len(imported.new_tags) == len(set(imported.new_tags))
+    # New tags get BGG's kind for the name they arrive as, not BGDB's section
+    assert set(imported.category_tags) == {"Murder/Mystery", "Party Game", "Medieval"}
+    assert {"Cooperative Game", "Roll / Spin and Move"} <= set(imported.new_tags)

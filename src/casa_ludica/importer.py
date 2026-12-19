@@ -49,28 +49,29 @@ def _usable_tag(name: Any) -> bool:
 
 
 # BGDB names some tags differently from BGG, cuts some off, or doubles them in lower case. These
-# arrive as the BGG tag they mean, or not at all (None) (D93)
-TAG_ALIASES: dict[str, str | None] = {
-    "adventure board game": "Adventure",
-    "board wargame": "Wargame",
-    "cooperative board game": "Cooperative Game",
-    "deduction game": "Deduction",
-    "dexterity": "Action / Dexterity",
-    "dice": "Dice Rolling",
-    "dice game": "Dice Rolling",
-    "investigation game": "Deduction",
-    "mystery / cri": "Murder/Mystery",
-    "party": "Party Game",
+# arrive as the BGG tag they mean, with BGG's kind for it, or not at all (None) (D93)
+TAG_ALIASES: dict[str, tuple[str, str] | None] = {
+    "adventure board game": ("Adventure", "category"),
+    "board wargame": ("Wargame", "category"),
+    "cooperative board game": ("Cooperative Game", "mechanic"),
+    "deduction game": ("Deduction", "category"),
+    "dexterity": ("Action / Dexterity", "category"),
+    "dice": ("Dice Rolling", "mechanic"),
+    "dice game": ("Dice Rolling", "mechanic"),
+    "investigation game": ("Deduction", "category"),
+    "mystery / cri": ("Murder/Mystery", "category"),
+    "party": ("Party Game", "category"),
     "polic": None,
     "resource management mechanic": None,
-    "roll-and-move game": "Roll / Spin and Move",
-    "tile-based game": "Tile Placement",
+    "roll-and-move game": ("Roll / Spin and Move", "mechanic"),
+    "tile-based game": ("Tile Placement", "mechanic"),
 }
 
 
-def _tag_name(name: str) -> str | None:
+def _tag_name(name: str, kind: str) -> tuple[str, str] | None:
+    """The tag's name and kind ("mechanic" or "category") as BGG has them, or None to skip it."""
     name = " ".join(name.split())
-    return TAG_ALIASES.get(name.casefold(), name)
+    return TAG_ALIASES.get(name.casefold(), (name, kind))
 
 
 def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
@@ -117,19 +118,20 @@ def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
     # Tags 1:1 from BGDB's mechanics and categories, which use BGG's names
     known = {tag["name"].casefold(): tag["id"] for tag in games.all_tags(database)}
     credits = _dict(game.get("credits"))
-    for kind in ("mechanics", "categories"):
-        for entry in _list(credits.get(kind)):
+    for section, sent_kind in (("mechanics", "mechanic"), ("categories", "category")):
+        for entry in _list(credits.get(section)):
             name = _dict(entry).get("name")
             if not _usable_tag(name):
                 continue
-            name = _tag_name(name)
-            if name is None:
+            tag = _tag_name(name, sent_kind)
+            if tag is None:
                 continue
+            name, kind = tag
             if name.casefold() in known:
                 imported.chosen_tags.add(known[name.casefold()])
             elif name not in imported.new_tags and len(imported.new_tags) < 20:
                 imported.new_tags.append(name)
-                if kind == "categories":
+                if kind == "category":
                     imported.category_tags.append(name)
 
     complexity = _dict(game.get("complexity"))
