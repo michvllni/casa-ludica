@@ -213,7 +213,7 @@ def test_features_and_tags_list_what_a_game_can_be_tagged_with(api):
     assert features["conflict"]["main_tag"] == "Take That"
     assert "Player Elimination" in features["conflict"]["tags"]
     assert features["theme"]["main_tag"] == "Thematic"
-    assert features["board"]["main_tag"] is None  # no single tag means "played on a board"
+    assert "board" not in features  # dropped: almost every game has a board (D105)
     assert "complexity" not in features  # levels are not features
 
     api.post("/api/v1/games", json={**GAME, "tags": ["Take That", "Brand New"]})

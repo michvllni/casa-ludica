@@ -10,9 +10,9 @@ def create(client, name, pin=""):
 
 
 def rating(page, trait):
-    """The slider value and whether "no thanks" is ticked."""
-    value = re.search(rf'name="trait-{trait}"[^>]* value="([^"]*)"', page)[1]
-    return float(value), f'name="no-thanks-{trait}" value="1" checked' in page
+    """The chosen answer for a feature: "like", "no" or "" for don't care (D105)."""
+    value = re.search(rf'name="trait-{trait}" value="(\w+)" checked', page)[1]
+    return {"5": "like", "no": "no", "0": ""}[value]
 
 
 def minutes(page):
@@ -137,14 +137,14 @@ def test_preferences_are_saved_per_profile(device):
     anna.post("/me", data=form)
 
     page = anna.get("/me").text
-    assert [rating(page, n) for n in (3, 4, 5)] == [(4.5, False), (0, True), (0, False)]
+    assert [rating(page, n) for n in (3, 4, 6)] == ["like", "no", ""]
     assert minutes(page) == 90
     page = bo.get("/me").text
-    assert [rating(page, n) for n in (3, 4)] == [(0, False), (0, False)]
+    assert [rating(page, n) for n in (3, 4)] == ["", ""]
 
     anna.post("/me", data={"trait-3": "0", "trait-4": "5", "minutes": "0"})
     page = anna.get("/me").text
-    assert [rating(page, n) for n in (3, 4)] == [(0, False), (5, False)]
+    assert [rating(page, n) for n in (3, 4)] == ["", "like"]
     assert minutes(page) == 0
 
 
@@ -155,7 +155,7 @@ def test_scores_outside_the_slider_are_ignored(device, score):
     phone.post("/me", data={"trait-3": "2.5", "level-1": "2.5"})
     assert phone.post("/me", data={"trait-3": score, "level-1": score}).status_code == 200
     page = phone.get("/me").text
-    assert rating(page, 3) == (2.5, False)
+    assert rating(page, 3) == "like"
     assert level(page, 1) == 2.5
 
 

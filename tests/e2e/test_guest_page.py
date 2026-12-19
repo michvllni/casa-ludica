@@ -39,8 +39,8 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(page.get_by_role("heading", name="Your game preferences")).to_be_visible()
     name = f"Gast{unique}"
     page.get_by_label("Name").fill(name)
-    page.get_by_role("slider", name="Dice").fill("4")
-    page.get_by_role("group", name="Bluffing").get_by_label("No thanks").check()
+    page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it").check()
+    page.get_by_role("group", name="Bluffing").get_by_role("radio", name="No thanks").check()
     page.get_by_role("slider", name="Complexity").fill("2.5")
     page.get_by_role("button", name="Make my link").click()
     heading = page.get_by_role("heading", name="Your link")
@@ -54,13 +54,18 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     # Coming back shows the answers again
     page.reload()
     expect(page.get_by_label("Name")).to_have_value(name)
-    expect(page.get_by_role("slider", name="Dice")).to_have_value("4")
+    expect(
+        page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it")
+    ).to_be_checked()
+    expect(
+        page.get_by_role("group", name="Bluffing").get_by_role("radio", name="No thanks")
+    ).to_be_checked()
 
     # At the visit: the link opens on the app
     page.goto(base_url + "/welcome#" + address.split("#", 1)[1])
     expect(page.get_by_role("heading", name="Welcome!")).to_be_visible()
     answers = page.get_by_role("list", name="Your answers")
-    expect(answers).to_contain_text("Dice: 4")
+    expect(answers).to_contain_text("Dice: I like it")
     expect(answers).to_contain_text("Bluffing: No thanks")
     expect(answers).to_contain_text("Complexity: 2.5 / 5")
     expect(page.get_by_label("Name")).to_have_value(name)
@@ -68,7 +73,8 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     page.screenshot(path=f"test-results/welcome-{page.context.browser.browser_type.name}.png")
     page.get_by_role("button", name="Create profile").click()
     expect(page.get_by_role("heading", name="My preferences")).to_be_visible()
-    expect(page.get_by_role("slider", name="Dice")).to_have_value("4")
+    dice = page.get_by_role("group", name="Dice")
+    expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
     expect(page.get_by_role("slider", name="Complexity")).to_have_value("2.5")
 
     # The same link again, on a phone that now has a profile: Enter makes a new one, and saving

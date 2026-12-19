@@ -57,8 +57,8 @@ def answer_fields(database: sqlite3.Connection, data: dict[str, Any]) -> dict[st
             value = features.get(slug)
             if value == "no":
                 fields |= {f"trait-{trait_id}": "0", f"no-thanks-{trait_id}": "1"}
-            elif score := _number(value):
-                fields[f"trait-{trait_id}"] = score
+            elif (score := _number(value)) and float(score) > 0:
+                fields[f"trait-{trait_id}"] = "5"  # every like counts the same (D105)
         elif level := _number(levels.get(slug)):
             fields[f"level-{trait_id}"] = level
     # Only what the guest answered: saved into a profile, the rest of it stays as it is

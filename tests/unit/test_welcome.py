@@ -42,7 +42,7 @@ def test_answers_from_the_link_make_a_guest_profile(app, device):
     assert response.url.path == "/me" and "Saved" in response.text
     profile, features, levels = saved(app, "Anna")
     assert profile["is_guest"] == 1 and profile["preferred_minutes"] == 90
-    assert features == {"dice": (4.0, 0), "bluffing": (0.0, 1), "cards": (2.5, 0)}
+    assert features == {"dice": (5.0, 0), "bluffing": (0.0, 1), "cards": (5.0, 0)}  # a like is 5
     assert levels == {"complexity": 2.5}
     # This device now uses the profile
     assert phone.get("/me").url.path == "/me"  # not sent to choose a profile
@@ -57,7 +57,7 @@ def test_a_taken_name_keeps_the_answers(app, device):
     assert "&#34;dice&#34;: 4" in response.text  # the answers stay in the form
     assert "data-no-answers hidden" in response.text
     phone.post("/welcome", data={"answers": json.dumps(ANSWERS), "name": "Anna B."})
-    assert saved(app, "Anna B.")[1]["dice"] == (4.0, 0)
+    assert saved(app, "Anna B.")[1]["dice"] == (5.0, 0)
 
 
 def test_answers_can_go_into_the_profile_already_used(app, device):
@@ -72,7 +72,7 @@ def test_answers_can_go_into_the_profile_already_used(app, device):
     assert response.url.path == "/me"
     profile, features, levels = saved(app, "Bo")
     assert profile["is_guest"] == 0
-    assert features["dice"] == (4.0, 0)
+    assert features["dice"] == (5.0, 0)
     # Only what the link answers changes: luck and the length stay as Bo set them
     assert levels == {"luck": 3.0, "complexity": 2.5}
     assert profile["preferred_minutes"] == 90

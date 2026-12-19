@@ -29,7 +29,7 @@ const show = (data) => {
     const name = texts.names.feature[slug];
     if (!name) continue;
     if (value === "no") add(name, texts.no_thanks);
-    else if (typeof value === "number" && value > 0) add(name, number.format(value));
+    else if (typeof value === "number" && value > 0) add(name, texts.like);
   }
   for (const [slug, value] of Object.entries(data.l ?? {})) {
     const name = texts.names.level[slug];

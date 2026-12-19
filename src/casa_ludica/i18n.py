@@ -57,9 +57,9 @@ TEXTS: dict[str, tuple[str, str]] = {
         " the line for everyone.",
     ),
     "preferences_help": (
-        "0 = mir egal, 5 = liebe ich. Bei „Nein danke“ rutschen solche Spiele"
+        "Was magst du in einem Spiel? Bei „Nein danke“ rutschen solche Spiele"
         " in den Vorschlägen für alle weiter nach unten.",
-        "0 = don't care, 5 = love it. “No thanks” moves such games"
+        "What do you like in a game? “No thanks” moves such games"
         " further down the suggestions for everyone.",
     ),
     "no_thanks": ("Nein danke", "No thanks"),

@@ -8,19 +8,19 @@ const KEPT = "casa-ludica-guest";
 
 const answers = () => {
   const data = { v: 1, n: form.elements.name.value.trim(), f: {}, l: {} };
-  for (const fieldset of form.querySelectorAll("fieldset[data-slug]")) {
+  for (const fieldset of form.querySelectorAll("fieldset.feature")) {
+    const choice = fieldset.querySelector("input:checked")?.value;
+    if (choice === "no") data.f[fieldset.dataset.slug] = "no";
+    else if (choice === "5") data.f[fieldset.dataset.slug] = 5;
+  }
+  for (const fieldset of form.querySelectorAll("fieldset[data-slug]:not(.feature)")) {
     const slider = fieldset.querySelector("input[type=range]");
     const box = fieldset.querySelector("input[type=checkbox]");
     const value = Number(slider.value);
     // Only real answers: "don't care" is what a new profile starts with anyway, and saved into
     // a profile the app already has, the link changes nothing the guest didn't answer
     const slug = fieldset.dataset.slug;
-    if (slider.name.startsWith("trait-")) {
-      if (box.checked) data.f[slug] = "no";
-      else if (value > 0) data.f[slug] = value;
-    } else if (!box.checked) {
-      data.l[slug] = value;
-    }
+    if (!box.checked) data.l[slug] = value;
   }
   const minutes = Number(form.elements.minutes.value);
   if (minutes) data.m = minutes;
@@ -38,19 +38,17 @@ const encode = (data) => {
 
 const restore = (data) => {
   form.elements.name.value = typeof data.n === "string" ? data.n : "";
-  for (const fieldset of form.querySelectorAll("fieldset[data-slug]")) {
+  for (const fieldset of form.querySelectorAll("fieldset.feature")) {
+    const value = data.f?.[fieldset.dataset.slug];
+    const choice = value === "no" ? "no" : typeof value === "number" && value > 0 ? "5" : "0";
+    fieldset.querySelector(`input[value="${choice}"]`).checked = true;
+  }
+  for (const fieldset of form.querySelectorAll("fieldset[data-slug]:not(.feature)")) {
     const slider = fieldset.querySelector("input[type=range]");
     const box = fieldset.querySelector("input[type=checkbox]");
-    const slug = fieldset.dataset.slug;
-    if (slider.name.startsWith("trait-")) {
-      const value = data.f?.[slug];
-      box.checked = value === "no";
-      slider.value = typeof value === "number" ? value : 0;
-    } else {
-      const value = data.l?.[slug];
-      box.checked = typeof value !== "number";
-      slider.value = typeof value === "number" ? value : 0;
-    }
+    const value = data.l?.[fieldset.dataset.slug];
+    box.checked = typeof value !== "number";
+    slider.value = typeof value === "number" ? value : 0;
   }
   form.elements.minutes.value = data.m ?? 0;
 };

@@ -348,7 +348,7 @@ def _lobby_page(
     )
 
 
-GUEST_CHOICES = {"like": (4, 0), "no": (0, 1)}  # form value: (score, no_thanks)
+GUEST_CHOICES = {"like": (5, 0), "no": (0, 1)}  # form value: (score, no_thanks); a like is 5 (D105)
 
 
 @router.post("/lobbies/{code}/guest")

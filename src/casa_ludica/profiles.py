@@ -259,9 +259,14 @@ def apply_preferences(
             _save_level(database, profile_id, trait_id, field)
             continue
         score = field(f"trait-{trait_id}")
+        # "no" from the three choices (D105); a score with a no-thanks box from older pages
+        no_thanks = score == "no" or bool(field(f"no-thanks-{trait_id}"))
+        if no_thanks:
+            score = "0"
         if not SCORE.fullmatch(score):
             continue  # not part of this form, for example a trait added in the meantime
-        no_thanks = bool(field(f"no-thanks-{trait_id}"))
+        if float(score) > 0:
+            score = "5"  # every like counts the same (D105)
         database.execute(
             "INSERT INTO preferences (profile_id, trait_id, score, no_thanks)"
             " VALUES (?, ?, ?, ?) ON CONFLICT (profile_id, trait_id)"

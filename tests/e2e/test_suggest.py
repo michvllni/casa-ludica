@@ -22,7 +22,7 @@ def test_ranked_suggestions_with_reasons(page: Page, unique):
     page.goto("/profiles/new")
     page.get_by_label("Name").fill(unique)
     page.get_by_role("button", name="Create profile").click()
-    page.get_by_role("slider", name="Dice").fill("5")
+    page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it").check()
     page.get_by_role("button", name="Save", exact=True).click()
     expect(page.get_by_role("status")).to_have_text("Saved.")
 

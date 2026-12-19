@@ -464,3 +464,15 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* The guest page (D104): its link is one long word */
 .guest-link .link { overflow-wrap: anywhere; font-size: 0.9rem; }
 .answers { padding-left: 1.2rem; }
+
+/* Features: three choices side by side, the chosen one filled (D105) */
+.feature-choices { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 0.4rem; background: var(--border); border: 1px solid var(--border); border-radius: 0.6rem; overflow: hidden; }
+/* Side by side when they fit, wrapping with large text; the 1px gaps draw the dividers */
+.feature-choices label { position: relative; flex: 1 1 6.5em; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.25rem 0.4rem; margin: 0; background: var(--surface); text-align: center; font-weight: 400; cursor: pointer; }
+.feature-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.feature-choices label:has(input:checked) { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.feature-choices label:has(input[value="no"]:checked) { background: var(--text); color: var(--background); }
+.feature-choices label:has(input:focus-visible) { outline: 3px solid var(--text); outline-offset: -5px; }
+@media (forced-colors: active) {
+  .feature-choices label:has(input:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
