@@ -9,3 +9,4 @@ __pycache__/
 wifi.env
 bgg_app.md
 *.env
+/_site/

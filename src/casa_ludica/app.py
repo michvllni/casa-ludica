@@ -32,6 +32,7 @@ from casa_ludica import (
     profiles,
     suggest,
     traits_admin,
+    welcome,
 )
 from casa_ludica.security import RateLimiter
 from casa_ludica.web import (
@@ -130,6 +131,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.mount("/covers", StaticFiles(directory=covers), name="covers")
     app.include_router(api.router)
     app.include_router(profiles.router)
+    app.include_router(welcome.router)
     app.include_router(games.router)
     app.include_router(suggest.router)
     app.include_router(lobbies.router)

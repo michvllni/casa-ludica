@@ -460,3 +460,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   .level-bar.sorted span { background: Highlight; }
   .view-switch a[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
+
+/* The guest page (D104): its link is one long word */
+.guest-link .link { overflow-wrap: anywhere; font-size: 0.9rem; }
+.answers { padding-left: 1.2rem; }

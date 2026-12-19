@@ -1,0 +1,79 @@
+import contextlib
+import functools
+import importlib.util
+import re
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Page, expect
+
+SCRIPT = Path(__file__).parents[2] / "scripts" / "build_guest_page.py"
+
+
+class _Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture(scope="module")
+def guest_page(tmp_path_factory):
+    """The built guest page, served on its own, as GitHub Pages would."""
+    spec = importlib.util.spec_from_file_location("build_guest_page", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    folder = tmp_path_factory.mktemp("guest-page")
+    module.build(folder, "https://app.invalid")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=folder))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}/"
+    server.shutdown()
+    with contextlib.suppress(Exception):
+        server.server_close()
+
+
+def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, base_url, unique):
+    page.goto(guest_page + "en/")
+    expect(page.get_by_role("heading", name="Your game preferences")).to_be_visible()
+    name = f"Gast{unique}"
+    page.get_by_label("Name").fill(name)
+    page.get_by_role("slider", name="Dice").fill("4")
+    page.get_by_role("group", name="Bluffing").get_by_label("No thanks").check()
+    page.get_by_role("slider", name="Complexity").fill("2.5")
+    page.get_by_role("button", name="Make my link").click()
+    heading = page.get_by_role("heading", name="Your link")
+    expect(heading).to_be_focused()
+    link = page.locator("[data-link]")
+    expect(link).to_have_text(re.compile(r"^https://app\.invalid/welcome#[\w-]+$"))
+    page.check_width()
+    page.screenshot(path=f"test-results/guest-page-{page.context.browser.browser_type.name}.png")
+    address = link.get_attribute("href")
+
+    # Coming back shows the answers again
+    page.reload()
+    expect(page.get_by_label("Name")).to_have_value(name)
+    expect(page.get_by_role("slider", name="Dice")).to_have_value("4")
+
+    # At the visit: the link opens on the app
+    page.goto(base_url + "/welcome#" + address.split("#", 1)[1])
+    expect(page.get_by_role("heading", name="Welcome!")).to_be_visible()
+    answers = page.get_by_role("list", name="Your answers")
+    expect(answers).to_contain_text("Dice: 4")
+    expect(answers).to_contain_text("Bluffing: No thanks")
+    expect(answers).to_contain_text("Complexity: 2.5 / 5")
+    expect(page.get_by_label("Name")).to_have_value(name)
+    assert "#" not in page.url  # the answers leave the address bar
+    page.screenshot(path=f"test-results/welcome-{page.context.browser.browser_type.name}.png")
+    page.get_by_role("button", name="Create profile").click()
+    expect(page.get_by_role("heading", name="My preferences")).to_be_visible()
+    expect(page.get_by_role("slider", name="Dice")).to_have_value("4")
+    expect(page.get_by_role("slider", name="Complexity")).to_have_value("2.5")
+
+
+def test_without_a_link_the_welcome_page_offers_a_new_profile(page: Page):
+    page.goto("/welcome")
+    expect(page.get_by_text("This page opens with the link")).to_be_visible()
+    page.get_by_role("link", name="New profile").click()
+    expect(page.get_by_role("heading", name="New profile")).to_be_visible()

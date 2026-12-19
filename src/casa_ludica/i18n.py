@@ -914,6 +914,53 @@ TEXTS: dict[str, tuple[str, str]] = {
         "No plays yet. They appear when someone presses “We're playing it” in a lobby.",
     ),
     "history": ("Gespielt", "Played"),
+    "guest_title": ("Deine Spielvorlieben", "Your game preferences"),
+    "guest_intro": (
+        "Fülle das vor deinem Besuch aus. Du bekommst einen Link: Öffne ihn bei uns im WLAN "
+        "auf deinem Handy, dann ist dein Profil sofort bereit für die Spielauswahl.",
+        "Fill this in before your visit. You'll get a link: open it on your phone on our Wi-Fi "
+        "and your profile is ready for choosing games right away.",
+    ),
+    "guest_make_link": ("Link erstellen", "Make my link"),
+    "guest_your_link": ("Dein Link", "Your link"),
+    "guest_link_hint": (
+        "Behalte ihn auf deinem Handy, zum Beispiel als Lesezeichen oder in einer Nachricht an "
+        "dich selbst, und öffne ihn, wenn du bei uns bist.",
+        "Keep it on your phone, for example as a bookmark or in a message to yourself, and open "
+        "it when you're with us.",
+    ),
+    "guest_copy": ("Link kopieren", "Copy link"),
+    "guest_copied": ("Kopiert", "Copied"),
+    "guest_share": ("Teilen", "Share"),
+    "guest_share_title": ("Mein Casa-Ludica-Profil", "My Casa Ludica profile"),
+    "guest_privacy": (
+        "Deine Antworten stehen nur im Link und in diesem Browser. "
+        "Diese Seite speichert nichts auf einem Server.",
+        "Your answers are only in the link and in this browser. "
+        "This page stores nothing on a server.",
+    ),
+    "welcome_title": ("Willkommen!", "Welcome!"),
+    "welcome_intro": (
+        "Das hast du vorab ausgefüllt. Speichere es, dann ist dein Profil bereit:",
+        "This is what you filled in before your visit. Save it and your profile is ready:",
+    ),
+    "welcome_answers": ("Deine Antworten", "Your answers"),
+    "welcome_signed_in": (
+        "Dieses Gerät nutzt schon das Profil „{name}“.",
+        "This device already uses the profile “{name}”.",
+    ),
+    "welcome_into_mine": ("In „{name}“ übernehmen", "Save into “{name}”"),
+    "welcome_or_new": ("Oder ein neues Profil", "Or a new profile"),
+    "welcome_no_answers": (
+        "Diese Seite öffnet sich mit dem Link, den du vor deinem Besuch erstellt hast. "
+        "Ohne ihn kannst du einfach ein neues Profil anlegen.",
+        "This page opens with the link you made before your visit. "
+        "Without it, just create a new profile.",
+    ),
+    "welcome_broken": (
+        "Der Link ist unvollständig. Öffne ihn bitte noch einmal ganz.",
+        "The link is incomplete. Please open the whole link again.",
+    ),
     "lent_to": ("Verliehen an {name}", "Lent to {name}"),
     "lent_to_since": ("Verliehen an {name} seit {date}.", "Lent to {name} since {date}."),
     "lend_to": ("Verleihen an", "Lend to"),

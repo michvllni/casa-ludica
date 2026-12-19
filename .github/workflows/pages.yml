@@ -1,0 +1,51 @@
+name: Guest page
+
+# Publishes the guest page (D104) to GitHub Pages at profile.ludica.villani.casa. It is built
+# from the app's templates, texts and traits, so it follows every change to them on main.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/casa_ludica/**"
+      - "scripts/build_guest_page.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the guest page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the devcontainer
+        run: npx --yes @devcontainers/cli@0.93.0 up --workspace-folder .
+      - name: Build
+        run: >-
+          npx --yes @devcontainers/cli@0.93.0 exec --workspace-folder .
+          bash -c 'uv sync --locked -q && uv run python scripts/build_guest_page.py _site'
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

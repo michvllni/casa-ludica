@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ t('welcome_title') }} – Casa Ludica{% endblock %}
+{% block content %}
+<h1>{{ t('welcome_title') }}</h1>
+{# Answers from the guest page come after the "#" and are read by the script (D104) #}
+<div data-welcome{% if not answers %} hidden{% endif %}>
+  <p>{{ t('welcome_intro') }}</p>
+  <ul class="answers" data-answers aria-label="{{ t('welcome_answers') }}"></ul>
+  <form class="stack" method="post" action="/welcome">
+    <input type="hidden" name="answers" value="{{ answers }}">
+    {% if profile %}
+    <p>{{ t('welcome_signed_in', name=profile.name) }}</p>
+    <div class="actions"><button name="into" value="mine" formnovalidate>{{ t('welcome_into_mine', name=profile.name) }}</button></div>
+    <h2>{{ t('welcome_or_new') }}</h2>
+    {% endif %}
+    <label>{{ t('name') }}
+      <input name="name" value="{{ name }}" required maxlength="30" autocomplete="nickname">
+    </label>
+    <div class="actions">
+      <button{% if profile %} class="secondary"{% endif %}>{{ t('create_profile') }}</button>
+    </div>
+  </form>
+</div>
+<div data-no-answers{% if answers %} hidden{% endif %}>
+  <p>{{ t('welcome_no_answers') }}</p>
+  <p><a class="button" href="/profiles/new">{{ t('new_profile') }}</a></p>
+</div>
+<script type="application/json" id="welcome-texts">{{ {
+  "names": names[language],
+  "no_thanks": t('no_thanks'),
+  "minutes": t('minutes'),
+  "length": t('length'),
+}|tojson }}</script>
+<script src="/static/welcome.js" type="module"></script>
+{% endblock %}

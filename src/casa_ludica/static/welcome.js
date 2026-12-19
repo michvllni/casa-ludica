@@ -1,0 +1,60 @@
+// Reads the answers the guest page put after the "#" (D104), shows them and fills the form.
+// The answers reach the server only when the guest saves them.
+const box = document.querySelector("[data-welcome]");
+const form = box.querySelector("form");
+const texts = JSON.parse(document.getElementById("welcome-texts").textContent);
+const number = new Intl.NumberFormat(document.documentElement.lang);
+
+// The guest page writes JSON in UTF-8 as base64url
+const decode = (fragment) => {
+  try {
+    const base64 = fragment.replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    return data && data.v === 1 ? data : null;
+  } catch {
+    return null;
+  }
+};
+
+const show = (data) => {
+  const list = box.querySelector("[data-answers]");
+  list.replaceChildren();
+  const add = (label, value) => {
+    const item = document.createElement("li");
+    item.textContent = `${label}: ${value}`;
+    list.append(item);
+  };
+  for (const [slug, value] of Object.entries(data.f ?? {})) {
+    const name = texts.names.feature[slug];
+    if (!name) continue;
+    if (value === "no") add(name, texts.no_thanks);
+    else if (typeof value === "number" && value > 0) add(name, number.format(value));
+  }
+  for (const [slug, value] of Object.entries(data.l ?? {})) {
+    const name = texts.names.level[slug];
+    if (name && typeof value === "number") add(name, `${number.format(value)} / 5`);
+  }
+  if (typeof data.m === "number" && data.m > 0) add(texts.length, `${data.m} ${texts.minutes}`);
+  list.hidden = !list.children.length;
+};
+
+const fragment = location.hash.slice(1);
+const data = fragment ? decode(fragment) : null;
+if (data) {
+  form.elements.answers.value = JSON.stringify(data);
+  if (!form.elements.name.value && typeof data.n === "string") {
+    form.elements.name.value = data.n.slice(0, 30);
+  }
+  box.hidden = false;
+  document.querySelector("[data-no-answers]").hidden = true;
+  // Keep the answers out of the address bar and the history once they are on the page
+  history.replaceState(null, "", location.pathname);
+}
+// Also after the server sent the page back (a name already taken)
+try {
+  const answers = JSON.parse(form.elements.answers.value);
+  if (answers && answers.v === 1) show(answers);
+} catch {
+  // nothing to show
+}

@@ -3,10 +3,10 @@
 import re
 import sqlite3
 import unicodedata
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Request, Response
-from starlette.datastructures import FormData
 
 from casa_ludica import loans
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
@@ -244,35 +244,43 @@ def save_preferences(
     if not profile:
         return redirect("/")
     with database:
-        traits = database.execute("SELECT id, kind FROM traits").fetchall()
-        for trait_id, kind in traits:
-            if kind == "level":
-                _save_level(database, profile["id"], trait_id, form)
-                continue
-            score = text(form, f"trait-{trait_id}")
-            if not SCORE.fullmatch(score):
-                continue  # not part of this form, for example a trait added in the meantime
-            no_thanks = bool(text(form, f"no-thanks-{trait_id}"))
-            database.execute(
-                "INSERT INTO preferences (profile_id, trait_id, score, no_thanks)"
-                " VALUES (?, ?, ?, ?) ON CONFLICT (profile_id, trait_id)"
-                " DO UPDATE SET score = excluded.score, no_thanks = excluded.no_thanks",
-                (profile["id"], trait_id, 0.0 if no_thanks else float(score), no_thanks),
-            )
-        database.execute(
-            "UPDATE profiles SET preferred_minutes = ? WHERE id = ?",
-            (MINUTES.get(text(form, "minutes")), profile["id"]),
-        )
+        apply_preferences(database, profile["id"], lambda field: text(form, field))
     return redirect("/me?saved=1")
 
 
-def _save_level(
-    database: sqlite3.Connection, profile_id: int, trait_id: int, form: FormData
+def apply_preferences(
+    database: sqlite3.Connection, profile_id: int, field: Callable[[str], str]
 ) -> None:
-    level = text(form, f"level-{trait_id}")
+    """Saves the answers of the preferences form; field gives a form field's value ("" if
+    missing). Traits the answers don't mention stay as they are."""
+    traits = database.execute("SELECT id, kind FROM traits").fetchall()
+    for trait_id, kind in traits:
+        if kind == "level":
+            _save_level(database, profile_id, trait_id, field)
+            continue
+        score = field(f"trait-{trait_id}")
+        if not SCORE.fullmatch(score):
+            continue  # not part of this form, for example a trait added in the meantime
+        no_thanks = bool(field(f"no-thanks-{trait_id}"))
+        database.execute(
+            "INSERT INTO preferences (profile_id, trait_id, score, no_thanks)"
+            " VALUES (?, ?, ?, ?) ON CONFLICT (profile_id, trait_id)"
+            " DO UPDATE SET score = excluded.score, no_thanks = excluded.no_thanks",
+            (profile_id, trait_id, 0.0 if no_thanks else float(score), no_thanks),
+        )
+    database.execute(
+        "UPDATE profiles SET preferred_minutes = ? WHERE id = ?",
+        (MINUTES.get(field("minutes")), profile_id),
+    )
+
+
+def _save_level(
+    database: sqlite3.Connection, profile_id: int, trait_id: int, field: Callable[[str], str]
+) -> None:
+    level = field(f"level-{trait_id}")
     if not SCORE.fullmatch(level):
         return  # not part of this form
-    if text(form, f"any-{trait_id}"):
+    if field(f"any-{trait_id}"):
         database.execute(
             "DELETE FROM level_preferences WHERE profile_id = ? AND trait_id = ?",
             (profile_id, trait_id),
