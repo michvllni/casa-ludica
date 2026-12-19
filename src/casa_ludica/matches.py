@@ -33,17 +33,37 @@ def keep(app: FastAPI, game_id: int, ean: str, bgg_id: int) -> None:
     app.state.run_later(lambda: _keep(app, game_id, ean, bgg_id))
 
 
-def _link(app: FastAPI, database: sqlite3.Connection, game_id: int, bgg_id: int) -> None:
-    """Links the game to the BGG game when BGG has a key and the game has no link yet."""
+def _link(
+    app: FastAPI,
+    database: sqlite3.Connection,
+    game_id: int,
+    bgg_id: int,
+    from_match: bool = True,
+) -> None:
+    """Links the game to the BGG game when BGG has a key and the game has no link yet. Never
+    replaces a link made meanwhile: the check is repeated when the link is stored."""
     client: bgg.Client = app.state.bgg
     if not client.enabled or bgg_data.linked(database, game_id) is not None:
         return
     try:
-        bgg_data.link(database, app.state.covers, client, game_id, bgg_id, from_match=True)
+        bgg_data.link(
+            database,
+            app.state.covers,
+            client,
+            game_id,
+            bgg_id,
+            from_match=from_match,
+            only_unlinked=True,
+        )
     except bgg.BggError as error:  # e.g. another game holds it; the admin can link by hand
         log.warning("BGG: linking game %s to %s skipped (%s)", game_id, bgg_id, error.kind)
     except Exception:
         log.exception("BGG: linking game %s to %s failed", game_id, bgg_id)
+
+
+def link(app: FastAPI, database: sqlite3.Connection, game_id: int, bgg_id: int) -> None:
+    """Links the game to the BGG game unless it is linked already, even meanwhile."""
+    _link(app, database, game_id, bgg_id, from_match=False)
 
 
 def _keep(app: FastAPI, game_id: int, ean: str, bgg_id: int) -> None:

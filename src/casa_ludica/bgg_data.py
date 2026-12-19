@@ -169,13 +169,15 @@ def link(
     game_id: int,
     bgg_id: int,
     from_match: bool = False,
+    only_unlinked: bool = False,
 ) -> None:
     """Fetches the BGG game and its covers and stores them for our game, replacing an older link.
 
     Raises BggError when BGG can't answer, or with kind "taken" when another game holds this BGG
     game; then nothing changes. With from_match, the link is made only while the game still has
     this GameUPC match and no BGG link, checked when it is stored (kind "changed" otherwise):
-    "delete all BGG data", a link by hand or a deleted game meanwhile win.
+    "delete all BGG data", a link by hand or a deleted game meanwhile win. With only_unlinked,
+    the same holds for any link made meanwhile, without a GameUPC match.
     """
     answer, game = client.game(bgg_id)
     pictures = {
@@ -203,6 +205,8 @@ def link(
                 "SELECT bgg_id, cover, thumbnail FROM bgg_games WHERE game_id = ?", (game_id,)
             ).fetchone()
             if from_match and (old is not None or upc_match(database, game_id) != bgg_id):
+                raise bgg.BggError("changed")
+            if only_unlinked and old is not None:
                 raise bgg.BggError("changed")
             other = owner(database, bgg_id)
             if other is not None and other != game_id:

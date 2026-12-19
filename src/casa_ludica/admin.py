@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from starlette.datastructures import FormData, UploadFile
 
-from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies, matches
+from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies, matches, pairing
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
@@ -328,6 +328,7 @@ def new_game(
     bgdb_id: str = "",
     ean: str = "",
     bgg: str = "",
+    q: Annotated[str, Query(max_length=200)] = "",
     title: Annotated[str, Query(max_length=200)] = "",
 ) -> Response:
     """An empty form, or one filled in from BGDB for the admin to check. With a barcode and the
@@ -345,6 +346,8 @@ def new_game(
         return _render_form(request, database, None, values, {}, set(), source_error=error)
     imported = importer.from_bgdb(database, game)
     owned = importer.collection_ids(database).get(imported.values["bgdb_id"])
+    if q and not values["upc_bgg_id"] and not owned:  # paired after saving (D96)
+        pairing.remember(request.app.state.bgg, imported.values["bgdb_id"], game, q)
     return _render_form(
         request,
         database,
@@ -528,6 +531,8 @@ def _save_game(
         bgg_data.remove_upc_match(database, game_id)
     if ean and upc_bgg_id and owns_barcode:
         matches.keep(request.app, game_id, ean, int(upc_bgg_id))
+    elif not game and sources.get("bgdb_id"):  # BGG's game for it, where it's clear (D96)
+        pairing.link_after_saving(request.app, game_id, sources["bgdb_id"])
     return redirect(f"/games/{game_id}")
 
 
