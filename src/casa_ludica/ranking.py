@@ -5,11 +5,11 @@ Traits come in two kinds:
   categories; a game with a feature has strength 5 in it. Players like a feature,
   don't care or say "no thanks" (D105).
 - Levels (complexity, luck ...) say how much of something a game has, 0 to 5. Players choose the
-  level they prefer, don't care, or say "no thanks" (-1, D105): then the game should have none,
-  and one that has some counts like one with a refused feature.
+  level they prefer, don't care, or say "no thanks" (-1, D105): then the game should have none.
+  From 2 on (more than a little) it counts like a refused feature; below that only in the match.
 
 A player's match with a game (0 to 1):
-- Features: the player's scores weight the game's strengths; this part counts twice.
+- Features: the share of the player's liked features the game has; this part counts twice.
 - Levels: each preferred level counts once, fully when the game is at that level and nothing
   when it is 5 away. Levels the game wasn't rated for are skipped (D86).
 - A player without any of these matches every game by half.
@@ -44,6 +44,7 @@ from dataclasses import dataclass, field
 LENGTH_SHARE = 0.2
 NO_THANKS_PENALTY = 0.75
 STRONG = 3  # from this strength on, a disliked trait moves the game behind all others
+REFUSED_LEVEL = 2  # a refused level counts from "more than a little" on; below, only the match
 COMPLEXITY = "complexity"
 
 
@@ -185,6 +186,7 @@ def rank(
             for player in players
             for slug in sorted(player.no_thanks | refused_levels(player))
             if game.strengths.get(slug, 0) > 0
+            and (slug not in player.levels or game.strengths[slug] >= REFUSED_LEVEL)
         ]
         disliked_traits = {slug: game.strengths[slug] for _, slug in disliked}
         # Too little only lowers that player's own match; too much protects the group

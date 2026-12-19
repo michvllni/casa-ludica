@@ -348,7 +348,7 @@ def _lobby_page(
     )
 
 
-GUEST_CHOICES = {"like": 1, "no": -1}  # form value: choice (D105)
+GUEST_CHOICES = {"1": 1, "-1": -1}  # form value: choice; "0" (don't care) saves nothing (D105)
 
 
 @router.post("/lobbies/{code}/guest")

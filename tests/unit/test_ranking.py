@@ -233,16 +233,19 @@ def test_unrated_levels_are_never_too_much():
 
 
 def test_a_refused_level_counts_like_a_refused_feature():
-    """No thanks to a level (-1, D105): the game should have none of it; some gives a note and
-    a penalty for its amount, 3 or more puts it below the line."""
+    """No thanks to a level (-1, D105): the game should have none of it; from 2 on it gives a
+    note and a penalty for its amount, 3 or more puts it below the line; a little only lowers
+    the match."""
     calm = Player(1, "Clara", frozenset(), levels={"luck": -1})
     games = [
         game("Dice fest", players=(2, 6), luck=4),
-        game("A bit", players=(2, 6), luck=1),
+        game("A bit", players=(2, 6), luck=2),
+        game("A little", players=(2, 6), luck=1),
         game("Chess", players=(2, 6), luck=0),
     ]
     result = rank([calm, player(2)], games, Limits(2))
-    assert titles(result) == ["Chess", "A bit", "Dice fest"]
-    assert result[1].disliked == [(1, "luck")] and not result[1].strongly_disliked
-    assert result[2].strongly_disliked and not result[2].too_much
+    assert titles(result) == ["Chess", "A little", "A bit", "Dice fest"]
+    assert not result[1].disliked
+    assert result[2].disliked == [(1, "luck")] and not result[2].strongly_disliked
+    assert result[3].strongly_disliked and not result[3].too_much
     assert match(calm, game(luck=0)) == 1

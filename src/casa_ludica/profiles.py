@@ -265,6 +265,12 @@ def apply_preferences(
         choice = FEATURE_CHOICES.get(field(f"trait-{trait_id}"))
         if choice is None:
             continue  # not part of this form, for example a trait added in the meantime
+        if choice == 0:  # don't care: no row (D105)
+            database.execute(
+                "DELETE FROM preferences WHERE profile_id = ? AND trait_id = ?",
+                (profile_id, trait_id),
+            )
+            continue
         database.execute(
             "INSERT INTO preferences (profile_id, trait_id, choice) VALUES (?, ?, ?)"
             " ON CONFLICT (profile_id, trait_id) DO UPDATE SET choice = excluded.choice",

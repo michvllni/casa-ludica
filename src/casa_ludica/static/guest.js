@@ -60,7 +60,7 @@ try {
   const kept = JSON.parse(localStorage.getItem(KEPT));
   if (kept?.v === 1) {
     restore(kept); // sliders.js shows the values when the page is shown
-    show(kept);
+    show(answers()); // what the page shows, also when something kept isn't understood
   }
 } catch {
   // nothing kept, or storage is blocked: start empty

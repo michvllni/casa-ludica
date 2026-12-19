@@ -61,7 +61,7 @@ def answer_fields(database: sqlite3.Connection, data: dict[str, Any]) -> dict[st
     for trait_id, slug, kind in database.execute("SELECT id, slug, kind FROM traits"):
         if kind == "feature":
             value = features.get(slug)
-            if _plain(value) and value in (1, -1):  # like or no thanks (D105)
+            if type(value) is int and value in (1, -1):  # like or no thanks (D105)
                 fields[f"trait-{trait_id}"] = str(value)
         elif _plain(value := levels.get(slug)) and value == -1:
             fields[f"level-{trait_id}"] = NO_THANKS_STOP
