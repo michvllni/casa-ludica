@@ -12,6 +12,8 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 
 from casa_ludica.profiles import (
+    MAX_MINUTES,
+    MINUTES,
     SCORE,
     apply_preferences,
     clean_name,
@@ -39,8 +41,8 @@ def read_answers(raw: str) -> dict[str, Any] | None:
 
 def _number(value: object) -> str:
     """A slider value as the form sends it, or "" when it isn't one."""
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return ""
+    if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 5:
+        return ""  # also before float(): a huge whole number would not fit
     written = str(float(value))
     return written if SCORE.fullmatch(written) else ""
 
@@ -59,11 +61,9 @@ def answer_fields(database: sqlite3.Connection, data: dict[str, Any]) -> dict[st
                 fields[f"trait-{trait_id}"] = score
         elif level := _number(levels.get(slug)):
             fields[f"level-{trait_id}"] = level
-        elif slug in levels or "l" in data:
-            # The page shows every level: one without a value means "don't mind"
-            fields |= {f"level-{trait_id}": "0", f"any-{trait_id}": "1"}
+    # Only what the guest answered: saved into a profile, the rest of it stays as it is
     minutes = data.get("m")
-    if isinstance(minutes, int) and not isinstance(minutes, bool):
+    if isinstance(minutes, int) and not isinstance(minutes, bool) and str(minutes) in MINUTES:
         fields["minutes"] = str(minutes)
     return fields
 
@@ -91,6 +91,7 @@ def _page(
         status=status,
         profile=profile,
         names=names,
+        max_minutes=MAX_MINUTES,
         **{"answers": "", "name": "", **context},
     )
 
@@ -112,7 +113,8 @@ def take_answers(
         return _page(request, database, profile, status=422, error=error, answers=raw, name=entered)
 
     if data is None:
-        return failed("welcome_broken")
+        # Not sent back: it would only fail again
+        return _page(request, database, profile, status=422, error="welcome_broken", name=entered)
     fields = answer_fields(database, data)
     if text(form, "into") == "mine" and profile:
         with database:

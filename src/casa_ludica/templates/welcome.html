@@ -6,21 +6,25 @@
 <div data-welcome{% if not answers %} hidden{% endif %}>
   <p>{{ t('welcome_intro') }}</p>
   <ul class="answers" data-answers aria-label="{{ t('welcome_answers') }}"></ul>
+  {# Creating a profile is the form's only button, so Enter in the name field does that #}
   <form class="stack" method="post" action="/welcome">
     <input type="hidden" name="answers" value="{{ answers }}">
-    {% if profile %}
-    <p>{{ t('welcome_signed_in', name=profile.name) }}</p>
-    <div class="actions"><button name="into" value="mine" formnovalidate>{{ t('welcome_into_mine', name=profile.name) }}</button></div>
-    <h2>{{ t('welcome_or_new') }}</h2>
-    {% endif %}
     <label>{{ t('name') }}
       <input name="name" value="{{ name }}" required maxlength="30" autocomplete="nickname">
     </label>
-    <div class="actions">
-      <button{% if profile %} class="secondary"{% endif %}>{{ t('create_profile') }}</button>
-    </div>
+    <div class="actions"><button>{{ t('create_profile') }}</button></div>
   </form>
+  {% if profile %}
+  <form class="stack" method="post" action="/welcome">
+    <input type="hidden" name="answers" value="{{ answers }}">
+    <input type="hidden" name="into" value="mine">
+    <h2>{{ t('welcome_or_mine') }}</h2>
+    <p>{{ t('welcome_signed_in', name=profile.name) }} {{ t('welcome_into_mine_hint') }}</p>
+    <div class="actions"><button class="secondary">{{ t('welcome_into_mine', name=profile.name) }}</button></div>
+  </form>
+  {% endif %}
 </div>
+<p class="message error" role="alert" data-broken hidden>{{ t('welcome_broken') }}</p>
 <div data-no-answers{% if answers %} hidden{% endif %}>
   <p>{{ t('welcome_no_answers') }}</p>
   <p><a class="button" href="/profiles/new">{{ t('new_profile') }}</a></p>
@@ -30,6 +34,7 @@
   "no_thanks": t('no_thanks'),
   "minutes": t('minutes'),
   "length": t('length'),
+  "max_minutes": max_minutes,
 }|tojson }}</script>
 <script src="/static/welcome.js" type="module"></script>
 {% endblock %}

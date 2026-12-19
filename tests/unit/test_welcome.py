@@ -63,7 +63,7 @@ def test_a_taken_name_keeps_the_answers(app, device):
 def test_answers_can_go_into_the_profile_already_used(app, device):
     phone = device()
     phone.post("/profiles", data={"name": "Bo"})
-    phone.post("/me", data={"level-1": "3", "trait-3": "1"})
+    phone.post("/me", data={"level-1": "3", "trait-3": "1", "minutes": "30"})
     page = phone.get("/welcome").text
     assert "This device already uses the profile “Bo”." in page
     response = phone.post(
@@ -73,7 +73,9 @@ def test_answers_can_go_into_the_profile_already_used(app, device):
     profile, features, levels = saved(app, "Bo")
     assert profile["is_guest"] == 0
     assert features["dice"] == (4.0, 0)
-    assert levels == {"complexity": 2.5}  # luck had no value on the page: "don't mind"
+    # Only what the link answers changes: luck and the length stay as Bo set them
+    assert levels == {"luck": 3.0, "complexity": 2.5}
+    assert profile["preferred_minutes"] == 90
     # Without a profile on the device, "into" makes a new one
     other = device()
     other.post("/welcome", data={"answers": json.dumps(ANSWERS), "name": "Cy", "into": "mine"})
@@ -86,6 +88,11 @@ def test_broken_answers_are_refused(app, device):
         response = phone.post("/welcome", data={"answers": answers, "name": "Anna"})
         assert response.status_code == 422
         assert "The link is incomplete" in response.text
+        assert 'name="answers" value=""' in response.text  # not sent back to fail again
+    # A whole number too large for a float is just not an answer
+    huge = {"v": 1, "f": {"dice": int("1" + "0" * 400)}, "m": int("9" * 400)}
+    phone.post("/welcome", data={"answers": json.dumps(huge), "name": "Huge"})
+    assert saved(app, "Huge")[1] == {}
     odd = {"v": 1, "f": {"dice": 4.2, "cards": True, "board": "5"}, "l": "x", "m": "90"}
     phone.post("/welcome", data={"answers": json.dumps(odd), "name": "Anna"})
     profile, features, levels = saved(app, "Anna")

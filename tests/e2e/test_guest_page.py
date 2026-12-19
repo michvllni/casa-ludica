@@ -71,6 +71,18 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(page.get_by_role("slider", name="Dice")).to_have_value("4")
     expect(page.get_by_role("slider", name="Complexity")).to_have_value("2.5")
 
+    # The same link again, on a phone that now has a profile: Enter makes a new one, and saving
+    # into the phone's profile is a separate form
+    page.goto(base_url + "/welcome#" + address.split("#", 1)[1])
+    expect(page.get_by_role("heading", name="Or into the profile on this device")).to_be_visible()
+    name_field = page.get_by_label("Name")
+    buttons = name_field.evaluate("field => [...field.form.querySelectorAll('button')].length")
+    assert buttons == 1
+    name_field.fill(f"{name}2")
+    name_field.press("Enter")
+    expect(page.get_by_role("heading", name="My preferences")).to_be_visible()
+    expect(page.get_by_role("button", name="Keep my profile")).to_be_visible()  # a new guest
+
 
 def test_without_a_link_the_welcome_page_offers_a_new_profile(page: Page):
     page.goto("/welcome")

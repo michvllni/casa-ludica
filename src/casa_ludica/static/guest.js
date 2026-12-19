@@ -12,8 +12,15 @@ const answers = () => {
     const slider = fieldset.querySelector("input[type=range]");
     const box = fieldset.querySelector("input[type=checkbox]");
     const value = Number(slider.value);
-    if (slider.name.startsWith("trait-")) data.f[fieldset.dataset.slug] = box.checked ? "no" : value;
-    else if (!box.checked) data.l[fieldset.dataset.slug] = value;
+    // Only real answers: "don't care" is what a new profile starts with anyway, and saved into
+    // a profile the app already has, the link changes nothing the guest didn't answer
+    const slug = fieldset.dataset.slug;
+    if (slider.name.startsWith("trait-")) {
+      if (box.checked) data.f[slug] = "no";
+      else if (value > 0) data.f[slug] = value;
+    } else if (!box.checked) {
+      data.l[slug] = value;
+    }
   }
   const minutes = Number(form.elements.minutes.value);
   if (minutes) data.m = minutes;
@@ -74,13 +81,19 @@ form.addEventListener("submit", (event) => {
     // private browsing may refuse; the link still works
   }
   show(data);
+  status.textContent = "";
   result.querySelector("h2").focus();
 });
 
 const copy = result.querySelector("[data-copy]");
+const status = result.querySelector("[data-status]");
 copy.addEventListener("click", async () => {
-  await navigator.clipboard.writeText(link.href);
-  copy.textContent = copy.dataset.copied;
+  try {
+    await navigator.clipboard.writeText(link.href);
+    status.textContent = copy.dataset.copied;
+  } catch {
+    // not allowed here: the link is shown and can be copied by hand
+  }
 });
 
 const share = result.querySelector("[data-share]");

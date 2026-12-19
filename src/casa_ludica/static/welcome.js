@@ -35,16 +35,21 @@ const show = (data) => {
     const name = texts.names.level[slug];
     if (name && typeof value === "number") add(name, `${number.format(value)} / 5`);
   }
-  if (typeof data.m === "number" && data.m > 0) add(texts.length, `${data.m} ${texts.minutes}`);
+  if (typeof data.m === "number" && data.m > 0) {
+    add(texts.length, `${data.m}${data.m >= texts.max_minutes ? "+" : ""} ${texts.minutes}`);
+  }
   list.hidden = !list.children.length;
 };
 
 const fragment = location.hash.slice(1);
 const data = fragment ? decode(fragment) : null;
+if (fragment && !data) document.querySelector("[data-broken]").hidden = false;
 if (data) {
-  form.elements.answers.value = JSON.stringify(data);
+  for (const field of document.querySelectorAll("input[name=answers]")) {
+    field.value = JSON.stringify(data);
+  }
   if (!form.elements.name.value && typeof data.n === "string") {
-    form.elements.name.value = data.n.slice(0, 30);
+    form.elements.name.value = Array.from(data.n).slice(0, 30).join(""); // letters, not halves
   }
   box.hidden = false;
   document.querySelector("[data-no-answers]").hidden = true;

@@ -268,10 +268,11 @@ def apply_preferences(
             " DO UPDATE SET score = excluded.score, no_thanks = excluded.no_thanks",
             (profile_id, trait_id, 0.0 if no_thanks else float(score), no_thanks),
         )
-    database.execute(
-        "UPDATE profiles SET preferred_minutes = ? WHERE id = ?",
-        (MINUTES.get(field("minutes")), profile_id),
-    )
+    if field("minutes"):  # the Me page always sends it, "0" for any length
+        database.execute(
+            "UPDATE profiles SET preferred_minutes = ? WHERE id = ?",
+            (MINUTES.get(field("minutes")), profile_id),
+        )
 
 
 def _save_level(

@@ -950,7 +950,11 @@ TEXTS: dict[str, tuple[str, str]] = {
         "This device already uses the profile “{name}”.",
     ),
     "welcome_into_mine": ("In „{name}“ übernehmen", "Save into “{name}”"),
-    "welcome_or_new": ("Oder ein neues Profil", "Or a new profile"),
+    "welcome_or_mine": ("Oder ins Profil auf diesem Gerät", "Or into the profile on this device"),
+    "welcome_into_mine_hint": (
+        "Die Antworten oben ersetzen dort deine bisherigen dazu, alles andere bleibt.",
+        "The answers above replace yours for those questions; everything else stays.",
+    ),
     "welcome_no_answers": (
         "Diese Seite öffnet sich mit dem Link, den du vor deinem Besuch erstellt hast. "
         "Ohne ihn kannst du einfach ein neues Profil anlegen.",
@@ -958,7 +962,7 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Without it, just create a new profile.",
     ),
     "welcome_broken": (
-        "Der Link ist unvollständig. Öffne ihn bitte noch einmal ganz.",
+        "Der Link ist unvollständig. Öffne ihn bitte noch einmal vollständig.",
         "The link is incomplete. Please open the whole link again.",
     ),
     "lent_to": ("Verliehen an {name}", "Lent to {name}"),

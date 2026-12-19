@@ -1,6 +1,6 @@
 name: Guest page
 
-# Publishes the guest page (D104) to GitHub Pages at profile.ludica.villani.casa. It is built
+# Publishes the guest page (D104) to GitHub Pages at welcome.ludica.villani.casa. It is built
 # from the app's templates, texts and traits, so it follows every change to them on main.
 on:
   push:
@@ -8,6 +8,8 @@ on:
     paths:
       - "src/casa_ludica/**"
       - "scripts/build_guest_page.py"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
