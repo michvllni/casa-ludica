@@ -10,6 +10,12 @@
   <button class="secondary">{{ t('keep_profile') }}</button>
 </form>
 {% endif %}
+{% if borrowed %}
+<section class="borrowed" aria-labelledby="borrowed-heading">
+  <h2 id="borrowed-heading">{{ t('borrowed_games') }}</h2>
+  <ul>{% for game in borrowed %}<li><a href="/games/{{ game.id }}">{{ game.title }}</a> <small>{{ t('since', date=game.lent_on|day) }}</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
 <h2>{{ t('features') }}</h2>
 <p>{{ t('preferences_help') }}</p>
 <form data-sliders{% if error %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" method="post" action="/me" data-no-thanks="{{ t('no_thanks') }}">
