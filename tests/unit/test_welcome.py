@@ -5,8 +5,8 @@ from casa_ludica import db
 ANSWERS = {
     "v": 1,
     "n": "Anna",
-    "f": {"dice": 4, "bluffing": "no", "cards": 2.5, "unknown": 5},
-    "l": {"complexity": 2.5, "luck": None},
+    "f": {"dice": 1, "bluffing": -1, "cards": 1, "theme": 0, "unknown": 1},
+    "l": {"complexity": 2.5, "luck": None, "communication": -1},
     "m": 90,
 }
 
@@ -15,9 +15,9 @@ def saved(app, name):
     connection = db.connect(app.state.database)
     profile = connection.execute("SELECT * FROM profiles WHERE name = ?", (name,)).fetchone()
     features = {
-        row["slug"]: (row["score"], row["no_thanks"])
+        row["slug"]: row["choice"]
         for row in connection.execute(
-            "SELECT slug, score, no_thanks FROM preferences JOIN traits ON traits.id = trait_id"
+            "SELECT slug, choice FROM preferences JOIN traits ON traits.id = trait_id"
             " WHERE profile_id = ?",
             (profile["id"],),
         )
@@ -42,8 +42,8 @@ def test_answers_from_the_link_make_a_guest_profile(app, device):
     assert response.url.path == "/me" and "Saved" in response.text
     profile, features, levels = saved(app, "Anna")
     assert profile["is_guest"] == 1 and profile["preferred_minutes"] == 90
-    assert features == {"dice": (4.0, 0), "bluffing": (0.0, 1), "cards": (2.5, 0)}
-    assert levels == {"complexity": 2.5}
+    assert features == {"dice": 1, "bluffing": -1, "cards": 1}
+    assert levels == {"complexity": 2.5, "communication": -1}
     # This device now uses the profile
     assert phone.get("/me").url.path == "/me"  # not sent to choose a profile
 
@@ -54,10 +54,10 @@ def test_a_taken_name_keeps_the_answers(app, device):
     response = phone.post("/welcome", data={"answers": json.dumps(ANSWERS), "name": "anna"})
     assert response.status_code == 422
     assert "already taken" in response.text
-    assert "&#34;dice&#34;: 4" in response.text  # the answers stay in the form
+    assert "&#34;dice&#34;: 1" in response.text  # the answers stay in the form
     assert "data-no-answers hidden" in response.text
     phone.post("/welcome", data={"answers": json.dumps(ANSWERS), "name": "Anna B."})
-    assert saved(app, "Anna B.")[1]["dice"] == (4.0, 0)
+    assert saved(app, "Anna B.")[1]["dice"] == 1
 
 
 def test_answers_can_go_into_the_profile_already_used(app, device):
@@ -72,9 +72,9 @@ def test_answers_can_go_into_the_profile_already_used(app, device):
     assert response.url.path == "/me"
     profile, features, levels = saved(app, "Bo")
     assert profile["is_guest"] == 0
-    assert features["dice"] == (4.0, 0)
+    assert features["dice"] == 1
     # Only what the link answers changes: luck and the length stay as Bo set them
-    assert levels == {"luck": 3.0, "complexity": 2.5}
+    assert levels == {"luck": 3.0, "complexity": 2.5, "communication": -1}
     assert profile["preferred_minutes"] == 90
     # Without a profile on the device, "into" makes a new one
     other = device()
@@ -93,8 +93,21 @@ def test_broken_answers_are_refused(app, device):
     huge = {"v": 1, "f": {"dice": int("1" + "0" * 400)}, "m": int("9" * 400)}
     phone.post("/welcome", data={"answers": json.dumps(huge), "name": "Huge"})
     assert saved(app, "Huge")[1] == {}
-    odd = {"v": 1, "f": {"dice": 4.2, "cards": True, "board": "5"}, "l": "x", "m": "90"}
+    odd = {"v": 1, "f": {"dice": 4, "cards": True, "theme": "1"}, "l": "x", "m": "90"}
     phone.post("/welcome", data={"answers": json.dumps(odd), "name": "Anna"})
     profile, features, levels = saved(app, "Anna")
     assert features == {} and levels == {} and profile["preferred_minutes"] is None
     assert phone.post("/welcome", data={"answers": json.dumps(ANSWERS)}).status_code == 422
+
+
+def test_only_whole_answers_count(app, device):
+    """Features are 1 or -1, levels -1 or 0.5 to 5 (D105); anything else is left out."""
+    answers = {
+        "v": 1,
+        "f": {"dice": 1, "bluffing": -1, "cards": 0, "theme": -2, "conflict": True},
+        "l": {"luck": -1, "planning": 0, "complexity": -0.5, "communication": 5},
+    }
+    device().post("/welcome", data={"answers": json.dumps(answers), "name": "Bo"})
+    _, features, levels = saved(app, "Bo")
+    assert features == {"dice": 1, "bluffing": -1}
+    assert levels == {"luck": -1, "communication": 5}

@@ -22,8 +22,14 @@ def test_with_demo_players_most_games_stay_above_the_line(tmp_path, app, device)
     assert "Clara: No thanks" in page  # she doesn't want direct conflict
 
 
-def test_demo_games_have_board_tags(tmp_path, app, device):
+def test_demo_games_have_extra_tags_and_whole_likes(tmp_path):
     demo.seed(tmp_path / "casa-ludica.db")
-    page = device().get("/games?f=board").text
-    for title in ("Catan", "Carcassonne", "Zug um Zug", "Spirit Island"):
-        assert f"<strong>{title}</strong>" in page
+    connection = db.connect(tmp_path / "casa-ludica.db")
+    tagged = connection.execute(
+        "SELECT title FROM games JOIN game_tags ON game_id = games.id JOIN tags ON tags.id = tag_id"
+        " WHERE tags.name = 'Modular Board' ORDER BY title"
+    ).fetchall()
+    assert [row[0] for row in tagged] == ["Catan", "Spirit Island"]
+    choices = {row[0] for row in connection.execute("SELECT choice FROM preferences")}
+    connection.close()
+    assert choices == {-1, 1}  # like or no thanks (D105)

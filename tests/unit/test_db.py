@@ -154,7 +154,7 @@ def test_half_points_migration_keeps_saved_preferences(tmp_path):
     connection = db.connect(path)
     rows = [tuple(row) for row in connection.execute("SELECT * FROM preferences")]
     connection.close()
-    assert rows == [(1, 3, 4.0, 0), (1, 4, 0.0, 1)]
+    assert rows == [(1, 3, 1), (1, 4, -1)]  # 0024: like or no thanks (D105)
 
 
 def test_minutes_migration_keeps_game_length_and_related_rows(tmp_path):
@@ -222,8 +222,7 @@ def test_features_and_levels_migration(tmp_path):
         )
     )
     preferences = connection.execute(
-        "SELECT slug, score, no_thanks FROM preferences JOIN traits ON traits.id = trait_id"
-        " ORDER BY slug"
+        "SELECT slug, choice FROM preferences JOIN traits ON traits.id = trait_id ORDER BY slug"
     ).fetchall()
     tags = [
         row[0]
@@ -237,8 +236,12 @@ def test_features_and_levels_migration(tmp_path):
         )
     )
     connection.close()
-    assert levels == {"luck": 4, "complexity": 0}
-    assert [tuple(row) for row in preferences] == [("cards", 0, 1), ("dice", 3, 0)]
+    assert levels == {"luck": 4, "complexity": -1}  # 0024: level 0 is no thanks
+    # 0024 (D105): like or no thanks
+    assert [tuple(row) for row in preferences] == [
+        ("cards", -1),
+        ("dice", 1),
+    ]
     assert tags == ["Dice Rolling"]
     assert strengths == {"complexity": 2.5}
 
@@ -287,13 +290,13 @@ def test_conflict_and_theme_become_features(tmp_path):
     assert kinds["conflict"] == kinds["theme"] == "feature"
     assert kinds["communication"] == "level"
     preferences = connection.execute(
-        "SELECT profile_id, slug, score, no_thanks FROM preferences"
+        "SELECT profile_id, slug, choice FROM preferences"
         " JOIN traits ON traits.id = trait_id ORDER BY profile_id, slug"
     ).fetchall()
     assert [tuple(row) for row in preferences] == [
-        (1, "conflict", 4, 0),
-        (1, "theme", 2.5, 0),
-        (2, "conflict", 0, 1),
+        (1, "conflict", 1),
+        (1, "theme", 1),
+        (2, "conflict", -1),
     ]
     levels = connection.execute(
         "SELECT profile_id, slug FROM level_preferences JOIN traits ON traits.id = trait_id"
@@ -337,3 +340,35 @@ def test_untouched_zero_levels_become_unrated(tmp_path):
     )
     connection.close()
     assert left == {"complexity": 1.5, "planning": 0.5}
+
+
+def test_features_become_three_choices_and_board_goes(tmp_path):
+    """0024 (D105): a score above 0 is a like, "don't care" rows go, and so does board."""
+    before = tmp_path / "before"
+    before.mkdir()
+    for file in db.MIGRATIONS_DIR.glob("00*.sql"):
+        if int(file.name[:4]) <= 23:
+            (before / file.name).write_text(file.read_text())
+    path = tmp_path / "casa.db"
+    db.migrate(path, before)
+    connection = db.connect(path)
+    with connection:
+        connection.execute("INSERT INTO profiles (name, name_key) VALUES ('Bo', 'bo')")
+        connection.executemany(
+            "INSERT INTO preferences (profile_id, trait_id, score, no_thanks)"
+            " SELECT 1, id, ?, ? FROM traits WHERE slug = ?",
+            [(2.5, 0, "dice"), (0, 1, "cards"), (0, 0, "bluffing"), (4, 0, "board")],
+        )
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    rows = connection.execute(
+        "SELECT slug, choice FROM preferences JOIN traits ON traits.id = trait_id ORDER BY slug"
+    ).fetchall()
+    board = connection.execute("SELECT count(*) FROM traits WHERE slug = 'board'").fetchone()[0]
+    tags = connection.execute(
+        "SELECT count(*) FROM feature_tags WHERE trait_id NOT IN (SELECT id FROM traits)"
+    ).fetchone()[0]
+    connection.close()
+    assert [tuple(row) for row in rows] == [("cards", -1), ("dice", 1)]
+    assert board == 0 and tags == 0

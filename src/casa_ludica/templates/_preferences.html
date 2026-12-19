@@ -1,31 +1,30 @@
-{# The sliders for features, levels and length; shared by the Me page and the guest page (D104).
+{# The answers for features, levels and length; shared by the Me page and the guest page (D104).
    Needs traits, levels, max_minutes and preferred_minutes. #}
+  {# Features: like, don't care or no thanks; a game has a feature or not (D105) #}
   {% for trait in traits %}
   {% set description = trait['description_' + language] %}
-  <fieldset data-slug="{{ trait.slug }}"{% if description %} aria-describedby="about-{{ trait.id }}"{% endif %}>
+  <fieldset class="feature" data-slug="{{ trait.slug }}"{% if description %} aria-describedby="about-{{ trait.id }}"{% endif %}>
     <legend>{{ trait['name_' + language] }}</legend>
     {% if description %}<p class="hint" id="about-{{ trait.id }}">{{ description }}</p>{% endif %}
-    {% set value = '–' if trait.no_thanks else t('dont_care') if trait.score == 0 else number(trait.score) %}
-    <div class="rating" data-zero="{{ t('dont_care') }}">
-      <input type="range" name="trait-{{ trait.id }}" min="0" max="5" step="0.5" value="{{ trait.score }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ t('no_thanks') if trait.no_thanks else value }}">
-      <span class="value" aria-hidden="true">{{ value }}</span>
-      <label class="no-thanks"><input type="checkbox" name="no-thanks-{{ trait.id }}" value="1"{% if trait.no_thanks %} checked{% endif %}><span>{{ t('no_thanks') }}</span></label>
+    <div class="feature-choices">
+      <label><input type="radio" name="trait-{{ trait.id }}" value="1"{% if trait.choice == 1 %} checked{% endif %}><span>{{ t('feel_like') }}</span></label>
+      <label><input type="radio" name="trait-{{ trait.id }}" value="0"{% if trait.choice == 0 %} checked{% endif %}><span>{{ t('dont_care') }}</span></label>
+      <label><input type="radio" name="trait-{{ trait.id }}" value="-1"{% if trait.choice == -1 %} checked{% endif %}><span>{{ t('no_thanks') }}</span></label>
     </div>
   </fieldset>
   {% endfor %}
   <h2>{{ t('levels') }}</h2>
   <p>{{ t('levels_help') }}</p>
   {% for trait in levels %}
-  {% set mind = trait.level is not none %}
-  {% set level = trait.level if mind else 0 %}
-  {% set value = number(level) if mind else t('dont_care') %}
+  {# One slider (D105): no thanks, don't care (the start), then 0.5 to 5 #}
+  {% set level = -0.5 if trait.level == -1 else trait.level or 0 %}
+  {% set value = t('no_thanks') if level < 0 else t('dont_care') if level == 0 else number(level) %}
   <fieldset data-slug="{{ trait.slug }}" aria-describedby="about-{{ trait.id }}">
     <legend>{{ trait['name_' + language] }}</legend>
     <p class="hint" id="about-{{ trait.id }}">{{ trait['description_' + language] }}</p>
-    <div class="rating" data-zero="{{ number(0) }}" data-checked="{{ t('dont_care') }}">
-      <input type="range" name="level-{{ trait.id }}" min="0" max="5" step="0.5" value="{{ level }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ value }}">
-      <span class="value" aria-hidden="true">{{ value if mind else '–' }}</span>
-      <label class="no-thanks"><input type="checkbox" name="any-{{ trait.id }}" value="1"{% if not mind %} checked{% endif %}><span>{{ t('dont_care') }}</span></label>
+    <div class="rating" data-zero="{{ t('dont_care') }}" data-below="{{ t('no_thanks') }}"{% if level <= 0 %} data-unset{% endif %}>
+      <input type="range" name="level-{{ trait.id }}" min="-0.5" max="5" step="0.5" value="{{ level }}" aria-label="{{ trait['name_' + language] }}" aria-valuetext="{{ value }}">
+      <span class="value" aria-hidden="true">{{ value }}</span>
     </div>
   </fieldset>
   {% endfor %}

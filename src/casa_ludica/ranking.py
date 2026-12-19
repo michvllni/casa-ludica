@@ -2,13 +2,14 @@
 
 Traits come in two kinds:
 - Features (dice, cards ...) a game has or not, through tags named like BGG's mechanics and
-  categories; a game with a feature has strength 5 in it. Players like features (0 = don't
-  care, up to 5) or say "no thanks".
+  categories; a game with a feature has strength 5 in it. Players like a feature,
+  don't care or say "no thanks" (D105).
 - Levels (complexity, luck ...) say how much of something a game has, 0 to 5. Players choose the
-  level they prefer, or none.
+  level they prefer, don't care, or say "no thanks" (-1, D105): then the game should have none.
+  From 2 on (more than a little) it counts like a refused feature; below that only in the match.
 
 A player's match with a game (0 to 1):
-- Features: the player's scores weight the game's strengths; this part counts twice.
+- Features: the share of the player's liked features the game has; this part counts twice.
 - Levels: each preferred level counts once, fully when the game is at that level and nothing
   when it is 5 away. Levels the game wasn't rated for are skipped (D86).
 - A player without any of these matches every game by half.
@@ -43,6 +44,7 @@ from dataclasses import dataclass, field
 LENGTH_SHARE = 0.2
 NO_THANKS_PENALTY = 0.75
 STRONG = 3  # from this strength on, a disliked trait moves the game behind all others
+REFUSED_LEVEL = 2  # a refused level counts from "more than a little" on; below, only the match
 COMPLEXITY = "complexity"
 
 
@@ -58,10 +60,10 @@ BEST_BONUS = 0.05  # gain of a game BGG's community voted best for the group's p
 class Player:
     id: int
     name: str
-    scores: dict[str, float]  # trait slug -> 0 to 5
+    likes: frozenset[str]  # liked feature slugs (D105)
     no_thanks: frozenset[str] = frozenset()
     preferred_minutes: int | None = None
-    levels: dict[str, float] = field(default_factory=dict)  # level slug -> preferred 0 to 5
+    levels: dict[str, float] = field(default_factory=dict)  # slug -> 0.5 to 5, or -1: no thanks
     ratings: dict[int, float] = field(default_factory=dict)  # game id -> average stars, 1 to 5
     recent: frozenset[int] = frozenset()  # ids of games played lately
 
@@ -111,17 +113,20 @@ def _length_fit(preferred: int, game: Game) -> float:
     return max(0.0, 1 - abs(typical - preferred) / max(typical, preferred))
 
 
+def refused_levels(player: Player) -> frozenset[str]:
+    return frozenset(slug for slug, level in player.levels.items() if level < 0)
+
+
 def match(player: Player, game: Game) -> float:
-    weights = {slug: score for slug, score in player.scores.items() if score > 0}
-    total = sum(weights.values())
+    total = len(player.likes)
     # A level the game wasn't rated for says nothing either way (D86)
     parts = [
-        (1 - abs(game.strengths[slug] - level) / 5, 1)
+        (1 - abs(game.strengths[slug] - max(level, 0)) / 5, 1)
         for slug, level in player.levels.items()
         if slug in game.strengths
     ]
     if total:
-        features = sum(score * game.strengths.get(slug, 0) for slug, score in weights.items())
+        features = sum(game.strengths.get(slug, 0) for slug in player.likes)
         parts.append((features / (5 * total), FEATURES_WEIGHT))
     traits = (
         sum(value * weight for value, weight in parts) / sum(weight for _, weight in parts)
@@ -179,8 +184,9 @@ def rank(
         disliked = [
             (player.id, slug)
             for player in players
-            for slug in sorted(player.no_thanks)
+            for slug in sorted(player.no_thanks | refused_levels(player))
             if game.strengths.get(slug, 0) > 0
+            and (slug not in player.levels or game.strengths[slug] >= REFUSED_LEVEL)
         ]
         disliked_traits = {slug: game.strengths[slug] for _, slug in disliked}
         # Too little only lowers that player's own match; too much protects the group
@@ -188,7 +194,7 @@ def rank(
             (player.id, slug)
             for player in players
             for slug, level in sorted(player.levels.items())
-            if game.strengths.get(slug, 0) - level >= LEVEL_GAP
+            if level > 0 and game.strengths.get(slug, 0) - level >= LEVEL_GAP
         ]
         strong = bool(too_much) or any(s >= STRONG for s in disliked_traits.values())
         # Each refused feature and each level that is far too much counts once
@@ -200,7 +206,7 @@ def rank(
         best_count = limits.players in game.best_players
         bonus = BEST_BONUS if best_count else 0.0
         liking = {
-            slug: sum(player.scores.get(slug, 0) for player in players) * strength
+            slug: sum(slug in player.likes for player in players) * strength
             for slug, strength in game.strengths.items()
         }
         reasons = [slug for slug, value in sorted(liking.items(), key=lambda i: -i[1]) if value]

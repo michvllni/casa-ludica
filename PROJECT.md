@@ -212,7 +212,7 @@ the server to its home address leads nowhere.
 
 ### Starting trait list
 
-Luck, planning, dice, cards, board, bluffing, cooperative, direct conflict, negotiation, word/quiz, dexterity,
+Luck, planning, dice, cards, board (dropped in D105), bluffing, cooperative, direct conflict, negotiation, word/quiz, dexterity,
 theme/story, complexity, fast (little waiting between turns).
 
 Game length is a separate preference, not a trait.
@@ -401,6 +401,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D102 | 2026-12-19 | Games can be lent to someone with a profile: the admin lends and takes back on the game page; the game list and page say who has it, the borrower's own page lists it; lent games aren't suggested and don't show in lobbies (a vote's games and its winner stay). Loans are kept after the return for a later history; a guest with a lent game isn't removed, and a profile with one can't be deleted. Who has a game is shown to everyone, like names in lobbies: the app is only on the home and guest network | To know who has which game, and not to suggest a game that isn't on the shelf | Michael (flag lent games via the profile) |
 | D103 | 2026-12-19 | The game list sorts by title or by any level, most or least first (unrated games last, equal values by title; the sorted level's bar is darker), and shows a list or tiles; the view is remembered on the device in a cookie | To browse the shelf by what the evening calls for | Michael (sort by the properties; tile view) |
 | D104 | 2026-12-19 | Guests can fill in their preferences before a visit on a page on GitHub Pages (welcome.ludica.villani.casa), built from the app's templates, texts and traits by a workflow. The page has no server: the answers go into a link to /welcome after the "#" (never sent to GitHub) and are kept in the guest's browser. Opened at our place, /welcome shows them and makes a guest profile, or saves them into the profile the phone already uses. On our Wi-Fi the Pi-hole wildcard sends the page's name to the homelab, where Traefik forwards it to the app's new-profile form | Guests arrive with their profile ready, without opening the app to the internet or storing their answers anywhere else | Michael (send the page to future guests; GitHub Pages; custom domain) |
+| D105 | 2026-12-19 | Every answer has one meaning: -1 is "no thanks", 0 "don't care". Features are three buttons (like 1 / don't care 0 / no thanks -1); each level is one slider: far left "no thanks", then "don't care" (where it starts), then the level wanted 0.5–5. The board feature is gone. | A game has a feature or not (the tags decide), so a liked feature's 3.5 versus 4 told the ranking nothing, and 17 sliders plus checkboxes were too many for a phone. One column per answer (`preferences.choice`, `level_preferences.level` = -1 or 0.5–5, no row = don't care) instead of a score plus a flag. A level refused counts like a refused feature from 2 on (more than a little: note and a penalty for its amount, 3 or more below the line); for the match the wanted level is then none, so a little of it only lowers that player's match. Migration 0024 converts (likes → 1, level 0 → -1) and deletes "board", which almost every game has. No profiles existed yet, so forms and guest links accept only the new values. |
 
 ## Open questions
 
@@ -462,6 +463,7 @@ Newest first.
 - Lending games to profiles; lent games aren't suggested (D102). Version 0.9.0.
 - The game list sorts by title or any level, and shows a list or tiles (D103). Version 0.10.0.
 - A page on GitHub Pages where guests fill in their preferences before a visit; the link it makes creates their profile at our place (D104). Version 0.11.0.
+- 2026-12-19: Features in the profile are three buttons each, levels one slider each with "no thanks" at the far left; -1 means no thanks everywhere; "Spielbrett" is gone (D105). Version 0.12.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

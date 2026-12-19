@@ -8,19 +8,17 @@ const KEPT = "casa-ludica-guest";
 
 const answers = () => {
   const data = { v: 1, n: form.elements.name.value.trim(), f: {}, l: {} };
-  for (const fieldset of form.querySelectorAll("fieldset[data-slug]")) {
-    const slider = fieldset.querySelector("input[type=range]");
-    const box = fieldset.querySelector("input[type=checkbox]");
-    const value = Number(slider.value);
+  for (const fieldset of form.querySelectorAll("fieldset.feature")) {
+    // 1 like, -1 no thanks; "don't care" is left out (D105)
+    const choice = Number(fieldset.querySelector("input:checked")?.value ?? 0);
+    if (choice) data.f[fieldset.dataset.slug] = choice;
+  }
+  for (const fieldset of form.querySelectorAll("fieldset[data-slug]:not(.feature)")) {
+    const value = Number(fieldset.querySelector("input[type=range]").value);
     // Only real answers: "don't care" is what a new profile starts with anyway, and saved into
-    // a profile the app already has, the link changes nothing the guest didn't answer
-    const slug = fieldset.dataset.slug;
-    if (slider.name.startsWith("trait-")) {
-      if (box.checked) data.f[slug] = "no";
-      else if (value > 0) data.f[slug] = value;
-    } else if (!box.checked) {
-      data.l[slug] = value;
-    }
+    // a profile the app already has, the link changes nothing the guest didn't answer.
+    // The slider's stop left of 0 is "no thanks", -1 like everywhere (D105)
+    if (value) data.l[fieldset.dataset.slug] = value < 0 ? -1 : value;
   }
   const minutes = Number(form.elements.minutes.value);
   if (minutes) data.m = minutes;
@@ -38,19 +36,15 @@ const encode = (data) => {
 
 const restore = (data) => {
   form.elements.name.value = typeof data.n === "string" ? data.n : "";
-  for (const fieldset of form.querySelectorAll("fieldset[data-slug]")) {
+  for (const fieldset of form.querySelectorAll("fieldset.feature")) {
+    const value = data.f?.[fieldset.dataset.slug];
+    const choice = value === -1 || value === 1 ? String(value) : "0";
+    fieldset.querySelector(`input[value="${choice}"]`).checked = true;
+  }
+  for (const fieldset of form.querySelectorAll("fieldset[data-slug]:not(.feature)")) {
+    const value = data.l?.[fieldset.dataset.slug];
     const slider = fieldset.querySelector("input[type=range]");
-    const box = fieldset.querySelector("input[type=checkbox]");
-    const slug = fieldset.dataset.slug;
-    if (slider.name.startsWith("trait-")) {
-      const value = data.f?.[slug];
-      box.checked = value === "no";
-      slider.value = typeof value === "number" ? value : 0;
-    } else {
-      const value = data.l?.[slug];
-      box.checked = typeof value !== "number";
-      slider.value = typeof value === "number" ? value : 0;
-    }
+    slider.value = value === -1 ? -0.5 : typeof value === "number" ? value : 0;
   }
   form.elements.minutes.value = data.m ?? 0;
 };
@@ -66,7 +60,7 @@ try {
   const kept = JSON.parse(localStorage.getItem(KEPT));
   if (kept?.v === 1) {
     restore(kept); // sliders.js shows the values when the page is shown
-    show(kept);
+    show(answers()); // what the page shows, also when something kept isn't understood
   }
 } catch {
   // nothing kept, or storage is blocked: start empty

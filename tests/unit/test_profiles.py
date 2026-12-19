@@ -10,9 +10,9 @@ def create(client, name, pin=""):
 
 
 def rating(page, trait):
-    """The slider value and whether "no thanks" is ticked."""
-    value = re.search(rf'name="trait-{trait}"[^>]* value="([^"]*)"', page)[1]
-    return float(value), f'name="no-thanks-{trait}" value="1" checked' in page
+    """The chosen answer for a feature: "like", "no" or "" for don't care (D105)."""
+    value = re.search(rf'name="trait-{trait}" value="(-?\d)" checked', page)[1]
+    return {"1": "like", "-1": "no", "0": ""}[value]
 
 
 def minutes(page):
@@ -109,53 +109,62 @@ def test_changing_the_pin_signs_out_other_devices(device):
 
 
 def level(page, trait):
-    """The preferred level, or None when the player doesn't mind."""
-    value = re.search(rf'name="level-{trait}"[^>]* value="([^"]*)"', page)[1]
-    any_box = re.search(rf'name="any-{trait}" value="1"( checked)?', page)
-    return None if any_box[1] else float(value)
+    """The slider's value: -0.5 for no thanks, 0 when the player doesn't mind (D105)."""
+    return float(re.search(rf'name="level-{trait}"[^>]* value="([^"]*)"', page)[1])
 
 
-def test_levels_are_saved_and_can_be_cleared(device):
+def saved_levels(app):
+    connection = db.connect(app.state.database)
+    rows = connection.execute(
+        "SELECT slug, level FROM level_preferences JOIN traits ON traits.id = trait_id"
+    ).fetchall()
+    connection.close()
+    return dict(rows)
+
+
+def test_levels_are_saved_and_can_be_cleared(app, device):
     phone = device()
     create(phone, "Bo")
     page = phone.get("/me").text
-    assert level(page, 1) is None  # luck
-    assert 'name="trait-1"' not in page  # levels are not liked or refused
+    assert level(page, 1) == 0  # luck: don't care
+    assert 'name="trait-1"' not in page  # levels are not features
+    phone.post("/me", data={"level-1": "-0.5", "level-13": "1.5"})
+    page = phone.get("/me").text
+    assert (level(page, 1), level(page, 13)) == (-0.5, 1.5)
+    assert saved_levels(app) == {"luck": -1, "complexity": 1.5}  # no thanks is -1
     phone.post("/me", data={"level-1": "0", "level-13": "1.5"})
     page = phone.get("/me").text
     assert (level(page, 1), level(page, 13)) == (0, 1.5)
-    phone.post("/me", data={"level-1": "3", "any-1": "1", "level-13": "1.5"})
-    page = phone.get("/me").text
-    assert (level(page, 1), level(page, 13)) == (None, 1.5)
+    assert saved_levels(app) == {"complexity": 1.5}  # don't care is no row
 
 
 def test_preferences_are_saved_per_profile(device):
     anna, bo = device(), device()
     create(anna, "Anna")
     create(bo, "Bo")
-    form = {"trait-3": "4.5", "trait-4": "3", "no-thanks-4": "1", "minutes": "90"}
+    form = {"trait-3": "1", "trait-4": "-1", "minutes": "90"}
     anna.post("/me", data=form)
 
     page = anna.get("/me").text
-    assert [rating(page, n) for n in (3, 4, 5)] == [(4.5, False), (0, True), (0, False)]
+    assert [rating(page, n) for n in (3, 4, 6)] == ["like", "no", ""]
     assert minutes(page) == 90
     page = bo.get("/me").text
-    assert [rating(page, n) for n in (3, 4)] == [(0, False), (0, False)]
+    assert [rating(page, n) for n in (3, 4)] == ["", ""]
 
-    anna.post("/me", data={"trait-3": "0", "trait-4": "5", "minutes": "0"})
+    anna.post("/me", data={"trait-3": "0", "trait-4": "1", "trait-6": "-1", "minutes": "0"})
     page = anna.get("/me").text
-    assert [rating(page, n) for n in (3, 4)] == [(0, False), (5, False)]
+    assert [rating(page, n) for n in (3, 4, 6)] == ["", "like", "no"]
     assert minutes(page) == 0
 
 
-@pytest.mark.parametrize("score", ["5.5", "-1", "2.3", "6", "nan", "1e0", ""])
+@pytest.mark.parametrize("score", ["5.5", "-2", "-1.5", "2.3", "6", "nan", "1e0", "", "no"])
 def test_scores_outside_the_slider_are_ignored(device, score):
     phone = device()
     create(phone, "Bo")
-    phone.post("/me", data={"trait-3": "2.5", "level-1": "2.5"})
+    phone.post("/me", data={"trait-3": "1", "level-1": "2.5"})
     assert phone.post("/me", data={"trait-3": score, "level-1": score}).status_code == 200
     page = phone.get("/me").text
-    assert rating(page, 3) == (2.5, False)
+    assert rating(page, 3) == "like"
     assert level(page, 1) == 2.5
 
 

@@ -49,17 +49,17 @@ TEXTS: dict[str, tuple[str, str]] = {
     "counts_as": ("Zählt als: {features}", "Counts as: {features}"),
     "levels": ("Wie viel davon", "How much of it"),
     "levels_help": (
-        "Wie viel davon soll ein Spiel haben? 0 = gar nichts, 5 = sehr viel."
-        " „Mir egal“, wenn es keine Rolle spielt. Hat ein Spiel 4 oder mehr zu viel davon,"
-        " rutscht es in den Vorschlägen für alle unter den Strich.",
-        "How much of this should a game have? 0 = none at all, 5 = a lot."
-        " “Don't care” if it doesn't matter. A game with 4 or more too much moves below"
-        " the line for everyone.",
+        "Wie viel davon soll ein Spiel haben? Ganz links „Nein danke“, dann „Mir egal“,"
+        " dann bis 5 = sehr viel. Hat ein Spiel 4 oder mehr zu viel davon, oder viel von"
+        " etwas mit „Nein danke“, rutscht es in den Vorschlägen für alle unter den Strich.",
+        "How much of this should a game have? Far left “No thanks”, then “Don't care”,"
+        " then up to 5 = a lot. A game with 4 or more too much, or a lot of something you"
+        " said no thanks to, moves below the line for everyone.",
     ),
     "preferences_help": (
-        "0 = mir egal, 5 = liebe ich. Bei „Nein danke“ rutschen solche Spiele"
+        "Was magst du in einem Spiel? Bei „Nein danke“ rutschen solche Spiele"
         " in den Vorschlägen für alle weiter nach unten.",
-        "0 = don't care, 5 = love it. “No thanks” moves such games"
+        "What do you like in a game? “No thanks” moves such games"
         " further down the suggestions for everyone.",
     ),
     "no_thanks": ("Nein danke", "No thanks"),

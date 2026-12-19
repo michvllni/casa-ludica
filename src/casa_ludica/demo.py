@@ -22,7 +22,6 @@ GAMES = [
         {
             "luck": 3,
             "dice": 4,
-            "board": 4,
             "negotiation": 5,
             "planning": 3,
             "conflict": 2,
@@ -36,7 +35,7 @@ GAMES = [
         (2, 5),
         (30, 45),
         7,
-        {"luck": 3, "board": 4, "planning": 3, "conflict": 2, "complexity": 1.5, "fast": 4},
+        {"luck": 3, "planning": 3, "conflict": 2, "complexity": 1.5, "fast": 4},
         [],
     ),
     (
@@ -60,7 +59,7 @@ GAMES = [
         (2, 4),
         (45, 45),
         8,
-        {"cooperative": 5, "planning": 4, "cards": 3, "board": 4, "theme": 3, "complexity": 2.5},
+        {"cooperative": 5, "planning": 4, "cards": 3, "theme": 3, "complexity": 2.5},
         [],
     ),
     ("Kniffel", (1, 10), (30, 30), 8, {"luck": 5, "dice": 5, "complexity": 0.5, "fast": 3}, []),
@@ -102,7 +101,7 @@ GAMES = [
         (1, 5),
         (120, 180),
         12,
-        {"planning": 5, "cards": 4, "board": 3, "theme": 3, "complexity": 4},
+        {"planning": 5, "cards": 4, "theme": 3, "complexity": 4},
         [],
     ),
     (
@@ -119,7 +118,6 @@ GAMES = [
         (30, 60),
         8,
         {
-            "board": 4,
             "cards": 4,
             "planning": 3,
             "luck": 2,
@@ -142,7 +140,7 @@ GAMES = [
         (1, 4),
         (90, 120),
         13,
-        {"cooperative": 5, "planning": 5, "board": 3, "theme": 4, "complexity": 4.5},
+        {"cooperative": 5, "planning": 5, "theme": 4, "complexity": 4.5},
         [],
     ),
     (
@@ -164,30 +162,30 @@ GAMES = [
     ("Splendor", (2, 4), (30, 30), 10, {"cards": 3, "planning": 4, "complexity": 2, "fast": 4}, []),
 ]
 
-# name, preferred minutes, feature scores (0 to 5), "no thanks" features, preferred levels
+# name, preferred minutes, liked features, "no thanks" features, preferred levels (D105)
 PROFILES = [
     (
         "Anna",
         120,
-        {"cooperative": 3, "board": 3},
+        {"cooperative"},
         set(),
-        {"planning": 5, "theme": 4, "complexity": 4, "luck": 0},
+        {"planning": 5, "theme": 4, "complexity": 4, "luck": -1},
     ),
     (
         "Ben",
         45,
-        {"dice": 4, "bluffing": 5, "conflict": 4},
+        {"dice", "bluffing", "conflict"},
         set(),
         {"luck": 4, "fast": 4, "complexity": 1},
     ),
-    ("Clara", 60, {"cooperative": 5, "word-quiz": 4, "cards": 3}, {"conflict"}, {}),
-    ("David", 90, {"negotiation": 4, "board": 4, "dexterity": 2}, set(), {"planning": 3}),
-    ("Emma", 30, {"cards": 4, "bluffing": 3}, {"dexterity"}, {"fast": 5, "luck": 2.5}),
-    ("Felix", None, {"theme": 3}, set(), {}),
+    ("Clara", 60, {"cooperative", "word-quiz", "cards"}, {"conflict"}, {}),
+    ("David", 90, {"negotiation", "dexterity"}, set(), {"planning": 3}),
+    ("Emma", 30, {"cards", "bluffing"}, {"dexterity"}, {"fast": 5, "luck": 2.5}),
+    ("Felix", None, {"theme"}, set(), {}),
 ]
 
 # Sample games use 0 to 5 for everything; a feature at 3 or more becomes its main BGG tag
-# Extra BGG tags, for features without a main tag (board) and for browsing
+# Extra BGG tags, for browsing
 EXTRA_TAGS = {
     "Catan": ["Modular Board", "Trading"],
     "Carcassonne": ["Tile Placement", "Area Majority / Influence"],
@@ -258,7 +256,7 @@ def seed(path: Path) -> None:
         base = add_game(db, traits, features, title, players, minutes, age, strengths)
         for expansion in expansions if base else []:
             add_game(db, traits, features, *expansion, base=base)
-    for name, minutes, scores, no_thanks, levels in PROFILES:
+    for name, minutes, liked, no_thanks, levels in PROFILES:
         key = unicodedata.normalize("NFC", name.casefold())
         if db.execute("SELECT 1 FROM profiles WHERE name_key = ?", (key,)).fetchone():
             print(f"skipped profile {name} (exists)")
@@ -267,10 +265,10 @@ def seed(path: Path) -> None:
             "INSERT INTO profiles (name, name_key, preferred_minutes) VALUES (?, ?, ?)",
             (name, key, minutes),
         ).lastrowid
-        rows = [(profile_id, traits[s], score, 0) for s, score in scores.items() if s in traits]
-        rows += [(profile_id, traits[s], 0, 1) for s in no_thanks if s in traits]
+        rows = [(profile_id, traits[s], 1) for s in liked if s in traits]
+        rows += [(profile_id, traits[s], -1) for s in no_thanks if s in traits]
         db.executemany(
-            "INSERT INTO preferences (profile_id, trait_id, score, no_thanks) VALUES (?, ?, ?, ?)",
+            "INSERT INTO preferences (profile_id, trait_id, choice) VALUES (?, ?, ?)",
             rows,
         )
         db.executemany(

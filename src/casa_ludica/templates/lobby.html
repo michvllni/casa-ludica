@@ -20,11 +20,13 @@
     <p class="hint">{{ t('guest_hint') }}</p>
     {% for trait in features %}
     {% set chosen = guest.chosen.get(trait.id, '') %}
-    <fieldset class="feel">
+    <fieldset class="feature">
       <legend>{{ trait['name_' + language] }}</legend>
-      <label class="check"><input type="radio" name="feel-{{ trait.id }}" value="like"{% if chosen == 'like' %} checked{% endif %}> {{ t('feel_like') }}</label>
-      <label class="check"><input type="radio" name="feel-{{ trait.id }}" value=""{% if not chosen %} checked{% endif %}> {{ t('dont_care') }}</label>
-      <label class="check"><input type="radio" name="feel-{{ trait.id }}" value="no"{% if chosen == 'no' %} checked{% endif %}> {{ t('no_thanks') }}</label>
+      <div class="feature-choices">
+        <label><input type="radio" name="feel-{{ trait.id }}" value="1"{% if chosen == '1' %} checked{% endif %}><span>{{ t('feel_like') }}</span></label>
+        <label><input type="radio" name="feel-{{ trait.id }}" value="0"{% if not chosen %} checked{% endif %}><span>{{ t('dont_care') }}</span></label>
+        <label><input type="radio" name="feel-{{ trait.id }}" value="-1"{% if chosen == '-1' %} checked{% endif %}><span>{{ t('no_thanks') }}</span></label>
+      </div>
     </fieldset>
     {% endfor %}
     <div class="actions"><button>{{ t('join_as_guest') }}</button></div>

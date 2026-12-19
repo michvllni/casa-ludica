@@ -17,16 +17,26 @@ def test_set_preferences_and_find_them_again(page: Page, unique):
     dice = page.get_by_role("group", name="Dice")
     cards = page.get_by_role("group", name="Cards")
     luck = page.get_by_role("group", name="Luck")
-    expect(dice.get_by_text("Don't care")).to_be_visible()
-    expect(luck.get_by_label("Don't care")).to_be_checked()
-    expect(luck.get_by_role("slider")).to_have_attribute("aria-valuetext", "Don't care")
-    luck.get_by_role("slider").fill("1")
-    expect(luck.get_by_label("Don't care")).not_to_be_checked()
-    expect(luck.get_by_role("slider")).to_have_attribute("aria-valuetext", "1")
+    expect(dice.get_by_role("radio", name="Don't care")).to_be_checked()
+    # One slider per level (D105): it starts at "Don't care", left of it is "No thanks"
+    slider = luck.get_by_role("slider")
+    expect(luck.get_by_role("checkbox")).to_have_count(0)
+    expect(slider).to_have_value("0")
+    expect(slider).to_have_attribute("aria-valuetext", "Don't care")
+    slider.focus()
+    slider.press("ArrowLeft")
+    expect(slider).to_have_attribute("aria-valuetext", "No thanks")
+    expect(luck.get_by_text("No thanks")).to_be_visible()
+    slider.press("ArrowRight")
+    slider.press("ArrowRight")
+    slider.press("ArrowRight")
+    expect(slider).to_have_attribute("aria-valuetext", "1")
+    planning = page.get_by_role("group", name="Planning").get_by_role("slider")
+    planning.fill("-0.5")
 
-    dice.get_by_role("slider").fill("4.5")
-    expect(dice.get_by_text("4.5")).to_be_visible()
-    cards.get_by_label("No thanks").check()
+    dice.get_by_role("radio", name="I like it").check()
+    cards.get_by_role("radio", name="No thanks").check()
+    expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
     length = page.get_by_role("slider", name="Preferred game length")
     expect(length).to_have_attribute("aria-valuetext", "Any")
     length.press("ArrowRight")
@@ -40,29 +50,39 @@ def test_set_preferences_and_find_them_again(page: Page, unique):
     page.goto("/")
     expect(page.get_by_role("heading", name=f"Hello {unique}!")).to_be_visible()
     page.get_by_role("link", name="My preferences").click()
-    expect(dice.get_by_role("slider")).to_have_value("4.5")
-    expect(dice.get_by_text("4.5")).to_be_visible()
-    expect(cards.get_by_label("No thanks")).to_be_checked()
+    expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
+    expect(cards.get_by_role("radio", name="No thanks")).to_be_checked()
     expect(luck.get_by_role("slider")).to_have_value("1")
-    expect(luck.get_by_label("Don't care")).not_to_be_checked()
+    expect(planning).to_have_value("-0.5")
+    expect(planning).to_have_attribute("aria-valuetext", "No thanks")
     expect(length).to_have_value("90")
     expect(page.get_by_text("90 min")).to_be_visible()
 
 
-def test_slider_moves_in_half_steps_and_clears_no_thanks(page: Page, unique):
+def test_features_are_three_choices_moved_with_arrow_keys(page: Page, unique):
+    """A feature is liked, don't care or no thanks, chosen like any radio group (D105)."""
     create_profile(page, unique)
     dice = page.get_by_role("group", name="Dice")
-    slider = dice.get_by_role("slider", name="Dice")
-    dice.get_by_label("No thanks").check()
-    expect(slider).to_have_attribute("aria-valuetext", "No thanks")
-
-    slider.focus()
-    slider.press("ArrowRight")
-    expect(slider).to_have_value("0.5")
-    expect(slider).to_have_attribute("aria-valuetext", "0.5")
-    expect(dice.get_by_label("No thanks")).not_to_be_checked()
-    slider.press("End")
-    expect(slider).to_have_value("5")
+    expect(dice.get_by_role("radio")).to_have_count(3)
+    expect(dice.get_by_role("slider")).to_have_count(0)
+    expect(page.get_by_role("group", name="Board")).to_have_count(0)  # dropped (D105)
+    dice.get_by_role("radio", name="Don't care").focus()
+    page.keyboard.press("ArrowRight")
+    expect(dice.get_by_role("radio", name="No thanks")).to_be_checked()
+    expect(dice.get_by_role("radio", name="No thanks")).to_be_focused()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("ArrowLeft")
+    expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
+    page.get_by_role("group", name="Cards").get_by_role("radio", name="No thanks").check()
+    page.check_width()
+    browser = page.context.browser.browser_type.name
+    dice.scroll_into_view_if_needed()
+    page.screenshot(path=f"test-results/feature-choices-{browser}.png")
+    page.set_viewport_size({"width": 320, "height": 568})
+    page.add_style_tag(content="html { font-size: 200% }")
+    page.check_width()
+    dice.scroll_into_view_if_needed()
+    page.screenshot(path=f"test-results/feature-choices-large-{browser}.png")
 
 
 def test_preferences_fit_the_screen_in_german(page: Page, unique):
@@ -77,7 +97,8 @@ def test_preferences_fit_the_screen_in_german(page: Page, unique):
     expect(talk.get_by_text("2,5")).to_be_visible()
     # Direct conflict is a feature now (D85), with "no thanks"
     conflict = page.get_by_role("group", name="Direkte Konfrontation")
-    expect(conflict.get_by_label("Nein danke")).to_be_visible()
+    expect(conflict.get_by_role("radio", name="Nein danke")).to_be_visible()
+    expect(conflict.get_by_role("radio", name="Mag ich")).to_be_visible()
     page.check_width()
 
 
@@ -158,18 +179,19 @@ def test_scrolling_over_a_slider_does_not_change_it(page: Page, unique, browser_
         send("touchEnd")
 
     # Dragging sideways sets the slider
-    dice = page.get_by_role("slider", name="Dice")
-    box = dice.bounding_box()
+    luck = page.get_by_role("slider", name="Luck")
+    luck.scroll_into_view_if_needed()
+    box = luck.bounding_box()
     middle = box["y"] + box["height"] / 2
     swipe(box["x"] + 12, middle, box["x"] + box["width"] - 2, middle)
-    expect(dice).to_have_value("5")
+    expect(luck).to_have_value("5")
 
-    # Swiping up over a slider scrolls the page and leaves the rating alone
-    cards = page.get_by_role("group", name="Cards")
-    cards.get_by_label("No thanks").check()
-    box = cards.get_by_role("slider").bounding_box()
+    # Swiping up over a slider scrolls the page and leaves the level alone
+    group = page.get_by_role("group", name="Planning")
+    group.get_by_role("slider").scroll_into_view_if_needed()
+    start = page.evaluate("window.scrollY")
+    box = group.get_by_role("slider").bounding_box()
     x, y = box["x"] + box["width"] * 0.8, box["y"] + box["height"] / 2
     swipe(x, y, x, y - 200)
-    page.wait_for_function("window.scrollY > 50")
-    expect(cards.get_by_role("slider")).to_have_value("0")
-    expect(cards.get_by_label("No thanks")).to_be_checked()
+    page.wait_for_function(f"window.scrollY > {start} + 50")
+    expect(group.get_by_role("slider")).to_have_value("0")

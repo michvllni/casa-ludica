@@ -180,7 +180,7 @@ def test_guest_joins_from_the_lobby_address(page: Page, browser: Browser, base_u
     try:
         guest.goto(f"/lobbies/{code}")  # what the QR code opens
         guest.get_by_label("Name").fill(f"{unique}G")
-        guest.locator("fieldset.feel").first.get_by_label("I like it").check()
+        guest.locator("fieldset.feature").first.get_by_role("radio", name="I like it").check()
         guest.get_by_role("button", name="Join as a guest").click()
         expect(guest.locator(".member-list li")).to_have_count(2)
         expect(members).to_have_count(2, timeout=8000)

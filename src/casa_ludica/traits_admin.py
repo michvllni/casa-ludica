@@ -212,7 +212,7 @@ def _usage(database: sqlite3.Connection, trait_id: int) -> dict[str, int]:
     return {
         "profiles": count(
             "SELECT count(DISTINCT profile_id) FROM ("
-            " SELECT profile_id FROM preferences WHERE trait_id = ? AND (score > 0 OR no_thanks)"
+            " SELECT profile_id FROM preferences WHERE trait_id = ? AND choice != 0"
             " UNION ALL SELECT profile_id FROM level_preferences WHERE trait_id = ?1)"
         ),
         # A level rated 0 ("not at all") is a rating too; features have no rows here (D48)

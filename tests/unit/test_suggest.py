@@ -14,9 +14,9 @@ def test_suggestions_follow_the_chosen_players(admin, device):
     add(admin, title="Card game", tag=CARD_GAME)
     anna, bo = device(), device()
     anna.post("/profiles", data={"name": "Anna"})
-    anna.post("/me", data={"trait-3": "5"})
+    anna.post("/me", data={"trait-3": "1"})
     bo.post("/profiles", data={"name": "Bo"})
-    bo.post("/me", data={"trait-4": "5", "trait-3": "0", "no-thanks-3": "1"})
+    bo.post("/me", data={"trait-4": "1", "trait-3": "-1"})
 
     assert suggested(anna.get("/suggest?players=3").text) == ["Dice game", "Card game"]
     page = anna.get("/suggest?p=1&p=2&players=3").text
@@ -88,7 +88,7 @@ def test_percent_shows_the_match_even_when_disliked(admin, device):
     add(admin, min_players="1", tag=DICE_ROLLING)
     phone = device()
     phone.post("/profiles", data={"name": "Bo"})
-    phone.post("/me", data={"trait-3": "0", "no-thanks-3": "1"})
+    phone.post("/me", data={"trait-3": "-1"})
     page = phone.get("/suggest?players=2").text
     assert re.search(r'class="score"[^>]*>50%<', page)
 
@@ -124,7 +124,7 @@ def test_any_tag_of_a_refused_feature_puts_the_game_below_the_line(admin, device
     add(admin, title="Plain", min_players="1")
     phone = device()
     phone.post("/profiles", data={"name": "Bo"})
-    phone.post("/me", data={"trait-4": "0", "no-thanks-4": "1"})
+    phone.post("/me", data={"trait-4": "-1"})
     page = phone.get("/suggest?players=2").text
     assert suggested(page) == ["Plain", "Hands"]
     assert page.index("Plain") < page.index("Below the line") < page.index("Hands")
@@ -135,7 +135,7 @@ def test_count_with_a_decimal_point_and_all_below_the_line(admin, device):
         add(admin, title=f"Dice {n}", min_players="1", tag=DICE_ROLLING)
     phone = device()
     phone.post("/profiles", data={"name": "Bo"})
-    phone.post("/me", data={"trait-3": "0", "no-thanks-3": "1"})
+    phone.post("/me", data={"trait-3": "-1"})
     page = phone.get("/suggest?players=2&count=4.0").text
     assert len(suggested(page)) == 4
     assert '<ol class="suggestions"></ol>' not in "".join(page.split())

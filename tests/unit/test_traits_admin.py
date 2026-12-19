@@ -74,7 +74,7 @@ def test_new_feature_and_level(admin, device):
     phone = device()
     phone.post("/profiles", data={"name": "Bo"})
     me = phone.get("/me").text
-    assert re.search(r'name="trait-\d+"[^>]*aria-label="Worker placement"', me)
+    assert "<legend>Worker placement</legend>" in me
     assert 'aria-label="Annoyance"' in me
     add(admin, new_tags="Worker Placement")
     assert "Counts as: Worker placement" in device().get("/games/1").text
