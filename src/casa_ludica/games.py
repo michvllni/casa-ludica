@@ -2,6 +2,7 @@
 
 import sqlite3
 import unicodedata
+import urllib.parse
 from dataclasses import replace
 from typing import Annotated, Any
 
@@ -9,7 +10,7 @@ from fastapi import APIRouter, Path, Request, Response
 from starlette.datastructures import QueryParams
 
 from casa_ludica import bgg_data, history, loans, ranking
-from casa_ludica.web import Database, IsAdmin, query_number, redirect, render
+from casa_ludica.web import Database, IsAdmin, query_number, redirect, render, set_cookie
 
 router = APIRouter()
 
@@ -256,19 +257,57 @@ def level_values(database: sqlite3.Connection) -> dict[int, dict[int, float]]:
     return values
 
 
+VIEWS = ("list", "tiles")
+VIEW_COOKIE = "games_view"
+
+
+def _sorted_by_level(
+    found: list[sqlite3.Row], values: dict[int, dict[int, float]], level_id: int, most: bool
+) -> list[sqlite3.Row]:
+    """Games by one level, most or least first; ties keep the title order, unrated games last."""
+    rated = [game for game in found if level_id in values.get(game["id"], {})]
+    unrated = [game for game in found if level_id not in values.get(game["id"], {})]
+    rated.sort(key=lambda game: values[game["id"]][level_id], reverse=most)
+    return rated + unrated
+
+
 @router.get("/games")
 def list_games(request: Request, database: Database, is_admin: IsAdmin) -> Response:
     # Each game shows its levels as small bars, always in the levels' own order (D95)
     levels = [trait for trait in all_traits(database) if trait["kind"] == "level"]
-    return render(
+    values = level_values(database)
+    found = search(database, request.query_params)
+    # By title, or by any level, most or least first (D103)
+    sort = request.query_params.get("sort", "title")
+    slug, _, way = sort.rpartition("-")
+    by_level = next((trait for trait in levels if trait["slug"] == slug), None)
+    if by_level and way in ("most", "least"):
+        found["games"] = _sorted_by_level(found["games"], values, by_level["id"], way == "most")
+    else:
+        sort, by_level = "title", None
+    # List or tiles; a choice is remembered on this device
+    asked = request.query_params.get("view", "")
+    view = asked if asked in VIEWS else request.cookies.get(VIEW_COOKIE, "")
+    view = view if view in VIEWS else "list"
+    others = [(key, value) for key, value in request.query_params.multi_items() if key != "view"]
+    response = render(
         request,
         "games.html",
         is_admin=is_admin,
         level_traits=levels,
-        level_values=level_values(database),
+        level_values=values,
         lent=loans.lent_games(database),
-        **search(database, request.query_params),
+        level_sort=sort,
+        sorted_level=by_level["id"] if by_level else None,
+        view=view,
+        view_links={
+            name: "/games?" + urllib.parse.urlencode([*others, ("view", name)]) for name in VIEWS
+        },
+        **found,
     )
+    if asked in VIEWS:
+        set_cookie(request, response, VIEW_COOKIE, asked)
+    return response
 
 
 @router.get("/games/{game_id}")

@@ -4,7 +4,18 @@
     <input name="q" type="search" value="{{ given.q }}" maxlength="100" autocomplete="off" placeholder="{{ t('search_hint') }}">
   </label>
   {% set open = given.players or given.minutes or given.age or given.complexity or wanted %}
-  {% if sort is defined %}
+  {% if level_sort is defined %}
+  {# The game list: by title, or by any level (D103) #}
+  <label>{{ t('sort_by') }}
+    <select name="sort">
+      <option value="title"{% if level_sort == 'title' %} selected{% endif %}>{{ t('sort_alphabetical') }}</option>
+      {% for trait in level_traits %}{% set name = trait['name_' + language] %}
+      <option value="{{ trait.slug }}-most"{% if level_sort == trait.slug ~ '-most' %} selected{% endif %}>{{ t('sort_most', level=name) }}</option>
+      <option value="{{ trait.slug }}-least"{% if level_sort == trait.slug ~ '-least' %} selected{% endif %}>{{ t('sort_least', level=name) }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% elif sort is defined %}
   <label>{{ t('sort_by') }}
     <select name="sort">
       <option value="match"{% if sort == 'match' %} selected{% endif %}>{{ t('sort_match') }}</option>
