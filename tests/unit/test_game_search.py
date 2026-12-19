@@ -61,6 +61,9 @@ def test_without_filters_everything_is_listed(shelf, device):
     page = device().get("/games").text
     assert listed(page) == ["Catan", "Jenga", "Ökolopoly"]
     assert "of 3 games" not in page
+    assert '<p class="hint" role="status">3 games</p>' in page  # always counted (D100)
+    german = device().get("/games", headers={"accept-language": "de"}).text
+    assert "3 Spiele<" in german or "3 games<" in german
 
 
 @pytest.mark.parametrize(

@@ -49,6 +49,7 @@ def test_guessing_from_many_addresses_is_limited(app, admin_password):
     "method, path",
     [
         ("GET", "/admin/games/new"),
+        ("GET", "/admin/games/new/cover"),
         ("POST", "/admin/games"),
         ("GET", "/admin/games/1"),
         ("POST", "/admin/games/1"),

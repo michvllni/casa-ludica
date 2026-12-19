@@ -6,9 +6,10 @@ import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData, UploadFile
 
-from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies, matches, pairing
+from casa_ludica import api_tokens, bgdb, bgg, bgg_data, games, importer, lobbies, matches, pairing
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
@@ -286,6 +287,7 @@ def _render_form(
         "title_choices": [],
         "source_error": None,
         "already_owned": None,
+        "bgg_cover": False,
         **context,
     }
     groups, other_tags = games.tag_groups(database)
@@ -328,7 +330,6 @@ def new_game(
     bgdb_id: str = "",
     ean: str = "",
     bgg: str = "",
-    q: Annotated[str, Query(max_length=200)] = "",
     title: Annotated[str, Query(max_length=200)] = "",
 ) -> Response:
     """An empty form, or one filled in from BGDB for the admin to check. With a barcode and the
@@ -346,8 +347,9 @@ def new_game(
         return _render_form(request, database, None, values, {}, set(), source_error=error)
     imported = importer.from_bgdb(database, game)
     owned = importer.collection_ids(database).get(imported.values["bgdb_id"])
-    if q and not values["upc_bgg_id"] and not owned:  # paired after saving (D96)
-        pairing.remember(request.app.state.bgg, imported.values["bgdb_id"], game, q)
+    if not values["upc_bgg_id"] and not owned:  # paired for the cover (D97), or after saving
+        pairing.remember(request.app.state.bgg, imported.values["bgdb_id"], game)
+    bgg_cover = pairing.remembered(imported.values["bgdb_id"])
     return _render_form(
         request,
         database,
@@ -359,7 +361,22 @@ def new_game(
         category_tags="\n".join(imported.category_tags),
         title_choices=imported.title_choices,
         already_owned=games.find_game(database, owned) if owned else None,
+        bgg_cover=bgg_cover,
     )
+
+
+@router.get("/games/new/cover")
+async def bgg_cover(
+    request: Request, bgdb_id: Annotated[str, Query(max_length=100)] = ""
+) -> Response:
+    """BGG's cover for a game chosen from a title search, for its form; empty without one."""
+    picture = await run_in_threadpool(pairing.cover, request.app, bgdb_id)
+    if picture is None:
+        return Response(status_code=204)
+    body, ending = picture
+    kind = {e: k for k, e in bgg.IMAGE_TYPES.items()}[ending]
+    headers = {"Cache-Control": "private, max-age=600", "X-Content-Type-Options": "nosniff"}
+    return Response(body, media_type=kind, headers=headers)
 
 
 @router.get("/games/{game_id}")
@@ -439,6 +456,7 @@ def _save_game(
             category_tags=category_text,
             error=error,
             photo_again=photo is not None,
+            bgg_cover=not game and pairing.remembered(values.get("bgdb_id", "")),
         )
 
     title = " ".join(values["title"].split())

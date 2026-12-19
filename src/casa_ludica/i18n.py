@@ -221,6 +221,13 @@ TEXTS: dict[str, tuple[str, str]] = {
         " Your own details don't change.",
     ),
     "bgg_open": ("auf BGG ansehen", "view on BGG"),
+    "required_fields": ("Pflichtfeld", "Required"),
+    "bgg_exact_hint": (
+        'In Anführungszeichen („Wave“ oder "Wave") findest du genau diesen Titel.',
+        'In quotes ("Wave") you find exactly that title.',
+    ),
+    "bgg_more": ("Weitere Treffer", "More results"),
+    "bgg_fewer": ("Vorherige Treffer", "Previous results"),
     "bgg_link": ("Verknüpfen", "Link"),
     "bgg_link_this": ("Mit {title} verknüpfen", "Link to {title}"),
     "bgg_linked_now": ("Verknüpft", "Linked"),
@@ -910,6 +917,8 @@ TEXTS: dict[str, tuple[str, str]] = {
     "search_button": ("Anzeigen", "Show"),
     "reset_filters": ("Alle Spiele", "All games"),
     "found": ("{count} von {total} Spielen", "{count} of {total} games"),
+    "all_games_count": ("{total} Spiele", "{total} games"),
+    "one_game": ("1 Spiel", "1 game"),
     "nothing_found": (
         "Kein Spiel passt. Versuch es mit weniger Filtern.",
         "No game matches. Try fewer filters.",

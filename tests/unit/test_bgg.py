@@ -448,17 +448,18 @@ def test_a_game_added_from_a_title_search_is_linked_to_bggs_game_without_a_step(
     fake = use_fake_bgg(app)
     app.state.run_later = lambda work: work()
     page = admin.get("/admin/games/find", params={"q": "castle"}).text
-    # BGG is asked next to BGDB, but the page doesn't say so
+    # The find page doesn't mention BGG, nor wait for it
     assert "BGG" not in page.split("<footer")[0]
-    assert f"/admin/games/new?bgdb_id={CASTLE_ID}&amp;q=castle" in page
+    assert f'href="/admin/games/new?bgdb_id={CASTLE_ID}"' in page
+    assert not fake.requests
 
     # BGDB dates the tower 2001, BGG 2003: not the same game for sure, so no link
-    tower = form_values(admin.get(f"/admin/games/new?bgdb_id={TOWER_ID}&q=castle").text)
+    tower = form_values(admin.get(f"/admin/games/new?bgdb_id={TOWER_ID}").text)
     saved = admin.post("/admin/games", data=tower, follow_redirects=False)
     tower_id = int(saved.headers["location"].split("/")[2])
     assert bgg_data.linked(store, tower_id) is None
 
-    form = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}&q=castle").text
+    form = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text
     assert "BoardGameGeek #" not in form and "linked" not in form  # nothing about the pair
     saved = admin.post("/admin/games", data=form_values(form), follow_redirects=False)
     assert re.fullmatch(r"/games/\d+", saved.headers["location"])
@@ -467,8 +468,15 @@ def test_a_game_added_from_a_title_search_is_linked_to_bggs_game_without_a_step(
     from casa_ludica import pairing
 
     assert CASTLE_ID not in pairing._chosen  # the choice is used up by saving
-    searches = [r for r in fake.requests if r.full_url.split("?")[0].endswith("/search")]
-    assert len(searches) == 1  # the find page's search, kept for the rest
+    # BGG was asked for exactly the chosen game's names, the original first, once each
+    searches = [
+        dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(r.full_url).query))
+        for r in fake.requests
+        if r.full_url.split("?")[0].endswith("/search")
+    ]
+    castle = [q["query"] for q in searches if q.get("exact") == "1" and "Castle" in q["query"]]
+    assert "Castle Builders" in castle and len(castle) == len(set(castle))
+    assert all(q.get("exact") == "1" for q in searches)
 
     # Saving the same form again (a second copy) links nothing, even with BGG's game free again
     admin.post(f"/admin/games/{game_id}/bgg/unlink")
@@ -512,6 +520,124 @@ def test_the_same_search_runs_once_and_few_wait(monkeypatch):
     assert pairing._pending == {}
 
 
+@pytest.mark.parametrize(
+    "typed", ['"Castle Builders"', "„Castle Builders“", "«Castle Builders»", "»Castle Builders«"]
+)
+def test_a_title_in_quotes_is_searched_exactly(typed):
+    fake = FakeBgg()
+    found = client(fake).search(typed)
+    query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(fake.requests[0].full_url).query))
+    assert query["query"] == "Castle Builders" and query["exact"] == "1"
+    assert found
+
+
+def test_empty_quotes_ask_nothing():
+    fake = FakeBgg()
+    assert client(fake).search('""') == []
+    assert not fake.requests
+
+
+def test_a_long_name_keeps_its_closing_quote():
+    from casa_ludica import bgdb, pairing
+
+    hit = bgdb.Hit("x", "x", "A" * 150, None, 2001, 2, 4, False)
+    (query,) = pairing._searches_for(hit)
+    assert query.startswith('"') and query.endswith('"') and len(query) <= 100
+
+
+def test_a_game_without_a_year_asks_bgg_for_nothing(app, admin, store, monkeypatch):
+    from bgdb_sample import CASTLE, CASTLE_ID
+    from test_import import use_fake_bgdb
+
+    use_fake_bgdb(app)
+    fake = use_fake_bgg(app)
+    undated = {**CASTLE, "yearPublished": None}
+    monkeypatch.setattr(app.state.bgdb, "game", lambda bgdb_id, language: undated)
+    form = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text
+    assert "data-bgg-cover" not in form and not fake.requests
+
+
+def test_a_refused_form_still_shows_the_cover(app, admin, store):
+    from bgdb_sample import CASTLE_ID
+    from test_import import form_values, use_fake_bgdb
+
+    use_fake_bgdb(app)
+    use_fake_bgg(app)
+    values = form_values(admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text)
+    refused = admin.post("/admin/games", data={**values, "title": ""})
+    assert refused.status_code == 422 and "data-bgg-cover" in refused.text
+
+
+def test_exact_and_broad_searches_are_kept_apart():
+    fake = FakeBgg()
+    source = client(fake)
+    source.search("Castle Builders")
+    source.search('"castle builders"')
+    source.search('"Castle Builders"')
+    assert len(fake.requests) == 2
+
+
+def test_the_search_page_pages_through_many_results(app, admin, store, monkeypatch):
+    use_fake_bgg(app)
+    many = [bgg.Hit(700000 + n, f"Wave {n}", 2000, False) for n in range(65)]
+    monkeypatch.setattr(app.state.bgg, "search", lambda query: many)
+    first = admin.get("/admin/games/1/bgg", params={"q": "wave"}).text
+    assert "Wave 0<" in first and "Wave 29<" in first and "Wave 30<" not in first
+    assert "page=2" in first and "page=0" not in first and "Previous results" not in first
+    assert "you find exactly that title" in first
+    last = admin.get("/admin/games/1/bgg", params={"q": "wave", "page": 3}).text
+    assert "Wave 60<" in last and "Wave 64<" in last and "More results</a>" not in last
+    assert "page=2" in last
+    beyond = admin.get("/admin/games/1/bgg", params={"q": "wave", "page": 9}).text
+    assert "Wave 64<" in beyond and "Previous results" in beyond  # the last page
+    assert 'aria-label="Pages"' in first
+    assert admin.get("/admin/games/1/bgg", params={"q": "wave", "page": 0}).status_code == 422
+
+
+def test_the_form_shows_the_cover_the_game_will_get(app, admin, store):
+    from bgdb_sample import CASTLE_ID, TOWER_ID
+    from test_import import form_values, use_fake_bgdb
+
+    use_fake_bgdb(app)
+    fake = use_fake_bgg(app)
+    app.state.run_later = lambda work: work()
+    admin.get("/admin/games/find", params={"q": "castle"})
+    form = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text
+    assert f'data-bgg-cover="/admin/games/new/cover?bgdb_id={CASTLE_ID}"' in form
+    assert "/static/bgg-cover.js" in form
+    cover = admin.get("/admin/games/new/cover", params={"bgdb_id": CASTLE_ID})
+    assert cover.status_code == 200 and cover.headers["content-type"] == "image/jpeg"
+    assert cover.content[:2] == b"\xff\xd8"
+    assert cover.headers["x-content-type-options"] == "nosniff"
+    asked = len(fake.requests)
+    again = admin.get("/admin/games/new/cover", params={"bgdb_id": CASTLE_ID})
+    assert again.content == cover.content
+    # The pair and BGG's game are kept; only the picture is fetched again (it isn't kept here)
+    fetched = [r.full_url for r in fake.requests[asked:]]
+    assert len(fetched) == 1 and "cf.geekdo-images.com" in fetched[0]
+    # Saving links that same pair
+    saved = admin.post("/admin/games", data=form_values(form), follow_redirects=False)
+    game_id = int(saved.headers["location"].split("/")[2])
+    assert bgg_data.linked(store, game_id).bgg_id == CASTLE_BGG_ID
+
+    # No clear pair, nothing chosen, or not the admin: no cover
+    admin.get(f"/admin/games/new?bgdb_id={TOWER_ID}")
+    assert admin.get("/admin/games/new/cover", params={"bgdb_id": TOWER_ID}).status_code == 204
+    assert admin.get("/admin/games/new/cover", params={"bgdb_id": "nope"}).status_code == 204
+    owned = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text  # in the collection now
+    assert "data-bgg-cover" not in owned and "bgg-cover.js" not in owned
+
+
+def test_without_bgg_the_form_asks_for_no_cover(app, admin, store):
+    from bgdb_sample import CASTLE_ID
+    from test_import import use_fake_bgdb
+
+    use_fake_bgdb(app)
+    form = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text
+    assert "data-bgg-cover" not in form
+    assert admin.get("/admin/games/new/cover", params={"bgdb_id": CASTLE_ID}).status_code == 204
+
+
 def test_a_saved_game_is_paired_even_while_other_searches_wait(app, admin, store, monkeypatch):
     from concurrent.futures import Future
 
@@ -523,7 +649,7 @@ def test_a_saved_game_is_paired_even_while_other_searches_wait(app, admin, store
     use_fake_bgdb(app)
     use_fake_bgg(app)
     app.state.run_later = lambda work: work()
-    form = form_values(admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}&q=castle").text)
+    form = form_values(admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text)
     # Three other searches wait for BGG, so no new one may start
     monkeypatch.setattr(pairing, "_pending", {str(n): Future() for n in range(3)})
     saved = admin.post("/admin/games", data=form, follow_redirects=False)

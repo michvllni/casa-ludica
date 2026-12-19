@@ -130,9 +130,11 @@ def no_page_problems(page):
     )
 
     def failed(request):
-        # Leaving a page cancels its live-update connection and pictures still loading; a broken
-        # picture shows as an error response instead
-        if request.url.endswith("/events") or request.resource_type == "image":
+        # Leaving a page cancels its live-update connection, pictures still loading and the BGG
+        # cover a new game's form is still waiting for; a broken picture shows as an error
+        # response instead
+        waiting = request.url.endswith("/events") or "/admin/games/new/cover?" in request.url
+        if waiting or request.resource_type == "image":
             return
         problems.append(f"failed: {request.url} ({request.failure})")
 
