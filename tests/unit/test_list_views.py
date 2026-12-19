@@ -18,14 +18,15 @@ def test_sorted_by_title_or_any_level(admin, device):
     most = phone.get("/games?sort=communication-most").text
     assert titles(most) == ["Codenames", "Azul", "Brass", "Dixit"]
     assert '<option value="communication-most" selected>Communication: most first</option>' in most
-    assert titles(phone.get("/games?sort=communication-least").text) == [
-        "Azul",
-        "Brass",
+    # Least first: the lowest complexity first, Dixit (1) before Azul (2)
+    assert titles(phone.get("/games?sort=complexity-least").text) == [
         "Codenames",
         "Dixit",
+        "Azul",
+        "Brass",
     ]
-    by_complexity = phone.get("/games?sort=complexity-most&q=s").text
-    assert titles(by_complexity) == ["Brass", "Codenames"]  # with a search as well
+    by_complexity = phone.get("/games?sort=complexity-least&q=s").text
+    assert titles(by_complexity) == ["Codenames", "Brass"]  # with a search as well
     assert by_complexity.count('level-bar sorted"') == 2
     for nonsense in ("nope-most", "complexity-sideways", "-most", "title"):
         page = phone.get(f"/games?sort={nonsense}").text

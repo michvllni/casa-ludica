@@ -396,7 +396,7 @@ def test_sorting_and_tiles(page: Page, unique):
     page.get_by_role("button", name="Show").click()
     expect(games).to_have_text([f"{unique}b", f"{unique}a"])
 
-    page.get_by_role("navigation", name="View").get_by_role("link", name="Tiles").click()
+    page.get_by_role("group", name="View").get_by_role("link", name="Tiles").click()
     expect(page.locator("ul.games.tiles")).to_be_visible()
     expect(games).to_have_text([f"{unique}b", f"{unique}a"])  # the sort stays
     page.check_width()
