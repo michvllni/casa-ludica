@@ -272,3 +272,59 @@ def test_required_fields_are_marked(page: Page):
     expect(page.get_by_label("Title")).to_have_attribute("required", "")
     page.check_width()
     page.screenshot(path=f"test-results/required-{page.context.browser.browser_type.name}.png")
+
+
+def test_the_form_says_why_it_cant_be_saved(page: Page, unique):
+    log_in(page)
+    page.goto("/admin/games/new")
+    page.get_by_label("Players, at least").fill("0")
+    page.get_by_label("Players, at most").fill("100")
+    page.get_by_label("Minutes, at least").fill("60")
+    page.get_by_label("Minutes, at most").fill("30")
+    page.get_by_role("button", name="Save").click()
+    summary = page.get_by_role("alert").filter(has_text="Not saved. Please check:")
+    expect(summary).to_be_focused()
+    expect(summary.get_by_role("listitem")).to_have_text(
+        [
+            "Title: please fill in",
+            "Players, at least: at least 1",
+            "Players, at most: at most 99",
+            "Minutes, at most can't be less than Minutes, at least",
+        ]
+    )
+    expect(page).to_have_url(re.compile(r"/admin/games/new$"))
+    title = page.get_by_label("Title")
+    expect(title).to_have_attribute("aria-invalid", "true")
+    expect(title).to_have_accessible_description("Title: please fill in")
+    summary.get_by_role("link", name="Title: please fill in").click()
+    expect(title).to_be_focused()
+    page.check_width()
+    page.screenshot(path=f"test-results/not-saved-{page.context.browser.browser_type.name}.png")
+
+    # Fixed, it saves, and the button says so meanwhile
+    title.fill(unique)
+    page.get_by_label("Players, at least").fill("2")
+    page.get_by_label("Players, at most").fill("4")
+    page.get_by_label("Minutes, at most").fill("90")
+    page.get_by_role("button", name="Save").click()
+    expect(page.get_by_role("heading", name=unique)).to_be_visible()
+
+
+def test_looking_up_shows_that_it_is_searching(page: Page, unique):
+    log_in(page)
+    page.goto("/admin/games/find")
+    # The made-up BGDB takes two seconds for this search
+    page.get_by_role("searchbox", name="Title").fill(f"Slow{unique}")
+    # Locators wait for the next page, so the waiting page is read from inside, right away
+    state = page.get_by_role("button", name="Look up").last.evaluate(
+        """button => new Promise(done => {
+            button.click();
+            setTimeout(() => done([button.textContent, button.disabled,
+                                   button.getAttribute("aria-busy"),
+                                   getComputedStyle(button, "::before").animationName]), 100);
+        })"""
+    )
+    assert state == ["Searching…", True, "true", "turn"]
+    expect(page.get_by_text(f"Slow{unique} – Sonderausgabe")).to_be_visible()
+    # The results page has its button back
+    expect(page.get_by_role("button", name="Look up").last).to_be_enabled()

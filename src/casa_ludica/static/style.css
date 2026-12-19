@@ -147,6 +147,24 @@ button, .button, .choice {
 
 .hint { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.9375rem; }
 .required { color: var(--accent); font-weight: 600; }
+/* Something is on its way: a small turning ring before the words (D101) */
+.busy::before {
+  content: ""; display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.45em;
+  vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: turn 0.8s linear infinite;
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .busy::before { animation-duration: 3s; } }
+input[aria-invalid="true"], textarea[aria-invalid="true"], select[aria-invalid="true"] {
+  border-color: var(--error);
+  border-width: 2px;
+}
+.message.error > p { margin: 0; }
+label .field-error { font-weight: 400; }
+/* Fields side by side line up at the bottom, unless a message hangs below one of them */
+.pairs:has([aria-invalid="true"]) { align-items: start; }
+.message.error ul { margin: 0.35rem 0 0; padding-left: 1.2rem; }
+.message.error a { color: inherit; }
 
 .actions {
   display: flex;
