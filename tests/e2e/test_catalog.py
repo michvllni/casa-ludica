@@ -373,3 +373,37 @@ def test_lending_a_game_and_getting_it_back(page: Page, unique):
     page.get_by_role("button", name="Returned").click()
     expect(page.get_by_text("Lent to")).to_have_count(0)
     expect(page.get_by_label("Lend to")).to_be_visible()
+
+
+def test_sorting_and_tiles(page: Page, unique):
+    log_in(page)
+    for title, communication in ((f"{unique}a", "1"), (f"{unique}b", "4")):
+        page.goto("/admin/games/new")
+        page.get_by_label("Title").fill(title)
+        for label, value in (("Players, at least", "2"), ("Players, at most", "4")):
+            page.get_by_label(label).fill(value)
+        for label, value in (("Minutes, at least", "20"), ("Minutes, at most", "30")):
+            page.get_by_label(label).fill(value)
+        slider = page.get_by_role("slider", name="Communication")
+        slider.fill(communication)
+        page.get_by_role("button", name="Save").click()
+        expect(page.get_by_role("heading", name=title)).to_be_visible()
+
+    page.goto(f"/games?q={unique}")
+    games = page.locator(".games strong")
+    expect(games).to_have_text([f"{unique}a", f"{unique}b"])
+    page.get_by_label("Sort by").select_option(label="Communication: most first")
+    page.get_by_role("button", name="Show").click()
+    expect(games).to_have_text([f"{unique}b", f"{unique}a"])
+
+    page.get_by_role("navigation", name="View").get_by_role("link", name="Tiles").click()
+    expect(page.locator("ul.games.tiles")).to_be_visible()
+    expect(games).to_have_text([f"{unique}b", f"{unique}a"])  # the sort stays
+    page.check_width()
+    page.locator("ul.games").screenshot(
+        path=f"test-results/tiles-{page.context.browser.browser_type.name}.png"
+    )
+    page.goto("/games")
+    expect(page.locator("ul.games.tiles")).to_be_visible()  # remembered
+    page.get_by_role("link", name="List").click()
+    expect(page.locator("ul.games.tiles")).to_have_count(0)

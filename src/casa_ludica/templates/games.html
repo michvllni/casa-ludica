@@ -6,8 +6,13 @@
 {% if is_admin %}<p><a class="button" href="/admin/games/find">{{ t('add_game') }}</a></p>{% endif %}
 {% if total %}
 {% set search_action = "/games" %}{% include "_game_search.html" %}
+<div class="list-head">
 <p class="hint" role="status">{% if filtered %}{{ t('found', count=games|length, total=total) }}{% elif total == 1 %}{{ t('one_game') }}{% else %}{{ t('all_games_count', total=total) }}{% endif %}</p>
+<nav class="view-switch" aria-label="{{ t('view') }}">
+  {% for name in ('list', 'tiles') %}<a href="{{ view_links[name] }}"{% if view == name %} aria-current="true"{% endif %}>{{ t('view_' ~ name) }}</a>{% endfor %}
+</nav>
+</div>
 {% endif %}
 {% if games and level_traits %}<p class="hint level-legend">{{ t('level_bars_legend') }} {% for trait in level_traits %}<span>{{ trait['name_' + language] }}</span>{% endfor %}</p>{% endif %}
-{% if games %}{{ game_list(games, t, expansions, level_traits, level_values, lent) }}{% elif total %}<p>{{ t('nothing_found') }}</p>{% else %}<p>{{ t('no_games') }}</p>{% endif %}
+{% if games %}{{ game_list(games, t, expansions, level_traits, level_values, lent, view, sorted_level) }}{% elif total %}<p>{{ t('nothing_found') }}</p>{% else %}<p>{{ t('no_games') }}</p>{% endif %}
 {% endblock %}
