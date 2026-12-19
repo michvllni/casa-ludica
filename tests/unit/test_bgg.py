@@ -440,6 +440,53 @@ def test_admin_finds_and_links_a_game(app, admin, store):
     assert "Powered by BGG" in form
 
 
+def test_a_game_added_from_a_title_search_is_linked_to_bggs_game_without_a_step(app, admin, store):
+    from bgdb_sample import CASTLE_ID, TOWER_ID
+    from test_import import form_values, use_fake_bgdb
+
+    use_fake_bgdb(app)
+    fake = use_fake_bgg(app)
+    app.state.run_later = lambda work: work()
+    page = admin.get("/admin/games/find", params={"q": "castle"}).text
+    # BGG is asked next to BGDB, but the page doesn't say so
+    assert "BGG" not in page.split("<footer")[0]
+    assert f"/admin/games/new?bgdb_id={CASTLE_ID}&amp;q=castle" in page
+
+    # BGDB dates the tower 2001, BGG 2003: not the same game for sure, so no pair
+    tower = admin.get(f"/admin/games/new?bgdb_id={TOWER_ID}&q=castle").text
+    assert "bgg_game" not in tower
+    form = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}&q=castle").text
+    assert "BoardGameGeek #" not in form and "linked" not in form  # nothing about the pair
+    searches = [r for r in fake.requests if r.full_url.split("?")[0].endswith("/search")]
+    assert len(searches) == 1  # the find page's search, kept for the forms
+    values = form_values(form)
+    assert values["bgg_game"] == str(CASTLE_BGG_ID)
+    saved = admin.post("/admin/games", data=values, follow_redirects=False)
+    assert re.fullmatch(r"/games/\d+", saved.headers["location"])
+    game_id = int(saved.headers["location"].split("/")[2])
+    assert bgg_data.linked(store, game_id).bgg_id == CASTLE_BGG_ID
+    # Held here now, it pairs with nothing else
+    assert "bgg_game" not in admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}&q=castle").text
+
+
+def test_a_bgdb_hit_pairs_only_with_the_one_bgg_game_that_fits(store):
+    from casa_ludica import bgdb, pairing
+
+    def bgdb_hit(name, original=None, year=2001, expansion=False):
+        return bgdb.Hit("x", "x", name, original, year, 2, 4, expansion)
+
+    castle = bgg.Hit(5, "Castle Builders", 2001, False, ("Burgbauer", "Castle Builders"))
+    remake = bgg.Hit(6, "Castle Builders", 2019, False, ("Castle Builders",))
+    undated = bgg.Hit(7, "Castle Builders", None, False, ("Castle Builders",))
+    pair = pairing.partner
+    assert pair(store, bgdb_hit("BURGBAUER!"), [castle, remake]) == castle
+    assert pair(store, bgdb_hit("Neu", original="Castle Builders"), [castle, remake]) == castle
+    assert pair(store, bgdb_hit("Castle Builders", year=None), [castle, remake]) is None
+    assert pair(store, bgdb_hit("Castle Builders"), [castle, undated]) is None
+    assert pair(store, bgdb_hit("Burgbauer", expansion=True), [castle]) is None
+    assert pair(store, bgdb_hit("Something"), [castle]) is None
+
+
 def test_the_game_page_shows_bggs_values_where_ours_are_missing(app, admin, store, device):
     use_fake_bgg(app)
     admin.post("/admin/games/1/bgg", data={"bgg_id": CASTLE_BGG_ID})

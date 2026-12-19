@@ -392,6 +392,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D93 | 2026-12-19 | BGDB's odd tag names (lower-case doubles like "cooperative board game", cut-off ones like "Polic", "Party" for BGG's "Party Game") are imported as the BGG tag they mean, or left out (`importer.TAG_ALIASES`). The existing games were cleaned up through the API | The doubles split features and searches; the cut-off ones mean nothing | Michael |
 | D94 | 2026-12-19 | A game's page lists its levels in the levels' own order (Admin → Levels), not by value, like the game form and the API | Every game reads the same way, so games compare at a glance | Michael |
 | D95 | 2026-12-19 | The game list shows each game's levels as six small bars (0–5) in the levels' own order, in the accent colour, with a legend above the list and every value as hover text and in one screen-reader label; an unrated level is an empty dashed track, not a zero | Games compare at a glance while scrolling. Bars read more reliably than a spider chart at this size | Michael (indicator in the list); bars over a spider chart are a Default |
+| D96 | 2026-12-19 | The find page's title search asks BGG next to BGDB (waiting 15 s at most) and pairs a BGDB hit with a BGG game only when exactly one fits: one of its names (German or original, ignoring case and punctuation), the same kind and, where both say, the same year, and no game here holds it. Adding a paired hit links the new game to BGG in the background. Nothing on the page says where data comes from; a game without a pair is linked by hand on its edit page as before | The admin doesn't care where data comes from; most games now get BGG's cover without a step. Unsure pairs (editions, remakes) are left alone rather than guessed | Michael (search both at once, keep it lean); the pairing rule is a Default |
 
 ## Open questions
 
@@ -444,6 +445,8 @@ Newest first.
 - All games rated (levels from research, BGG weights) and linked to BGG; junk tags cleaned up, and
   BGDB's odd tag names are mapped on import (D93); levels in a fixed order on game pages (D94), and as small bars in the game list (D95).
   Version 0.8.0.
+- Adding a game from a title search links it to BGG without a step, where the match is clear
+  (D96). Version 0.8.1.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

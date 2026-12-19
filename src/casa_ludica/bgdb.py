@@ -235,6 +235,11 @@ def _usable(hits: list[Hit]) -> list[Hit]:
     return [hit for hit in hits if GAME_ID.fullmatch(hit.id) and hit.name.strip()]
 
 
+def hit_of(game: dict[str, Any]) -> Hit:
+    """A game from BGDB, as its search would list it."""
+    return _hit(game)
+
+
 def _hit(game: dict[str, Any]) -> Hit:
     players = _dict(game.get("players"))
     return Hit(

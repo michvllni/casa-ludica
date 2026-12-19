@@ -53,6 +53,7 @@ class Hit:
     name: str
     year: int | None
     expansion: bool
+    names: tuple[str, ...] = ()  # every name BGG listed it under, primary and alternate
 
 
 @dataclass(frozen=True)
@@ -178,11 +179,13 @@ class Client:
             year = _int(_value(item.find("yearpublished")))
             expansion = item.get("type") == "boardgameexpansion"
             primary = name_element is not None and name_element.get("type") == "primary"
+            names: tuple[str, ...] = (name,)
             if known := hits.get(bgg_id):
+                names = tuple(dict.fromkeys((*known.names, name)))
                 name = name if primary else known.name
                 year = known.year or year
                 expansion = known.expansion or expansion
-            hits[bgg_id] = Hit(bgg_id, name, year, expansion)
+            hits[bgg_id] = Hit(bgg_id, name, year, expansion, names)
         found = list(hits.values())[:30]
         with self._lock:
             self._cache = {k: v for k, v in self._cache.items() if v[0] > now}

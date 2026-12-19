@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from starlette.datastructures import FormData, UploadFile
 
-from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies, matches
+from casa_ludica import api_tokens, bgdb, bgg_data, games, importer, lobbies, matches, pairing
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
@@ -328,6 +328,7 @@ def new_game(
     bgdb_id: str = "",
     ean: str = "",
     bgg: str = "",
+    q: Annotated[str, Query(max_length=200)] = "",
     title: Annotated[str, Query(max_length=200)] = "",
 ) -> Response:
     """An empty form, or one filled in from BGDB for the admin to check. With a barcode and the
@@ -336,6 +337,7 @@ def new_game(
     code = bgdb.valid_ean(ean) or ""
     values |= {"description_en": "", "base_game_id": "", "ean": code}
     values["upc_bgg_id"] = _chosen_match(request, code, bgg)
+    values["bgg_game"] = ""
     if not bgdb_id:
         values["title"] = " ".join(title.split())[:120] if title.isprintable() else ""
         return _render_form(request, database, None, values, {}, set())
@@ -345,6 +347,9 @@ def new_game(
         return _render_form(request, database, None, values, {}, set(), source_error=error)
     imported = importer.from_bgdb(database, game)
     owned = importer.collection_ids(database).get(imported.values["bgdb_id"])
+    if q and not values["upc_bgg_id"] and not owned:
+        paired = pairing.bgg_game_for(request.app.state.bgg, database, game, q)
+        values["bgg_game"] = str(paired) if paired else ""
     return _render_form(
         request,
         database,
@@ -401,6 +406,8 @@ def _save_game(
     values["ean"] = ean or ""
     upc_bgg_id = _chosen_match(request, values["ean"], text(form, "upc_bgg_id")) if ean else ""
     values["upc_bgg_id"] = upc_bgg_id
+    bgg_game = "" if game or upc_bgg_id else _bgg_game(request, text(form, "bgg_game"))
+    values["bgg_game"] = bgg_game
     removed_barcodes = {v for v in form.getlist("remove_barcode") if isinstance(v, str)}
     category_text = text(form, "category_tags")
     categories = _tag_names(category_text) or ()
@@ -528,7 +535,16 @@ def _save_game(
         bgg_data.remove_upc_match(database, game_id)
     if ean and upc_bgg_id and owns_barcode:
         matches.keep(request.app, game_id, ean, int(upc_bgg_id))
+    elif bgg_game:  # the BGG game found next to BGDB's, linked without asking (D96)
+        matches.link_later(request.app, game_id, int(bgg_game))
     return redirect(f"/games/{game_id}")
+
+
+def _bgg_game(request: Request, bgg_id: str) -> str:
+    """The BGG game found for a BGDB hit, to link a new game to (with a BGG key)."""
+    if not request.app.state.bgg.enabled:
+        return ""
+    return bgg_id if bgg_id.isdecimal() and len(bgg_id) <= 9 and int(bgg_id) > 0 else ""
 
 
 def _chosen_match(request: Request, ean: str, bgg_id: str) -> str:

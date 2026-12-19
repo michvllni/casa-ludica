@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
-from casa_ludica import bgdb, bgg_data, games, gameupc, importer, matches, scanning
+from casa_ludica import bgdb, bgg_data, games, gameupc, importer, matches, pairing, scanning
 from casa_ludica.admin import _require_admin
 from casa_ludica.web import Database, Form, redirect, render, text
 
@@ -103,6 +103,8 @@ def _find_page(
                 except gameupc.GameUpcError:
                     found = None
                 context["chosen"] = found.find(int(bgg)) if found else None
+            if not context["chosen"]:  # BGG's answer is wanted when a hit is added (D96)
+                pairing.search_ahead(request.app.state.bgg, query)
             context["hits"] = client.search(query, importer.LANGUAGE)
     except bgdb.BgdbError as error:
         context["source_error"] = error
