@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 uv sync --locked
 uv run ruff check .
 uv run ruff format --check .
-# Stop early and never hang: a normal run takes about a minute
+# Stop early and never hang: a normal run takes about four minutes (BGG's spacing in the
+# browser tests), so the limit leaves room without waiting long on a stuck run.
 # SIGINT lets pytest stop its server and browsers; --foreground keeps Ctrl-C working
-uv run timeout --foreground --signal=INT --kill-after=10 240 pytest --maxfail=3 "$@"
+uv run timeout --foreground --signal=INT --kill-after=10 420 pytest --maxfail=3 "$@"

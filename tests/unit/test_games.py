@@ -323,3 +323,24 @@ def test_the_form_marks_its_required_fields(admin):
 def test_a_single_game_is_counted_as_one(admin):
     add(admin)
     assert '<p class="hint" role="status">1 game</p>' in admin.get("/games").text
+
+
+def test_a_refused_game_lists_every_problem_by_field(admin):
+    refused = add(admin, title="", min_players="5", max_players="2", max_minutes="99999")
+    assert refused.status_code == 422
+    page = refused.text
+    assert "Not saved. Please check:" in page
+    for field, text in (
+        ("title", "Please enter a title"),
+        ("max_players", "Please check the number of players"),
+        ("max_minutes", "Please check the playing time"),
+    ):
+        assert f'<a href="#field-{field}">{text}' in page
+        assert f'id="field-{field}"' in page
+        assert f'aria-describedby="error-{field}"' in page
+        assert (
+            f'<span class="field-error" id="error-{field}" aria-hidden="true" data-problem>{text}'
+            in page
+        )
+    # Fields without a problem aren't marked
+    assert 'aria-describedby="error-min_players"' not in page

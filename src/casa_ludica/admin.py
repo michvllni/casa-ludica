@@ -288,6 +288,7 @@ def _render_form(
         "source_error": None,
         "already_owned": None,
         "bgg_cover": False,
+        "errors": {},
         **context,
     }
     groups, other_tags = games.tag_groups(database)
@@ -442,8 +443,9 @@ def _save_game(
     photo = form.get("photo")
     photo = photo if isinstance(photo, UploadFile) and photo.filename else None
 
-    def failed(error: str) -> Response:
-        # Browsers can't keep a chosen file, so say that it has to be chosen again
+    def failed(problems: dict[str, str]) -> Response:
+        """The form again, with every problem by field (D101). Browsers can't keep a chosen
+        file, so it says that the photo has to be chosen again."""
         return _render_form(
             request,
             database,
@@ -454,28 +456,33 @@ def _save_game(
             status=422,
             new_tags=typed,
             category_tags=category_text,
-            error=error,
+            errors=problems,
             photo_again=photo is not None,
             bgg_cover=not game and pairing.remembered(values.get("bgdb_id", "")),
         )
 
+    problems: dict[str, str] = {}
     title = " ".join(values["title"].split())
     if not 1 <= len(title) <= 120 or not title.isprintable():
-        return failed("error_title")
+        problems["title"] = "error_title"
     numbers = {}
     for field, (lowest, highest) in NUMBER_FIELDS.items():
         value = values[field] or ("0" if field == "min_age" else "")
         if not re.fullmatch(r"[0-9]{1,4}", value) or not lowest <= int(value) <= highest:
-            return failed(f"error_{field.split('_')[1]}")
-        numbers[field] = int(value)
-    if numbers["min_players"] > numbers["max_players"]:
-        return failed("error_players")
-    if numbers["min_minutes"] > numbers["max_minutes"]:
-        return failed("error_minutes")
-    if max(len(values["description_de"]), len(values["description_en"])) > 5000:
-        return failed("error_description")
+            problems[field] = f"error_{field.split('_')[1]}"
+        else:
+            numbers[field] = int(value)
+    for kind in ("players", "minutes"):
+        low, high = numbers.get(f"min_{kind}"), numbers.get(f"max_{kind}")
+        if low is not None and high is not None and low > high:
+            problems[f"max_{kind}"] = f"error_{kind}"
+    for field in ("description_de", "description_en"):
+        if len(values[field]) > 5000:
+            problems[field] = "error_description"
     if new_tags is None:
-        return failed("error_tags")
+        problems["new_tags"] = "error_tags"
+    if problems:
+        return failed(problems)
 
     covers = request.app.state.covers
     new_cover = None
@@ -483,7 +490,7 @@ def _save_game(
         try:
             new_cover = save_cover(photo.file, covers)
         except CoverError:
-            return failed("error_photo")
+            return failed({"photo": "error_photo"})
     remove_cover = bool(text(form, "remove_photo")) and not new_cover
     row: dict[str, object] = {field: value or None for field, value in sources.items()}
     row |= {
@@ -536,7 +543,7 @@ def _save_game(
     except BaseException as error:
         delete_cover(new_cover, covers)
         if isinstance(error, games.InvalidBaseError):
-            return failed("error_base")
+            return failed({"base_game_id": "error_base"})
         if isinstance(error, games.GameGoneError):
             return redirect("/games")
         raise

@@ -39,6 +39,7 @@ def test_admin_adds_a_game_by_barcode_and_title(page: Page, unique):
     # BGG's cover for it shows up once found; BGG is asked at most every few seconds (D97)
     cover = page.locator("img[data-bgg-cover]")
     expect(cover).to_be_visible(timeout=20000)
+    expect(page.get_by_text("Looking for a cover…")).to_have_count(0)
     assert cover.evaluate("image => image.decode().then(() => image.naturalWidth)") == 300
     page.check_width()
     page.get_by_role("button", name="Save").click()

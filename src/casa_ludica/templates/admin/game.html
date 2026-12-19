@@ -6,7 +6,16 @@
 {% include "_source_error.html" %}
 {% if already_owned %}<p class="message error" role="alert">{{ t('already_imported') }} <a href="/games/{{ already_owned.id }}">{{ already_owned.title }}</a></p>{% endif %}
 {% if not game and values.get('bgdb_id') %}<p class="message" role="status">{{ t('imported_check') }}</p>{% endif %}
-<form data-sliders{% if error %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" method="post" enctype="multipart/form-data" action="/admin/games{% if game %}/{{ game.id }}{% endif %}">
+{# A span: it may sit in a label. Hidden from the field's name; read as its description #}
+{% macro problem(name) %}{% if name in errors %}<span class="field-error" id="error-{{ name }}" aria-hidden="true" data-problem>{{ t(errors[name]) }}</span>{% endif %}{% endmacro %}
+{% macro marked(name) %} id="field-{{ name }}"{% if name in errors %} aria-invalid="true" aria-describedby="error-{{ name }}"{% endif %}{% endmacro %}
+{% if errors %}
+<div class="message error" role="alert" tabindex="-1" data-problems>
+  <p>{{ t('not_saved') }}</p>
+  <ul>{% for name, key in errors.items() %}<li><a href="#field-{{ name }}">{{ t(key) }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+<form data-sliders data-checked{% if errors %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" data-not-saved="{{ t('not_saved') }}" data-missing="{{ t('check_missing', label='{label}') }}" data-too-small="{{ t('check_too_small', label='{label}', min='{min}') }}" data-too-large="{{ t('check_too_large', label='{label}', max='{max}') }}" data-whole="{{ t('check_whole', label='{label}') }}" data-too-long="{{ t('check_too_long', label='{label}', max='{max}') }}" data-order="{{ t('check_order', low='{low}', high='{high}') }}" method="post" enctype="multipart/form-data" action="/admin/games{% if game %}/{{ game.id }}{% endif %}">
   {% if not game %}
   {% for field in ('bgdb_id', 'bgdb_slug', 'ean', 'upc_bgg_id') if values.get(field) %}<input type="hidden" name="{{ field }}" value="{{ values[field] }}">{% endfor %}
   {% if category_tags %}<input type="hidden" name="category_tags" value="{{ category_tags }}">{% endif %}
@@ -14,24 +23,27 @@
   <div class="stack wide">
     <p class="hint"><span class="required" aria-hidden="true">*</span> {{ t('required_fields') }}</p>
     <label>{{ t('game_title') }} <span class="required" aria-hidden="true">*</span>
-      <input name="title" value="{{ values.title }}" required maxlength="120" autocomplete="off"{% if title_choices|length > 1 %} list="title-choices"{% endif %}>
+      <input name="title"{{ marked('title') }} value="{{ values.title }}" required maxlength="120" autocomplete="off"{% if title_choices|length > 1 %} list="title-choices"{% endif %}>
     </label>
+    {{ problem('title') }}
     {% if title_choices|length > 1 %}<datalist id="title-choices">{% for name in title_choices %}<option value="{{ name }}">{% endfor %}</datalist>
     <p class="hint">{{ t('title_choices_hint') }}</p>{% endif %}
     <div class="pairs">
       {% for field, (lowest, highest) in limits.items() %}
       <label>{{ t(field) }}{% if field != 'min_age' %} <span class="required" aria-hidden="true">*</span>{% endif %}
-        <input name="{{ field }}" type="number" inputmode="numeric" min="{{ lowest }}" max="{{ highest }}" value="{{ values[field] }}"{% if field != 'min_age' %} required{% endif %}>
+        <input name="{{ field }}"{{ marked(field) }} type="number" inputmode="numeric" min="{{ lowest }}" max="{{ highest }}" value="{{ values[field] }}"{% if field != 'min_age' %} required{% endif %}>
+        {{ problem(field) }}
       </label>
       {% endfor %}
     </div>
     {% if bases %}
     <label>{{ t('base_game') }}
-      <select name="base_game_id">
+      <select name="base_game_id"{{ marked('base_game_id') }}>
         <option value="">{{ t('no_base_game') }}</option>
         {% for base in bases %}<option value="{{ base.id }}"{% if values.base_game_id == base.id|string %} selected{% endif %}>{{ base.title }}</option>{% endfor %}
       </select>
     </label>
+    {{ problem('base_game_id') }}
     {% endif %}
     {% if game and game.cover %}
     <img class="cover" src="/covers/{{ game.cover }}" alt="">
@@ -47,12 +59,14 @@
     <label class="check"><input type="checkbox" name="remove_upc_match" value="1"> {{ t('upc_remove_match') }}</label>
     {% elif bgg_cover %}
     <img class="cover" data-bgg-cover="/admin/games/new/cover?bgdb_id={{ values.bgdb_id|urlencode }}" alt="" hidden>
+    <p class="hint busy" role="status" data-bgg-cover-status hidden>{{ t('busy_cover') }}</p>
     {% elif not game and values.get('upc_bgg_id') and bgg_enabled %}
     <p class="hint">{{ t('upc_cover_coming') }}</p>
     {% endif %}
     <label>{{ t('new_photo') if game and game.cover else t('photo') }}
-      <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" data-too-large="{{ t('photo_too_large') }}">
+      <input name="photo"{{ marked('photo') }} type="file" accept="image/jpeg,image/png,image/webp" data-too-large="{{ t('photo_too_large') }}">
     </label>
+    {{ problem('photo') }}
     <div class="cover-editor" data-cover-editor data-size="{{ t('crop_size') }}" hidden>
       <p class="hint">{{ t('crop_hint') }}</p>
       <div class="stage">
@@ -78,8 +92,9 @@
     {% endif %}
     {% for field in ('description_de', 'description_en') %}
     <label>{{ t(field) }}
-      <textarea name="{{ field }}" rows="4" maxlength="5000" lang="{{ field[-2:] }}">{{ values[field] }}</textarea>
+      <textarea name="{{ field }}"{{ marked(field) }} rows="4" maxlength="5000" lang="{{ field[-2:] }}">{{ values[field] }}</textarea>
     </label>
+    {{ problem(field) }}
     {% endfor %}
   </div>
   <h2>{{ t('tags') }}</h2>
@@ -98,8 +113,9 @@
   </fieldset>
   {% endif %}
   <label class="stack wide">{{ t('new_tags') }}
-    <textarea name="new_tags" rows="2" maxlength="1300" autocomplete="off" placeholder="Worker Placement&#10;Deck, Bag, and Pool Building">{{ new_tags }}</textarea>
+    <textarea name="new_tags"{{ marked('new_tags') }} rows="2" maxlength="1300" autocomplete="off" placeholder="Worker Placement&#10;Deck, Bag, and Pool Building">{{ new_tags }}</textarea>
   </label>
+  {{ problem('new_tags') }}
   <h2>{{ t('levels') }}</h2>
   <p>{{ t('strengths_help') }}</p>
   {% for trait in traits if trait.kind == 'level' %}
@@ -117,7 +133,7 @@
   </fieldset>
   {% endfor %}
   <div class="actions save-bar">
-    <button>{{ t('save') }}</button>
+    <button data-busy="{{ t('busy_saving') }}">{{ t('save') }}</button>
     {% if game %}<a class="button danger" href="/admin/games/{{ game.id }}/delete">{{ t('delete') }}</a>{% endif %}
     <a href="/games{% if game %}/{{ game.id }}{% endif %}">{{ t('back') }}</a>
   </div>
@@ -154,5 +170,7 @@
 {% endif %}
 <script src="/static/sliders.js" type="module"></script>
 <script src="/static/cover-editor.js" type="module"></script>
+<script src="/static/form-check.js" type="module"></script>
+<script src="/static/busy.js" type="module"></script>
 {% if bgg_cover %}<script src="/static/bgg-cover.js" type="module"></script>{% endif %}
 {% endblock %}

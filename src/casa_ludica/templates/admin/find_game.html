@@ -27,7 +27,7 @@
     <input name="ean" value="{{ typed_ean if not query else '' }}" inputmode="numeric" maxlength="40" autocomplete="off" enterkeyhint="search">
   </label>
   {% if invalid_barcode %}<p class="field-error" role="alert">{{ t('barcode_invalid') }}</p>{% endif %}
-  <button class="secondary">{{ t('look_up') }}</button>
+  <button class="secondary" data-busy="{{ t('busy_searching') }}">{{ t('look_up') }}</button>
 </form>
 
 {% if local %}
@@ -52,7 +52,7 @@
         <form method="post" action="/admin/barcodes"><input type="hidden" name="ean" value="{{ ean }}"><input type="hidden" name="game_id" value="{{ entry.owner.id }}"><input type="hidden" name="bgg" value="{{ s.bgg_id }}"><button class="secondary">{{ t('save_barcode_here') }}</button></form>
       </span>
       {% else %}
-      <a class="button" href="/admin/games/find?q={{ s.name|urlencode }}&amp;ean={{ ean }}&amp;bgg={{ s.bgg_id }}" aria-label="{{ t('upc_this_one') }}: {{ s.name }}">{{ t('upc_this_one') }}</a>
+      <a class="button" data-busy="{{ t('busy_searching') }}" href="/admin/games/find?q={{ s.name|urlencode }}&amp;ean={{ ean }}&amp;bgg={{ s.bgg_id }}" aria-label="{{ t('upc_this_one') }}: {{ s.name }}">{{ t('upc_this_one') }}</a>
       {% endif %}
     </li>
     {% endfor %}
@@ -82,7 +82,7 @@
   </label>
   {% if ean %}<input type="hidden" name="ean" value="{{ ean }}">{% endif %}
   {% if chosen %}<input type="hidden" name="bgg" value="{{ chosen.bgg_id }}">{% endif %}
-  <button>{{ t('look_up') }}</button>
+  <button data-busy="{{ t('busy_searching') }}">{{ t('look_up') }}</button>
 </form>
 {% if ean and query and not unknown_barcode %}<p class="hint">{{ t('barcode_kept', ean=ean) }}</p>{% endif %}
 
@@ -105,7 +105,7 @@
       {% if ean %}<form method="post" action="/admin/barcodes"><input type="hidden" name="ean" value="{{ ean }}"><input type="hidden" name="game_id" value="{{ owned[hit.id] }}">{% if chosen %}<input type="hidden" name="bgg" value="{{ chosen.bgg_id }}">{% endif %}<button class="secondary">{{ t('save_barcode_here') }}</button></form>{% endif %}
     </span>
     {% else %}
-    <a class="button" href="/admin/games/new?bgdb_id={{ hit.id|urlencode }}{% if ean %}&amp;ean={{ ean }}{% endif %}{% if chosen %}&amp;bgg={{ chosen.bgg_id }}{% endif %}" aria-label="{{ t('add_this') }}: {{ hit.name }}">{{ t('add_this') }}</a>
+    <a class="button" data-busy="{{ t('busy_loading') }}" href="/admin/games/new?bgdb_id={{ hit.id|urlencode }}{% if ean %}&amp;ean={{ ean }}{% endif %}{% if chosen %}&amp;bgg={{ chosen.bgg_id }}{% endif %}" aria-label="{{ t('add_this') }}: {{ hit.name }}">{{ t('add_this') }}</a>
     {% endif %}
   </li>
   {% endfor %}
@@ -118,4 +118,5 @@
 {% if suggestions or chosen %}<p class="hint credit">{{ t('upc_credit') }} <a href="https://gameupc.com" rel="noopener" target="_blank">GameUPC</a></p>{% endif %}
 <script src="/static/scan.js" type="module"></script>
 <script src="/static/live-scan.js" type="module"></script>
+<script src="/static/busy.js" type="module"></script>
 {% endblock %}

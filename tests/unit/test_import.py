@@ -164,7 +164,7 @@ def test_limits_are_explained(admin, app):
     use_fake_bgdb(app, FakeBgdb(status=429, retry_after=30))
     page = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text
     assert "Try again in 2 minutes" in page
-    assert 'name="title" value=""' in page  # the empty form still works
+    assert 'name="title" id="field-title" value=""' in page  # the empty form still works
 
 
 def test_only_admins_can_search_or_save_barcodes(admin, device, app):

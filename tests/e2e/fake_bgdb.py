@@ -7,6 +7,7 @@ database don't find each other's games.
 import contextlib
 import json
 import threading
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -45,6 +46,8 @@ class _Handler(BaseHTTPRequestHandler):
         path = url.path.removeprefix("/v1")
         status, body = 404, {"code": "not_found"}
         if path == "/search" and query.get("q", "").isalnum():
+            if query["q"].startswith("Slow"):  # a search that takes a while, to watch the page wait
+                time.sleep(2)
             game = made_up_game(query["q"])
             status, body = 200, {"total": 1, "data": [game]}
         elif path.startswith("/games/e2e-"):
