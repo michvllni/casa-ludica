@@ -261,6 +261,21 @@ VIEWS = ("list", "tiles")
 VIEW_COOKIE = "games_view"
 
 
+ORDERS = ("desc", "asc")
+
+
+def sort_choice(query: Any, fields: list[str]) -> tuple[str, bool]:
+    """The field to sort by (the first one unless another is asked for) and whether it goes
+    down. The order is its own field (D108); without one, titles go A-Z, everything else most
+    first."""
+    sort = query.get("sort", "")
+    sort = sort if sort in fields else fields[0]
+    order = query.get("order", "")
+    if order not in ORDERS:
+        order = "asc" if sort == "title" else "desc"
+    return sort, order == "desc"
+
+
 def _sorted_by_level(
     found: list[sqlite3.Row], values: dict[int, dict[int, float]], level_id: int, most: bool
 ) -> list[sqlite3.Row]:
@@ -277,14 +292,13 @@ def list_games(request: Request, database: Database, is_admin: IsAdmin) -> Respo
     levels = [trait for trait in all_traits(database) if trait["kind"] == "level"]
     values = level_values(database)
     found = search(database, request.query_params)
-    # By title, or by any level, most or least first (D103)
-    sort = request.query_params.get("sort", "title")
-    slug, _, way = sort.rpartition("-")
-    by_level = next((trait for trait in levels if trait["slug"] == slug), None)
-    if by_level and way in ("most", "least"):
-        found["games"] = _sorted_by_level(found["games"], values, by_level["id"], way == "most")
-    else:
-        sort, by_level = "title", None
+    # By title or any level (D103), up or down (D108)
+    sort, descending = sort_choice(request.query_params, ["title", *(t["slug"] for t in levels)])
+    by_level = next((trait for trait in levels if trait["slug"] == sort), None)
+    if by_level:
+        found["games"] = _sorted_by_level(found["games"], values, by_level["id"], descending)
+    elif descending:
+        found["games"] = found["games"][::-1]
     # List or tiles; a choice is remembered on this device
     asked = request.query_params.get("view", "")
     view = asked if asked in VIEWS else request.cookies.get(VIEW_COOKIE, "")
@@ -297,7 +311,10 @@ def list_games(request: Request, database: Database, is_admin: IsAdmin) -> Respo
         level_traits=levels,
         level_values=values,
         lent=loans.lent_games(database),
-        level_sort=sort,
+        sort=sort,
+        descending=descending,
+        sort_fields=["title"],
+        sort_levels=levels,
         sorted_level=by_level["id"] if by_level else None,
         view=view,
         view_links={

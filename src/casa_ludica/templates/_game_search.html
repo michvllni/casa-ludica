@@ -4,24 +4,23 @@
     <input name="q" type="search" value="{{ given.q }}" maxlength="100" autocomplete="off" placeholder="{{ t('search_hint') }}">
   </label>
   {% set open = given.players or given.minutes or given.age or given.complexity or wanted %}
-  {% if level_sort is defined %}
-  {# The game list: by title, or by any level (D103) #}
-  <label>{{ t('sort_by') }}
-    <select name="sort">
-      <option value="title"{% if level_sort == 'title' %} selected{% endif %}>{{ t('sort_alphabetical') }}</option>
-      {% for trait in level_traits %}{% set name = trait['name_' + language] %}
-      <option value="{{ trait.slug }}-most"{% if level_sort == trait.slug ~ '-most' %} selected{% endif %}>{{ t('sort_most', level=name) }}</option>
-      <option value="{{ trait.slug }}-least"{% if level_sort == trait.slug ~ '-least' %} selected{% endif %}>{{ t('sort_least', level=name) }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  {% elif sort is defined %}
-  <label>{{ t('sort_by') }}
-    <select name="sort">
-      <option value="match"{% if sort == 'match' %} selected{% endif %}>{{ t('sort_match') }}</option>
-      <option value="title"{% if sort == 'title' %} selected{% endif %}>{{ t('sort_title') }}</option>
-    </select>
-  </label>
+  {% if sort is defined %}
+  {# What to sort by, one entry each, and the order as its own field (D108); changing either
+     shows the list right away (sort.js) #}
+  <div class="sort-fields">
+    <label>{{ t('sort_by') }}
+      <select name="sort" data-sort>
+        {% for field in sort_fields %}<option value="{{ field }}"{% if sort == field %} selected{% endif %}>{{ t('sort_' ~ field) }}</option>{% endfor %}
+        {% for trait in sort_levels %}<option value="{{ trait.slug }}"{% if sort == trait.slug %} selected{% endif %}>{{ trait['name_' + language] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>{{ t('sort_order') }}
+      <select name="order" data-sort>
+        <option value="desc"{% if descending %} selected{% endif %}>{{ t('order_desc') }}</option>
+        <option value="asc"{% if not descending %} selected{% endif %}>{{ t('order_asc') }}</option>
+      </select>
+    </label>
+  </div>
   {% endif %}
   <details{% if open %} open{% endif %}>
     <summary>{{ t('filters') }}</summary>
@@ -53,3 +52,4 @@
     {% if filtered %}<a href="{{ search_action }}">{{ t('reset_filters') }}</a>{% endif %}
   </div>
 </form>
+<script src="/static/sort.js" type="module"></script>

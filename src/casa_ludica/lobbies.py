@@ -645,10 +645,20 @@ def lobby_games(
     ranked = ranking.rank(
         players, [g for g in every if g.id in wanted], limits, only_playable=False
     )
-    sort = "title" if query.get("sort") == "title" else "match"
-    if sort == "title":
+    # By match, title or any level (D103), up or down (D108)
+    levels = [trait for trait in games.all_traits(database) if trait["kind"] == "level"]
+    sort, descending = games.sort_choice(query, ["match", "title", *(t["slug"] for t in levels)])
+    if sort != "match":
         order = {row["id"]: n for n, row in enumerate(found["games"])}
-        ranked.sort(key=lambda s: order[s.game.id])
+        ranked.sort(key=lambda s: order[s.game.id])  # by title
+    if sort in ("match", "title"):
+        # The ranking is best first; titles are A-Z
+        if descending != (sort == "match"):
+            ranked.reverse()
+    else:  # a level: ties keep the title order, unrated games last
+        rated = [s for s in ranked if sort in s.game.strengths]
+        rated.sort(key=lambda s: s.game.strengths[sort], reverse=descending)
+        ranked = rated + [s for s in ranked if sort not in s.game.strengths]
     # Showing every game with its notes takes too long for big collections (D52)
     pages = max(1, -(-len(ranked) // PAGE_SIZE))
     asked = query.get("page", "")
@@ -673,6 +683,9 @@ def lobby_games(
         profile=profile,
         is_member=is_member,
         sort=sort,
+        descending=descending,
+        sort_fields=["match", "title"],
+        sort_levels=levels,
         search_action=f"/lobbies/{lobby['code']}/games",
         ranked=ranked,
         states=_game_states(database, lobby, profile, automatic, ranked, limits),

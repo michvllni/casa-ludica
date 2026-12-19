@@ -50,7 +50,7 @@ def test_set_preferences_and_find_them_again(page: Page, unique):
 
     page.goto("/")
     expect(page.get_by_role("heading", name=f"Hello {unique}!")).to_be_visible()
-    page.get_by_role("link", name="My preferences").click()
+    page.get_by_role("main").get_by_role("link", name="My preferences").click()
     expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
     expect(cards.get_by_role("radio", name="No thanks")).to_be_checked()
     expect(luck.get_by_role("slider")).to_have_value("1")

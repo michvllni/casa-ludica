@@ -35,6 +35,14 @@ def test_list_shows_every_game_with_its_state(admin, device):
     assert page.count("Suggest Game") == 4
     by_title = anna.get(f"/lobbies/{code}/games?sort=title&q=game").text
     assert re.findall(r"<strong>(Game \d)</strong>", by_title) == [f"Game {n}" for n in range(6)]
+    # Any level and either order here too (D108)
+    backwards = anna.get(f"/lobbies/{code}/games?sort=title&order=desc&q=game").text
+    assert re.findall(r"<strong>(Game \d)</strong>", backwards) == [
+        f"Game {n}" for n in range(5, -1, -1)
+    ]
+    worst = anna.get(f"/lobbies/{code}/games?order=asc").text
+    assert re.findall(r'<a href="/games/\d+"><strong>(.*?)</strong>', worst)[0] == "Huge"
+    assert '<option value="complexity">Complexity</option>' in worst
 
 
 def test_suggestions_come_in_addition(admin, app, device):
