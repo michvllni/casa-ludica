@@ -53,8 +53,10 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     address = link.get_attribute("href")
 
     # Coming back shows the answers again
+    expect(page.get_by_text("open this page again on the same device")).to_be_visible()
     page.reload()
     expect(page.get_by_label("Name")).to_have_value(name)
+    expect(link).to_have_attribute("href", address)  # the link is there again too
     expect(
         page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it")
     ).to_be_checked()
