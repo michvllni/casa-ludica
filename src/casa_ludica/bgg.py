@@ -160,8 +160,8 @@ class Client:
     def search(self, query: str) -> list[Hit]:
         """BGG's games by title. A title in quotes ("Wave") finds that exact name only."""
         query = " ".join(query.split())[:100]
-        # Typed quotes vary by keyboard: "Wave", „Wave“, “Wave”, «Wave»
-        exact = len(query) > 2 and query[0] in '"„“”«' and query[-1] in '"“”»'
+        # Typed quotes vary by keyboard: "Wave", „Wave“, “Wave”, «Wave», »Wave«
+        exact = len(query) >= 2 and query[0] in '"„“”«»' and query[-1] in '"“”»«'
         if exact:
             query = query[1:-1].strip()
         if not query:

@@ -32,7 +32,7 @@
   {% endfor %}
 </ul>
 {% if page > 1 or more %}
-<nav class="actions" aria-label="{{ t('bgg_pages') }}">
+<nav class="actions" aria-label="{{ t('pages') }}">
   {% if page > 1 %}<a href="/admin/games/{{ game.id }}/bgg?q={{ query|urlencode }}&amp;page={{ page - 1 }}">{{ t('bgg_fewer') }}</a>{% endif %}
   {% if more %}<a href="/admin/games/{{ game.id }}/bgg?q={{ query|urlencode }}&amp;page={{ page + 1 }}">{{ t('bgg_more') }}</a>{% endif %}
 </nav>

@@ -10,7 +10,7 @@ import sqlite3
 from contextlib import closing
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from casa_ludica import admin, bgdb, bgg, bgg_data, db, games, importer
@@ -221,11 +221,14 @@ def _bgg_failed(error: bgg.BggError) -> HTTPException:
 
 
 @router.get("/bgg/search")
-def search_bgg(request: Request, database: Database, q: str) -> list[dict[str, Any]]:
-    """Games on BGG by title, and which of them are linked to a game in the collection.
-    Through the server's BGG client, so BGG's rules hold: spaced out, results kept (D79)."""
+def search_bgg(
+    request: Request, database: Database, q: str, page: Annotated[int, Query(ge=1, le=100)] = 1
+) -> list[dict[str, Any]]:
+    """Games on BGG by title, 30 a page, and which of them are linked to a game in the
+    collection; a title in quotes finds that exact name. Through the server's BGG client, so
+    BGG's rules hold: spaced out, results kept (D79, D98)."""
     try:
-        hits = _bgg(request).search(q[:100])
+        hits = _bgg(request).search(q[:100])[(page - 1) * 30 : page * 30]
     except bgg.BggError as error:
         raise _bgg_failed(error) from error
     return [

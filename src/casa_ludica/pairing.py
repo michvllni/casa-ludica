@@ -9,6 +9,7 @@ saved, a background job links it, pairing first if the cover didn't. No page wai
 import logging
 import sqlite3
 import threading
+import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import dataclass
@@ -34,7 +35,7 @@ _pending_lock = threading.Lock()
 class _Chosen:
     hit: bgdb.Hit
     bgg_id: int | None = None  # paired already, for the cover
-    cover: tuple[bytes, str] | None = None
+    image: str | None = None  # BGG's cover address, once looked up
 
 
 _chosen: dict[str, _Chosen] = {}  # by BGDB id
@@ -64,11 +65,11 @@ def _forget(key: str, search: Future[list[bgg.Hit]]) -> None:
             del _pending[key]
 
 
-def _answer(search: Future[list[bgg.Hit]] | None) -> list[bgg.Hit]:
+def _answer(search: Future[list[bgg.Hit]] | None, wait: float = WAIT_SECONDS) -> list[bgg.Hit]:
     if search is None:
         return []
     try:
-        return search.result(timeout=WAIT_SECONDS)
+        return search.result(timeout=max(wait, 0))
     except bgg.BggError as error:
         log.warning("BGG: searching next to BGDB failed (%s)", error.kind)
     except TimeoutError:
@@ -105,14 +106,15 @@ def partner(database: sqlite3.Connection, hit: bgdb.Hit, found: list[bgg.Hit]) -
 def _searches_for(hit: bgdb.Hit) -> list[str]:
     """BGG's exact searches for the hit's names, the original first."""
     names = (hit.original_name, hit.name)
-    return list(dict.fromkeys(f'"{n.strip()}"' for n in names if n and n.strip()))
+    # Cut before quoting, so the closing quote survives the search's length limit
+    return list(dict.fromkeys(f'"{n.strip()[:98]}"' for n in names if n and n.strip()))
 
 
 def remember(client: bgg.Client, bgdb_id: str, game: dict[str, Any]) -> None:
     """Notes the BGDB game chosen from a title search and starts BGG's searches for it."""
-    if not client.enabled:
-        return
     chosen = _Chosen(bgdb.hit_of(game))
+    if not client.enabled or not chosen.hit.year:  # without a year, nothing pairs
+        return
     with _pending_lock:
         _chosen.pop(bgdb_id, None)
         _chosen[bgdb_id] = chosen
@@ -120,6 +122,11 @@ def remember(client: bgg.Client, bgdb_id: str, game: dict[str, Any]) -> None:
             del _chosen[next(iter(_chosen))]
     for query in _searches_for(chosen.hit):
         search_ahead(client, query)
+
+
+def remembered(bgdb_id: str) -> bool:
+    with _pending_lock:
+        return bgdb_id in _chosen
 
 
 def link_after_saving(app: FastAPI, game_id: int, bgdb_id: str) -> None:
@@ -140,13 +147,23 @@ def link_after_saving(app: FastAPI, game_id: int, bgdb_id: str) -> None:
     app.state.run_later(work)
 
 
-def _pair(client: bgg.Client, database: sqlite3.Connection, chosen: _Chosen) -> int | None:
+def _pair(
+    client: bgg.Client,
+    database: sqlite3.Connection,
+    chosen: _Chosen,
+    deadline: float | None = None,
+) -> int | None:
+    """With a deadline (for the cover), only searches already tracked or startable are joined,
+    and none is waited for past it; without, in the background, the client is asked itself
+    when too many wait, answering from its cache or waiting its turn."""
     found: dict[int, bgg.Hit] = {}
     for query in _searches_for(chosen.hit):
-        # Joins the search started with the form; when too many wait, asks the client itself,
-        # which answers from its cache or waits its turn (fine off the page)
-        search = search_ahead(client, query) or _searches.submit(client.search, query)
-        hits = _answer(search)
+        search = search_ahead(client, query)
+        if search is None and deadline is not None:
+            return None
+        search = search or _searches.submit(client.search, query)
+        wait = WAIT_SECONDS if deadline is None else deadline - time.monotonic()
+        hits = _answer(search, wait)
         if len(hits) >= bgg.MAX_HITS:
             return None  # cut off: the right game may be missing
         for hit in hits:
@@ -155,26 +172,37 @@ def _pair(client: bgg.Client, database: sqlite3.Connection, chosen: _Chosen) -> 
     return paired.id if paired else None
 
 
+COVER_SECONDS = 25  # the longest a cover request may take, so it never holds a worker long
+
+
 def cover(app: FastAPI, bgdb_id: str) -> tuple[bytes, str] | None:
     """BGG's cover for the chosen BGDB game, as received, and its file ending; None without a
-    clear pair or a cover. Waits for BGG, so it is asked for by a script, never by a page."""
+    clear pair or a cover, or when BGG is too slow. Waits for BGG, so it is asked for by a
+    script, never by a page. The picture isn't kept: the browser keeps it for a while."""
+    deadline = time.monotonic() + COVER_SECONDS
     with _pending_lock:
         chosen = _chosen.get(bgdb_id)
     client: bgg.Client = app.state.bgg
     if chosen is None or not client.enabled:
         return None
-    if chosen.cover is not None:
-        return chosen.cover
-    with closing(db.connect(app.state.database)) as database:
-        bgg_id = chosen.bgg_id or _pair(client, database, chosen)
-    if bgg_id is None:
+    if chosen.image is None:
+        with closing(db.connect(app.state.database)) as database:
+            bgg_id = chosen.bgg_id or _pair(client, database, chosen, deadline)
+        if bgg_id is None:
+            return None
+        chosen.bgg_id = bgg_id
+        if deadline - time.monotonic() < bgg.SPACING + 5:
+            return None  # no time left to ask BGG for the game
+        try:
+            _, game = client.game(bgg_id)
+        except bgg.BggError as error:
+            log.warning("BGG: no cover for %s (%s)", bgg_id, error.kind)
+            return None
+        chosen.image = game.image or ""
+    if not chosen.image:
         return None
-    chosen.bgg_id = bgg_id
     try:
-        _, game = client.game(bgg_id)
-        picture = client.image(game.image) if game.image else None
+        return client.image(chosen.image)
     except bgg.BggError as error:
-        log.warning("BGG: no cover for %s (%s)", bgg_id, error.kind)
+        log.warning("BGG: no cover for %s (%s)", chosen.bgg_id, error.kind)
         return None
-    chosen.cover = picture
-    return picture

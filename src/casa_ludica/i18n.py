@@ -226,7 +226,6 @@ TEXTS: dict[str, tuple[str, str]] = {
         'In Anführungszeichen („Wave“ oder "Wave") findest du genau diesen Titel.',
         'In quotes ("Wave") you find exactly that title.',
     ),
-    "bgg_pages": ("Weitere Treffer", "More results"),
     "bgg_more": ("Weitere Treffer", "More results"),
     "bgg_fewer": ("Vorherige Treffer", "Previous results"),
     "bgg_link": ("Verknüpfen", "Link"),
@@ -918,6 +917,8 @@ TEXTS: dict[str, tuple[str, str]] = {
     "search_button": ("Anzeigen", "Show"),
     "reset_filters": ("Alle Spiele", "All games"),
     "found": ("{count} von {total} Spielen", "{count} of {total} games"),
+    "all_games_count": ("{total} Spiele", "{total} games"),
+    "one_game": ("1 Spiel", "1 game"),
     "nothing_found": (
         "Kein Spiel passt. Versuch es mit weniger Filtern.",
         "No game matches. Try fewer filters.",

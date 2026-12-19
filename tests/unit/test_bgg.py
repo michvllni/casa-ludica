@@ -520,13 +520,52 @@ def test_the_same_search_runs_once_and_few_wait(monkeypatch):
     assert pairing._pending == {}
 
 
-@pytest.mark.parametrize("typed", ['"Castle Builders"', "„Castle Builders“", "«Castle Builders»"])
+@pytest.mark.parametrize(
+    "typed", ['"Castle Builders"', "„Castle Builders“", "«Castle Builders»", "»Castle Builders«"]
+)
 def test_a_title_in_quotes_is_searched_exactly(typed):
     fake = FakeBgg()
     found = client(fake).search(typed)
     query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(fake.requests[0].full_url).query))
     assert query["query"] == "Castle Builders" and query["exact"] == "1"
     assert found
+
+
+def test_empty_quotes_ask_nothing():
+    fake = FakeBgg()
+    assert client(fake).search('""') == []
+    assert not fake.requests
+
+
+def test_a_long_name_keeps_its_closing_quote():
+    from casa_ludica import bgdb, pairing
+
+    hit = bgdb.Hit("x", "x", "A" * 150, None, 2001, 2, 4, False)
+    (query,) = pairing._searches_for(hit)
+    assert query.startswith('"') and query.endswith('"') and len(query) <= 100
+
+
+def test_a_game_without_a_year_asks_bgg_for_nothing(app, admin, store, monkeypatch):
+    from bgdb_sample import CASTLE, CASTLE_ID
+    from test_import import use_fake_bgdb
+
+    use_fake_bgdb(app)
+    fake = use_fake_bgg(app)
+    undated = {**CASTLE, "yearPublished": None}
+    monkeypatch.setattr(app.state.bgdb, "game", lambda bgdb_id, language: undated)
+    form = admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text
+    assert "data-bgg-cover" not in form and not fake.requests
+
+
+def test_a_refused_form_still_shows_the_cover(app, admin, store):
+    from bgdb_sample import CASTLE_ID
+    from test_import import form_values, use_fake_bgdb
+
+    use_fake_bgdb(app)
+    use_fake_bgg(app)
+    values = form_values(admin.get(f"/admin/games/new?bgdb_id={CASTLE_ID}").text)
+    refused = admin.post("/admin/games", data={**values, "title": ""})
+    assert refused.status_code == 422 and "data-bgg-cover" in refused.text
 
 
 def test_exact_and_broad_searches_are_kept_apart():
@@ -549,6 +588,9 @@ def test_the_search_page_pages_through_many_results(app, admin, store, monkeypat
     last = admin.get("/admin/games/1/bgg", params={"q": "wave", "page": 3}).text
     assert "Wave 60<" in last and "Wave 64<" in last and "More results</a>" not in last
     assert "page=2" in last
+    beyond = admin.get("/admin/games/1/bgg", params={"q": "wave", "page": 9}).text
+    assert "Wave 64<" in beyond and "Previous results" in beyond  # the last page
+    assert 'aria-label="Pages"' in first
     assert admin.get("/admin/games/1/bgg", params={"q": "wave", "page": 0}).status_code == 422
 
 
@@ -566,11 +608,13 @@ def test_the_form_shows_the_cover_the_game_will_get(app, admin, store):
     cover = admin.get("/admin/games/new/cover", params={"bgdb_id": CASTLE_ID})
     assert cover.status_code == 200 and cover.headers["content-type"] == "image/jpeg"
     assert cover.content[:2] == b"\xff\xd8"
+    assert cover.headers["x-content-type-options"] == "nosniff"
     asked = len(fake.requests)
-    assert (
-        admin.get("/admin/games/new/cover", params={"bgdb_id": CASTLE_ID}).content == cover.content
-    )
-    assert len(fake.requests) == asked  # kept, not asked again
+    again = admin.get("/admin/games/new/cover", params={"bgdb_id": CASTLE_ID})
+    assert again.content == cover.content
+    # The pair and BGG's game are kept; only the picture is fetched again (it isn't kept here)
+    fetched = [r.full_url for r in fake.requests[asked:]]
+    assert len(fetched) == 1 and "cf.geekdo-images.com" in fetched[0]
     # Saving links that same pair
     saved = admin.post("/admin/games", data=form_values(form), follow_redirects=False)
     game_id = int(saved.headers["location"].split("/")[2])

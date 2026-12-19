@@ -318,3 +318,8 @@ def test_the_form_marks_its_required_fields(admin):
     assert f"{star} Required" in page
     age = page[page.index("Minimum age (optional)") :]
     assert star not in age[: age.index('name="min_age"')]
+
+
+def test_a_single_game_is_counted_as_one(admin):
+    add(admin)
+    assert '<p class="hint" role="status">1 game</p>' in admin.get("/games").text

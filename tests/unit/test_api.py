@@ -250,6 +250,17 @@ def with_bgg(app):
     return fake
 
 
+def test_bgg_search_comes_30_a_page(app, api, with_bgg, monkeypatch):
+    from casa_ludica import bgg
+
+    many = [bgg.Hit(700000 + n, f"Wave {n}", 2000, False) for n in range(65)]
+    monkeypatch.setattr(app.state.bgg, "search", lambda query: many)
+    first = api.get("/api/v1/bgg/search", params={"q": "wave"}).json()
+    third = api.get("/api/v1/bgg/search", params={"q": "wave", "page": 3}).json()
+    assert len(first) == 30 and first[0]["name"] == "Wave 0"
+    assert [hit["name"] for hit in third] == [f"Wave {n}" for n in range(60, 65)]
+
+
 def test_bgg_search_and_link(app, api, with_bgg):
     from bgg_sample import CASTLE_BGG_ID
 

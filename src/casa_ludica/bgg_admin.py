@@ -62,6 +62,7 @@ async def _page(
         except bgg.BggError as problem:
             error = problem
         else:
+            page = min(page, max(1, -(-len(found) // PAGE_SIZE)))  # past the end: the last
             hits = found[(page - 1) * PAGE_SIZE : page * PAGE_SIZE]
             more = len(found) > page * PAGE_SIZE
     taken = {}

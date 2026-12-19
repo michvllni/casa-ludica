@@ -347,9 +347,9 @@ def new_game(
         return _render_form(request, database, None, values, {}, set(), source_error=error)
     imported = importer.from_bgdb(database, game)
     owned = importer.collection_ids(database).get(imported.values["bgdb_id"])
-    bgg_cover = not values["upc_bgg_id"] and not owned and request.app.state.bgg.enabled
-    if bgg_cover:  # paired for the cover (D97), or after saving (D96)
+    if not values["upc_bgg_id"] and not owned:  # paired for the cover (D97), or after saving
         pairing.remember(request.app.state.bgg, imported.values["bgdb_id"], game)
+    bgg_cover = pairing.remembered(imported.values["bgdb_id"])
     return _render_form(
         request,
         database,
@@ -375,7 +375,8 @@ async def bgg_cover(
         return Response(status_code=204)
     body, ending = picture
     kind = {e: k for k, e in bgg.IMAGE_TYPES.items()}[ending]
-    return Response(body, media_type=kind, headers={"Cache-Control": "private, max-age=600"})
+    headers = {"Cache-Control": "private, max-age=600", "X-Content-Type-Options": "nosniff"}
+    return Response(body, media_type=kind, headers=headers)
 
 
 @router.get("/games/{game_id}")
@@ -455,6 +456,7 @@ def _save_game(
             category_tags=category_text,
             error=error,
             photo_again=photo is not None,
+            bgg_cover=not game and pairing.remembered(values.get("bgdb_id", "")),
         )
 
     title = " ".join(values["title"].split())
