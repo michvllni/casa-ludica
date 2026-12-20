@@ -985,6 +985,45 @@ TEXTS: dict[str, tuple[str, str]] = {
         "The link is incomplete. Please open the whole link again.",
     ),
     "lent_to": ("Verliehen an {name}", "Lent to {name}"),
+    "locations": ("Standorte", "Locations"),
+    "locations_help": (
+        "Wo die Spiele stehen, z. B. „Wohnzimmerregal“ oder „Keller, Kiste 2“. Den Standort eines"
+        " Spiels wählst du auf seiner Seite.",
+        "Where the games are kept, e.g. “Living room shelf” or “Basement, box 2”. Choose a"
+        " game's location on its page.",
+    ),
+    "no_locations": ("Noch keine Standorte.", "No locations yet."),
+    "new_location": ("Neuer Standort", "New location"),
+    "add": ("Hinzufügen", "Add"),
+    "location_added": ("Hinzugefügt.", "Added."),
+    "location_delete_help": (
+        "Die {count} Spiele dort haben danach keinen Standort mehr.",
+        "The {count} games there will have no location afterwards.",
+    ),
+    "location_delete_help_one": (
+        "Das Spiel dort hat danach keinen Standort mehr.",
+        "The game there will have no location afterwards.",
+    ),
+    "location_delete_help_none": (
+        "Dort steht kein Spiel.",
+        "No game is kept there.",
+    ),
+    "error_location_gone": (
+        "Diesen Standort gibt es nicht mehr. Bitte wähle noch einmal.",
+        "This location no longer exists. Please choose again.",
+    ),
+    "error_location_name": (
+        "Ein Standort braucht 1 bis 40 sichtbare Zeichen.",
+        "A location needs 1 to 40 visible characters.",
+    ),
+    "error_location_taken": (
+        "Diesen Standort gibt es schon.",
+        "This location already exists.",
+    ),
+    "location_is": ("Standort: {name}", "Location: {name}"),
+    "location": ("Standort", "Location"),
+    "no_location": ("Kein Standort", "No location"),
+    "set_location": ("Standort setzen", "Set location"),
     "lent_to_since": ("Verliehen an {name} seit {date}.", "Lent to {name} since {date}."),
     "lend_to": ("Verleihen an", "Lend to"),
     "lend": ("Verleihen", "Lend"),

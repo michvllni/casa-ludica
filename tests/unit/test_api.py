@@ -625,6 +625,7 @@ def test_deleting_a_game_or_feature_takes_its_lone_tags(app, admin, api):
 
 def test_the_migration_clears_tags_left_behind(tmp_path):
     from contextlib import closing
+    from pathlib import Path
 
     from casa_ludica.app import create_app
 
@@ -632,9 +633,10 @@ def test_the_migration_clears_tags_left_behind(tmp_path):
     path = tmp_path / "casa-ludica.db"
     with closing(db.connect(path)) as database, database:
         database.execute("INSERT INTO tags (name, kind) VALUES ('Left Behind', 'category')")
-        database.execute("PRAGMA user_version = 25")
-    create_app(tmp_path)  # migrates again from 25
+    # Runs the migration's SQL again on the data, as from version 25
+    migration = Path(db.__file__).parent / "migrations" / "0026_unused_tags.sql"
     with closing(db.connect(path)) as database:
+        database.executescript(migration.read_text())
         names = {row[0] for row in database.execute("SELECT name FROM tags")}
     assert "Left Behind" not in names and "Thematic" in names
 
@@ -656,3 +658,53 @@ def test_a_tag_removed_meanwhile_is_made_again(app, api, monkeypatch):
     monkeypatch.setattr(games, "save_game", parallel_save_first)
     saved = api.patch(f"/api/v1/games/{game['id']}", json={"tags": ["Foo"]}).json()
     assert saved["tags"] == ["Foo"]
+
+
+# Places where games are kept (D114)
+
+
+def test_places_through_the_api(api):
+    assert api.get("/api/v1/locations").json() == []
+    shelf = api.post("/api/v1/locations", json={"name": " Shelf "})
+    assert shelf.status_code == 201 and shelf.json() == {"id": 1, "name": "Shelf", "games": 0}
+    assert api.post("/api/v1/locations", json={"name": "SHELF"}).status_code == 409
+    for nonsense in ("", "   ", "x" * 41, "line\nbreak\a"):
+        assert api.post("/api/v1/locations", json={"name": nonsense}).status_code == 422
+    assert api.post("/api/v1/locations", json={"name": "Keller"}).json()["id"] == 2
+
+    game = api.post("/api/v1/games", json={**GAME, "location": "shelf"}).json()
+    assert game["location"] == "Shelf"
+    assert api.get("/api/v1/locations").json()[1] == {"id": 1, "name": "Shelf", "games": 1}
+    moved = api.patch(f"/api/v1/games/{game['id']}", json={"location": "Keller"})
+    assert moved.json()["location"] == "Keller"
+    # Other changes keep the place; an unknown place is refused and changes nothing
+    assert (
+        api.patch(f"/api/v1/games/{game['id']}", json={"title": "X"}).json()["location"] == "Keller"
+    )
+    unknown = api.patch(f"/api/v1/games/{game['id']}", json={"location": "Attic", "title": "Y"})
+    assert unknown.status_code == 422
+    assert api.get(f"/api/v1/games/{game['id']}").json()["title"] == "X"
+
+    renamed = api.patch("/api/v1/locations/2", json={"name": "Keller, Kiste 2"})
+    assert renamed.json() == {"id": 2, "name": "Keller, Kiste 2", "games": 1}
+    assert api.patch("/api/v1/locations/2", json={"name": "shelf"}).status_code == 409
+    assert api.patch("/api/v1/locations/9", json={"name": "Attic"}).status_code == 404
+    assert api.get(f"/api/v1/games/{game['id']}").json()["location"] == "Keller, Kiste 2"
+
+    deleted = api.delete("/api/v1/locations/2")
+    assert deleted.json() == {"deleted": "Keller, Kiste 2", "games": 1}
+    assert api.delete("/api/v1/locations/2").status_code == 404
+    assert api.get(f"/api/v1/games/{game['id']}").json()["location"] is None
+    assert [row["name"] for row in api.get("/api/v1/locations").json()] == ["Shelf"]
+    api.patch(f"/api/v1/games/{game['id']}", json={"location": "Shelf"})
+    cleared = api.patch(f"/api/v1/games/{game['id']}", json={"location": None})
+    assert cleared.json()["location"] is None
+    api.patch(f"/api/v1/games/{game['id']}", json={"location": "Shelf"})
+    blank = api.patch(f"/api/v1/games/{game['id']}", json={"location": "  "})
+    assert blank.json()["location"] is None
+
+
+def test_places_need_the_key(device, key):
+    stranger = device()
+    assert stranger.get("/api/v1/locations").status_code == 401
+    assert stranger.post("/api/v1/locations", json={"name": "Shelf"}).status_code == 401

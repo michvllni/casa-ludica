@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ t('locations') }} – Casa Ludica{% endblock %}
+{% block content %}
+{% set messages = {'added': 'location_added', 'renamed': 'tag_renamed', 'deleted': 'tag_deleted'} %}
+{% if saved == 'error' %}<p class="field-error" role="alert">{{ t('error_location_name') }}</p>
+{% elif saved == 'taken' %}<p class="field-error" role="alert">{{ t('error_location_taken') }}</p>
+{% elif saved in messages %}<p class="message" role="status">{{ t(messages[saved]) }}</p>{% endif %}
+<h1>{{ t('locations') }}</h1>
+<p>{{ t('locations_help') }}</p>
+<ul class="tag-admin">
+  {% for location in locations %}
+  <li>
+    <form method="post" action="/admin/locations/{{ location.id }}">
+      <input name="name" value="{{ location.name }}" required maxlength="40" aria-label="{{ t('tag_name', name=location.name) }}" autocomplete="off">
+      <button class="secondary">{{ t('rename') }}</button>
+      <a href="/admin/locations/{{ location.id }}/delete" aria-label="{{ t('delete_tag', name=location.name) }}">{{ t('delete') }}</a>
+    </form>
+    <span class="hint">{{ t('tag_games_one') if location.games == 1 else t('tag_games', count=location.games) }}</span>
+  </li>
+  {% else %}
+  <li class="hint">{{ t('no_locations') }}</li>
+  {% endfor %}
+</ul>
+<form class="tag-admin-new" method="post" action="/admin/locations">
+  <label>{{ t('new_location') }}
+    <input name="name" required maxlength="40" autocomplete="off">
+  </label>
+  <button>{{ t('add') }}</button>
+</form>
+<p><a href="/admin">{{ t('back') }}</a></p>
+{% endblock %}

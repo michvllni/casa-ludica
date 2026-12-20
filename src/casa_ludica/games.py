@@ -6,10 +6,10 @@ import urllib.parse
 from dataclasses import replace
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Path, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from starlette.datastructures import QueryParams
 
-from casa_ludica import bgg_data, history, loans, ranking
+from casa_ludica import bgg_data, history, loans, locations, ranking
 from casa_ludica.web import Database, IsAdmin, query_number, redirect, render, set_cookie
 
 router = APIRouter()
@@ -349,6 +349,7 @@ def show_game(
     database: Database,
     is_admin: IsAdmin,
     game_id: Annotated[int, Path(ge=1, lt=2**63)],
+    place_error: Annotated[str, Query(alias="location")] = "",
 ) -> Response:
     game = find_game(database, game_id)
     if not game:
@@ -386,6 +387,9 @@ def show_game(
         stats=history.game_stats(database, game_id),
         lent=(away := loans.lent_games(database)),
         loan=away.get(game_id),
+        location=locations.find(database, game["location_id"]) if game["location_id"] else None,
+        places=locations.all_locations(database) if is_admin else [],
+        location_gone=is_admin and place_error == "gone",
         borrowers=database.execute("SELECT id, name FROM profiles ORDER BY name_key").fetchall()
         if is_admin
         else [],

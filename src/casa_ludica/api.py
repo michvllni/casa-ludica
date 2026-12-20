@@ -4,7 +4,8 @@ It needs the key the admin creates under "API keys", sent as "Authorization: Bea
 Games can be created from scratch or from a BGDB id; fields given in the request win over
 BGDB's. Levels are 0 to 5 in steps of 0.5; null removes one. Tags can be renamed, merged
 and deleted as in Admin -> Tags, and features given their tags (D111). Games can be lent and
-plays recorded; covers are read and replaced here too (D112).
+plays recorded; covers are read and replaced here too (D112). Places where games are kept
+are listed and changed here, and a game's place is part of the game (D114).
 """
 
 import datetime
@@ -29,6 +30,7 @@ from casa_ludica import (
     history,
     importer,
     loans,
+    locations,
     profiles,
     traits_admin,
 )
@@ -84,6 +86,8 @@ class GameFields(BaseModel):
     tags: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(
         None, max_length=MAX_TAGS
     )
+    # The name of a place from /api/v1/locations; null or "": no place (D114)
+    location: str | None = Field(None, max_length=200)
 
 
 class NewGame(GameFields):
@@ -130,6 +134,7 @@ def _game_json(database: sqlite3.Connection, game_id: int) -> dict[str, Any]:
         (game_id,),
     ).fetchone()
     stats = history.game_stats(database, game_id)
+    place = locations.find(database, game["location_id"]) if game["location_id"] else None
     return {
         **{field: game[field] for field in fields},
         "bgg": {"id": link.bgg_id, "name": link.game.name} if link else None,
@@ -138,6 +143,7 @@ def _game_json(database: sqlite3.Connection, game_id: int) -> dict[str, Any]:
         "lent_to": {"name": loan["name"], "since": loan["lent_on"]} if loan else None,
         "plays": stats["plays"],
         "last_played": stats["last"],
+        "location": place["name"] if place else None,
         "levels": levels,
         "tags": tags,
         "page": f"/games/{game_id}",
@@ -238,6 +244,66 @@ def delete_tag(database: Database, tag_id: admin.RowId) -> dict[str, Any]:
                 409, f"Features count this tag ({row['features']}); change them in Admin first"
             )
         database.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+    return {"deleted": row["name"], "games": row["games"]}
+
+
+# Places where games are kept (D114)
+
+
+class LocationName(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+
+
+def _location_name(name: str) -> str:
+    cleaned = locations.clean(name)
+    if cleaned is None:
+        raise HTTPException(
+            422, f"A location needs 1 to {locations.LONGEST} characters that can be shown"
+        )
+    return cleaned
+
+
+def _location_json(row: sqlite3.Row) -> dict[str, Any]:
+    return {key: row[key] for key in ("id", "name", "games")}
+
+
+@router.get("/locations")
+def list_locations(database: Database) -> list[dict[str, Any]]:
+    """Every place, alphabetically, with how many games are there."""
+    return [_location_json(row) for row in locations.all_locations(database)]
+
+
+@router.post("/locations", status_code=201)
+def add_location(database: Database, body: LocationName) -> dict[str, Any]:
+    location_id = locations.add(database, _location_name(body.name))
+    if location_id is None:
+        raise HTTPException(409, "A location with this name exists already")
+    return _location_json(locations.find(database, location_id))
+
+
+@router.patch("/locations/{location_id}")
+def rename_location(
+    database: Database, location_id: admin.RowId, body: LocationName
+) -> dict[str, Any]:
+    result = locations.rename(database, location_id, _location_name(body.name))
+    if result is None:
+        raise HTTPException(404, "No such location")
+    if not result:
+        raise HTTPException(409, "Another location has this name")
+    return _location_json(locations.find(database, location_id))
+
+
+@router.delete("/locations/{location_id}")
+def delete_location(database: Database, location_id: admin.RowId) -> dict[str, Any]:
+    """Deletes a place; its games keep no place."""
+    with database:
+        database.execute("BEGIN IMMEDIATE")
+        row = locations.find(database, location_id)
+        if not row:
+            raise HTTPException(404, "No such location")
+        database.execute("DELETE FROM locations WHERE id = ?", (location_id,))
     return {"deleted": row["name"], "games": row["games"]}
 
 
@@ -399,7 +465,7 @@ def _save(
     new_tags: tuple[str, ...],
     categories: set[str],
 ) -> dict[str, Any]:
-    given = body.model_dump(exclude_unset=True, exclude={"levels", "tags", "bgdb_id"})
+    given = body.model_dump(exclude_unset=True, exclude={"levels", "tags", "bgdb_id", "location"})
     values = start | given
     title = " ".join(str(values.get("title") or "").split())
     if not title or not title.isprintable():
@@ -470,6 +536,13 @@ def _save(
         if base not in (None, "") and int(base) not in allowed:
             raise HTTPException(422, "base_game_id can't be this game's base game")
         row["base_game_id"] = int(base) if base not in (None, "") else None
+        if "location" in body.model_fields_set:
+            # A blank name means no place, like null
+            wanted = (body.location or "").strip() or None
+            place = locations.by_name(database, wanted) if wanted else None
+            if wanted is not None and place is None:
+                raise HTTPException(422, "Unknown location; see /api/v1/locations")
+            row["location_id"] = place["id"] if place else None
         game_id = games.save_game(
             database, game_id, row, strengths, tag_ids, new_tags, category_tags=categories
         )

@@ -195,6 +195,18 @@ These come up when the user asks, not while rating:
 - Record a play: `API post /api/v1/plays` with `{"game_id": 7, "players": ["Anna", "Bo"],
   "played_on": "2026-12-20"}` (the date may be left out for today). Players need a profile.
 
+## Locations
+
+Where a game is kept, when the user asks:
+
+- `API get /api/v1/locations`: the places with how many games are at each. A game's answer has
+  `location` (the place's name, or null).
+- Put a game somewhere: `API patch /api/v1/games/<id>` with `{"location": "Wohnzimmerregal"}`;
+  `null` takes it off. The place must exist (otherwise 422): add it with `API post
+  /api/v1/locations` and `{"name": "..."}` first, after the user agreed to the new place.
+- Rename: `API patch /api/v1/locations/<id>` with `{"name": "..."}`. Delete:
+  `API delete /api/v1/locations/<id>`; its games keep no place.
+
 ## Covers
 
 - `API cover <id> --save <new file>` writes the game's stored cover (own photos are JPEG; BGG's
@@ -226,4 +238,5 @@ let the user agree first, as with ratings:
 - Don't delete games; the API can't, and that stays in the admin area.
 - Don't change a cover, lend a game or record a play the user hasn't asked for.
 - Don't rename, merge or delete tags the user hasn't agreed to.
+- Don't add, rename or delete places, or move a game, unless the user asks.
 - Don't show, log or store the key anywhere but the env file.
