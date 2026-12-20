@@ -246,3 +246,4 @@ def test_little_of_a_level_rules_nothing_out():
     assert titles(result)[2:] == ["Some", "Dice fest"]  # 0 and 2 are as close to 1
     assert not any(s.disliked or s.strongly_disliked for s in result[:3])
     assert result[3].too_much == [(1, "luck")]
+    assert match(calm, game(luck=1)) == 1
