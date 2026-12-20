@@ -162,14 +162,14 @@ GAMES = [
     ("Splendor", (2, 4), (30, 30), 10, {"cards": 3, "planning": 4, "complexity": 2, "fast": 4}, []),
 ]
 
-# name, preferred minutes, liked features, "no thanks" features, preferred levels (D105)
+# name, preferred minutes, liked features, "no thanks" features, preferred levels 1 to 5 (D115)
 PROFILES = [
     (
         "Anna",
         120,
         {"cooperative"},
         set(),
-        {"planning": 5, "theme": 4, "complexity": 4, "luck": -1},
+        {"planning": 5, "theme": 4, "complexity": 4, "luck": 1},
     ),
     (
         "Ben",

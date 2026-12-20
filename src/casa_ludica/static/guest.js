@@ -17,7 +17,7 @@ const answers = () => {
     const value = Number(fieldset.querySelector("input[type=range]").value);
     // Only real answers: "don't care" is what a new profile starts with anyway, and saved into
     // a profile the app already has, the link changes nothing the guest didn't answer.
-    // -1 no thanks, 1 to 5 the level wanted (D105, D106)
+    // 1 to 5 the level wanted (D106, D115)
     if (value) data.l[fieldset.dataset.slug] = value;
   }
   const minutes = Number(form.elements.minutes.value);
@@ -44,7 +44,9 @@ const restore = (data) => {
   for (const fieldset of form.querySelectorAll("fieldset[data-slug]:not(.feature)")) {
     const value = data.l?.[fieldset.dataset.slug];
     const slider = fieldset.querySelector("input[type=range]");
-    slider.value = Number.isInteger(value) && value >= -1 && value <= 5 ? value : 0;
+    // Answers kept from before D115 may hold -1 ("no thanks"): it becomes 1, very little
+    const level = value === -1 ? 1 : value;
+    slider.value = Number.isInteger(level) && level >= 0 && level <= 5 ? level : 0;
   }
   form.elements.minutes.value = data.m ?? 0;
 };

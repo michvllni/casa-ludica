@@ -236,7 +236,8 @@ def test_features_and_levels_migration(tmp_path):
         )
     )
     connection.close()
-    assert levels == {"luck": 4, "complexity": -1}  # 0024: level 0 is no thanks
+    # 0024: level 0 is no thanks (-1); 0028 (D115): no thanks to a level becomes 1
+    assert levels == {"luck": 4, "complexity": 1}
     # 0024 (D105): like or no thanks
     assert [tuple(row) for row in preferences] == [
         ("cards", -1),
@@ -375,12 +376,17 @@ def test_features_become_three_choices_and_board_goes(tmp_path):
 
 
 def test_player_levels_become_whole_steps(tmp_path):
-    """0025 (D106): half levels round up, no thanks stays -1."""
+    """0025 (D106): half levels round up, no thanks stays -1 (until 0028, D115)."""
     before = tmp_path / "before"
     before.mkdir()
     for file in db.MIGRATIONS_DIR.glob("00*.sql"):
         if int(file.name[:4]) <= 24:
             (before / file.name).write_text(file.read_text())
+    upto = tmp_path / "upto"
+    upto.mkdir()
+    for file in db.MIGRATIONS_DIR.glob("00*.sql"):
+        if int(file.name[:4]) <= 25:
+            (upto / file.name).write_text(file.read_text())
     path = tmp_path / "casa.db"
     db.migrate(path, before)
     connection = db.connect(path)
@@ -392,12 +398,13 @@ def test_player_levels_become_whole_steps(tmp_path):
             [(-1, "luck"), (0.5, "planning"), (2.5, "complexity"), (4, "fast")],
         )
     connection.close()
-    db.migrate(path)
-    connection = db.connect(path)
-    rows = connection.execute(
+    query = (
         "SELECT slug, level, typeof(level) FROM level_preferences"
         " JOIN traits ON traits.id = trait_id ORDER BY slug"
-    ).fetchall()
+    )
+    db.migrate(path, upto)
+    connection = db.connect(path)
+    rows = connection.execute(query).fetchall()
     connection.close()
     assert [tuple(row) for row in rows] == [
         ("complexity", 3, "integer"),
@@ -405,3 +412,10 @@ def test_player_levels_become_whole_steps(tmp_path):
         ("luck", -1, "integer"),
         ("planning", 1, "integer"),
     ]
+    # 0028 (D115): levels have no "no thanks"; it becomes 1, very little
+    db.migrate(path)
+    connection = db.connect(path)
+    rows = connection.execute(query).fetchall()
+    connection.close()
+    assert ("luck", 1, "integer") in [tuple(row) for row in rows]
+    assert len(rows) == 4

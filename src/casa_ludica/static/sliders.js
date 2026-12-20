@@ -13,7 +13,9 @@ function update(rating) {
   const plus = more && slider.value === slider.max ? "+" : "";
   const text = value < 0 ? below : value === 0 ? zero : number.format(value) + plus + unit;
   rating.querySelector(".value").textContent = refused ? "–" : text;
-  if (below !== undefined) rating.toggleAttribute("data-unset", value <= 0);
+  if (below !== undefined || "unrated" in rating.dataset) {
+    rating.toggleAttribute("data-unset", value <= 0);
+  }
   slider.setAttribute("aria-valuetext", refused ? (checked ?? noThanks) : text);
 }
 
