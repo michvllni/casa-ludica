@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Request, Response
 
 from casa_ludica import loans
+from casa_ludica.ranking import NO_LENGTH_LIMIT
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
     SESSION_COOKIE,
@@ -24,7 +25,7 @@ from casa_ludica.web import (
 
 router = APIRouter()
 
-MAX_MINUTES = 180  # the slider's end, meaning this long or longer
+MAX_MINUTES = NO_LENGTH_LIMIT  # the slider's end, meaning this long or longer
 MINUTES = {str(value): value for value in range(15, MAX_MINUTES + 1, 15)}
 EMOJI_JOINER = re.compile(r"(?<=[^\w\s])\u200d(?=[^\w\s])")
 BLANK_LETTERS = re.compile("[\u115f\u1160\u3164\uffa0]")  # letters that show nothing

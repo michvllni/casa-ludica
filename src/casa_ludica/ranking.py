@@ -10,14 +10,14 @@ Traits come in two kinds:
 
 A player's match with a game (0 to 1):
 - Features: what the game has of the player's liked features, not what it lacks (D119): the
-  best one counts 0.8, the second 0.1 more and the third another 0.1, so liking many features
-  never lowers a game. This part counts twice.
+  best one counts 0.8, the second 0.1 more and the third another 0.1, scaled so that a game with
+  all of them (up to three) is full. Liking many features never lowers a game. Counts twice.
 - Levels: each preferred level counts once, fully when the game is at that level and nothing
   when it is 5 away. Levels the game wasn't rated for are skipped (D86). Little waiting only
   counts when the game has less than preferred (D118): nobody minds waiting even less.
 - A player without any of these matches every game by half.
 - Length: if the player has a longest liked length, it counts for a fifth of the match; shorter
-  games count fully (D117).
+  games count fully (D117). The slider's end (180+) means no limit.
 
 Like a refused feature, a game with 4 or more above anyone's preferred level moves below the line
 for the whole group (owner's decision D50), except for little waiting (D118).
@@ -47,6 +47,7 @@ average match.
 from dataclasses import dataclass, field
 
 LENGTH_SHARE = 0.2
+NO_LENGTH_LIMIT = 180  # the length slider's end, meaning this long or longer: no limit (D117)
 NO_THANKS_PENALTY = 0.75
 STRONG = 3  # from this strength on, a disliked trait moves the game behind all others
 COMPLEXITY = "complexity"
@@ -119,7 +120,9 @@ def _length_fit(longest: int, game: Game) -> float:
     Short games are often played several times in a row, so they never lose points.
     """
     typical = (game.min_minutes + game.max_minutes) / 2
-    return 1.0 if typical <= longest else longest / typical
+    if longest >= NO_LENGTH_LIMIT or typical <= longest:
+        return 1.0
+    return longest / typical
 
 
 def _level_gap(slug: str, preferred: float, strength: float) -> float:
@@ -132,7 +135,11 @@ def _level_gap(slug: str, preferred: float, strength: float) -> float:
 def _features_fit(likes: frozenset[str], game: Game) -> float:
     """What the game has of the liked features; what it lacks costs nothing (D119)."""
     strengths = sorted((game.strengths.get(slug, 0) / FEATURE for slug in likes), reverse=True)
-    return sum(step * strength for step, strength in zip(FEATURE_STEPS, strengths, strict=False))
+    steps = FEATURE_STEPS[: len(strengths)]
+    # Scaled so that someone with one or two likes can reach a full fit as well
+    return sum(step * strength for step, strength in zip(steps, strengths, strict=False)) / sum(
+        steps
+    )
 
 
 def match(player: Player, game: Game) -> float:

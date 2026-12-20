@@ -52,9 +52,10 @@ TEXTS: dict[str, tuple[str, str]] = {
     "levels_help": (
         "Wie viel davon soll ein Spiel haben? Ganz links „Mir egal“, dann 1 = sehr wenig bis"
         " 5 = sehr viel. Hat ein Spiel 4 oder mehr zu viel davon, rutscht es in den"
-        " Vorschlägen für alle unter den Strich.",
+        " Vorschlägen für alle unter den Strich. Bei wenig Wartezeit stört mehr davon nie.",
         "How much of this should a game have? Far left “Don't care”, then 1 = very little up"
-        " to 5 = a lot. A game with 4 or more too much moves below the line for everyone.",
+        " to 5 = a lot. A game with 4 or more too much moves below the line for everyone."
+        " For little waiting, more never hurts.",
     ),
     "preferences_help": (
         "Was magst du in einem Spiel? Bei „Nein danke“ rutschen solche Spiele"

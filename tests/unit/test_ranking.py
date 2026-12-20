@@ -28,16 +28,18 @@ def titles(suggestions):
 
 def test_every_liked_feature_counts_the_same():
     fan = player(dice=1, cards=1)  # likes both (D105)
-    assert match(fan, game(dice=5)) == pytest.approx(0.8)
-    assert match(fan, game(cards=5)) == pytest.approx(0.8)
-    assert match(fan, game(dice=5, cards=5)) == pytest.approx(0.9)
+    assert match(fan, game(dice=5)) == pytest.approx(0.8 / 0.9)
+    assert match(fan, game(cards=5)) == pytest.approx(0.8 / 0.9)
+    assert match(fan, game(dice=5, cards=5)) == pytest.approx(1)
     assert match(fan, game(luck=5)) == 0
 
 
 def test_liked_features_a_game_lacks_cost_nothing():
     """A like means "I enjoy this", not "I want all of these at once" (D119)."""
     one, many = player(dice=1), player(dice=1, cards=1, bluffing=1, dexterity=1, cooperative=1)
-    assert match(one, game(dice=5)) == match(many, game(dice=5)) == pytest.approx(0.8)
+    assert match(one, game(dice=5)) == pytest.approx(1)  # all they like
+    assert match(many, game(dice=5)) == pytest.approx(0.8)
+    assert match(many, game(dice=5, cards=5)) == pytest.approx(0.9)
     assert match(many, game(dice=5, cards=5, bluffing=5)) == pytest.approx(1)
     assert match(many, game(dice=5, cards=5, bluffing=5, dexterity=5)) == pytest.approx(1)
 
@@ -60,19 +62,23 @@ def test_player_without_opinions_matches_everything_by_half():
 
 def test_longest_length_counts_for_a_fifth():
     likes_short = player(minutes=30, dice=5)
-    features = 0.8 * 0.8  # one liked feature (D119)
-    assert match(likes_short, game(minutes=(30, 30), dice=5)) == pytest.approx(features + 0.2)
-    assert match(likes_short, game(minutes=(60, 60), dice=5)) == pytest.approx(features + 0.1)
-    assert match(likes_short, game(minutes=(300, 300), dice=5)) == pytest.approx(features + 0.02)
+    assert match(likes_short, game(minutes=(30, 30), dice=5)) == pytest.approx(1)
+    assert match(likes_short, game(minutes=(60, 60), dice=5)) == pytest.approx(0.9)
+    assert match(likes_short, game(minutes=(300, 300), dice=5)) == pytest.approx(0.8 + 0.02)
 
 
 def test_shorter_games_keep_the_full_length_share():
     """Short games are often played several rounds (D117)."""
     likes_long = player(minutes=120, dice=5)
-    features = 0.8 * 0.8  # one liked feature (D119)
     for minutes in [(10, 20), (30, 45), (120, 120)]:
-        assert match(likes_long, game(minutes=minutes, dice=5)) == pytest.approx(features + 0.2)
-    assert match(likes_long, game(minutes=(180, 300), dice=5)) == pytest.approx(features + 0.1)
+        assert match(likes_long, game(minutes=minutes, dice=5)) == pytest.approx(1)
+    assert match(likes_long, game(minutes=(180, 300), dice=5)) == pytest.approx(0.8 + 0.1)
+
+
+def test_the_slider_end_means_no_length_limit():
+    """180+ reads "this long or longer" (D117)."""
+    anything = player(minutes=180, dice=5)
+    assert match(anything, game(minutes=(240, 360), dice=5)) == pytest.approx(1)
 
 
 def test_group_ranking_prefers_what_most_like():
