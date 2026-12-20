@@ -23,7 +23,18 @@ def test_unknown_page_is_404(tmp_path):
     assert TestClient(create_app(tmp_path)).get("/nope").status_code == 404
 
 
-def test_footer_links_to_profile_lobbies_games_and_admin(device):
+def test_footer_links_home_profile_lobbies_games_and_admin(device):
     footer = device().get("/games").text.split("<footer")[1]
+    assert '<a href="/">Home</a>' in footer
     for href in ("/me", "/lobbies", "/games", "/admin"):
         assert f'href="{href}"' in footer
+
+
+def test_no_other_site_frames_the_pages_or_learns_their_addresses(device):
+    """D109: against tricking a click on "fill into mine" from inside a frame."""
+    for path in ("/", "/welcome", "/admin/login", "/healthz", "/static/welcome.js"):
+        headers = device().get(path).headers
+        assert headers["content-security-policy"] == "frame-ancestors 'none'"
+        assert headers["x-frame-options"] == "DENY"
+        assert headers["referrer-policy"] == "same-origin"
+        assert headers["x-content-type-options"] == "nosniff"

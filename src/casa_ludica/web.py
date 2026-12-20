@@ -21,6 +21,7 @@ LANGUAGE_COOKIE = "language"
 ADMIN_COOKIE = "admin"
 ADMIN_SESSION_DAYS = 7
 MAX_UPLOAD = 25 * 1024 * 1024
+MAX_FORM = 64 * 1024  # forms without a file, such as the guest answers
 COOKIE_MAX_AGE = 400 * 24 * 3600  # the longest browsers allow
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -78,16 +79,34 @@ def _database(request: Request) -> Iterator[sqlite3.Connection]:
 Database = Annotated[sqlite3.Connection, Depends(_database)]
 
 
-async def _form(request: Request) -> FormData:
+async def _read_form(request: Request, limit: int, files: int) -> FormData:
     length = request.headers.get("content-length", "")
     if not length.isdecimal():
         raise HTTPException(411)
-    if int(length) > MAX_UPLOAD:
-        raise HTTPException(413, "The upload is larger than 25 MB")
-    return await request.form(max_files=1)
+    if int(length) > limit:
+        raise HTTPException(413, "The request is too large")
+    return await request.form(max_files=files)
+
+
+async def _form(request: Request) -> FormData:
+    return await _read_form(request, MAX_UPLOAD, files=1)
+
+
+async def _small_form(request: Request) -> FormData:
+    return await _read_form(request, MAX_FORM, files=0)
 
 
 Form = Annotated[FormData, Depends(_form)]
+SmallForm = Annotated[FormData, Depends(_small_form)]
+
+
+def may_add_profile(request: Request, database: sqlite3.Connection, key: str) -> bool:
+    """New profiles per address are limited, so a script can't fill the list (D109). A name
+    that is taken doesn't count: that fails anyway, and the person just picks another one."""
+    if database.execute("SELECT 1 FROM profiles WHERE name_key = ?", (key,)).fetchone():
+        return True
+    address = request.client.host if request.client else ""
+    return request.app.state.profile_limiter.try_acquire(address)
 
 
 def _current_profile(request: Request, database: Database) -> sqlite3.Row | None:
