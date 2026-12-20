@@ -128,10 +128,13 @@ def test_levels_are_saved_and_can_be_cleared(app, device):
     page = phone.get("/me").text
     assert level(page, 1) == 0  # luck: don't care
     assert 'name="trait-1"' not in page  # levels are not features
-    phone.post("/me", data={"level-1": "-1", "level-13": "2"})
+    phone.post("/me", data={"level-1": "1", "level-13": "2"})
     page = phone.get("/me").text
-    assert (level(page, 1), level(page, 13)) == (-1, 2)
-    assert saved_levels(app) == {"luck": -1, "complexity": 2}  # no thanks is -1
+    assert (level(page, 1), level(page, 13)) == (1, 2)
+    assert saved_levels(app) == {"luck": 1, "complexity": 2}
+    phone.post("/me", data={"level-1": "-1"})  # no "no thanks" for levels (D115): ignored
+    assert saved_levels(app) == {"luck": 1, "complexity": 2}
+    assert 'min="0" max="5"' in phone.get("/me").text
     phone.post("/me", data={"level-1": "0", "level-13": "2"})
     page = phone.get("/me").text
     assert (level(page, 1), level(page, 13)) == (0, 2)

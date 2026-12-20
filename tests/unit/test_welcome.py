@@ -6,7 +6,7 @@ ANSWERS = {
     "v": 1,
     "n": "Anna",
     "f": {"dice": 1, "bluffing": -1, "cards": 1, "theme": 0, "unknown": 1},
-    "l": {"complexity": 3, "luck": None, "communication": -1},
+    "l": {"complexity": 3, "luck": None, "communication": -1},  # -1: an older link (D115)
     "m": 90,
 }
 
@@ -43,7 +43,7 @@ def test_answers_from_the_link_make_a_guest_profile(app, device):
     profile, features, levels = saved(app, "Anna")
     assert profile["is_guest"] == 1 and profile["preferred_minutes"] == 90
     assert features == {"dice": 1, "bluffing": -1, "cards": 1}
-    assert levels == {"complexity": 3, "communication": -1}
+    assert levels == {"complexity": 3, "communication": 1}  # very little
     # This device now uses the profile
     assert phone.get("/me").url.path == "/me"  # not sent to choose a profile
 
@@ -74,7 +74,7 @@ def test_answers_can_go_into_the_profile_already_used(app, device):
     assert profile["is_guest"] == 0
     assert features["dice"] == 1
     # Only what the link answers changes: luck and the length stay as Bo set them
-    assert levels == {"luck": 3, "complexity": 3, "communication": -1}
+    assert levels == {"luck": 3, "complexity": 3, "communication": 1}
     assert profile["preferred_minutes"] == 90
     # Without a profile on the device, "into" makes a new one
     other = device()
@@ -110,7 +110,7 @@ def test_only_whole_answers_count(app, device):
     device().post("/welcome", data={"answers": json.dumps(answers), "name": "Bo"})
     _, features, levels = saved(app, "Bo")
     assert features == {"dice": 1, "bluffing": -1}
-    assert levels == {"luck": -1, "communication": 5}
+    assert levels == {"luck": 1, "communication": 5}  # an older link's -1 is 1 (D115)
 
 
 def test_only_version_one_as_a_number(device):

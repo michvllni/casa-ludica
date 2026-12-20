@@ -232,20 +232,18 @@ def test_unrated_levels_are_never_too_much():
     assert result[0].too_much == [] and result[0].fits
 
 
-def test_a_refused_level_counts_like_a_refused_feature():
-    """No thanks to a level (-1, D105): the game should have none of it; from 2 on it gives a
-    note and a penalty for its amount, 3 or more puts it below the line; a little only lowers
-    the match."""
-    calm = Player(1, "Clara", frozenset(), levels={"luck": -1})
+def test_little_of_a_level_rules_nothing_out():
+    """Levels have no "no thanks" (D115): someone who wants little luck (1) ranks games by how
+    close they are; only a game 4 or more above that (luck 5) goes below the line."""
+    calm = Player(1, "Clara", frozenset(), levels={"luck": 1})
     games = [
-        game("Dice fest", players=(2, 6), luck=4),
+        game("Dice fest", players=(2, 6), luck=5),
+        game("Some", players=(2, 6), luck=3),
         game("A bit", players=(2, 6), luck=2),
-        game("A little", players=(2, 6), luck=1),
         game("Chess", players=(2, 6), luck=0),
     ]
     result = rank([calm, player(2)], games, Limits(2))
-    assert titles(result) == ["Chess", "A little", "A bit", "Dice fest"]
-    assert not result[1].disliked
-    assert result[2].disliked == [(1, "luck")] and not result[2].strongly_disliked
-    assert result[3].strongly_disliked and not result[3].too_much
-    assert match(calm, game(luck=0)) == 1
+    assert titles(result)[2:] == ["Some", "Dice fest"]  # 0 and 2 are as close to 1
+    assert not any(s.disliked or s.strongly_disliked for s in result[:3])
+    assert result[3].too_much == [(1, "luck")]
+    assert match(calm, game(luck=1)) == 1

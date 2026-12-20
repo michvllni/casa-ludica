@@ -251,7 +251,7 @@ def save_preferences(
 
 
 FEATURE_CHOICES = {"1": 1, "0": 0, "-1": -1}  # like, don't care, no thanks (D105)
-LEVELS = {"-1", "0", "1", "2", "3", "4", "5"}  # no thanks, don't care, the level wanted (D106)
+LEVELS = {"0", "1", "2", "3", "4", "5"}  # don't care, the level wanted (D106, D115)
 
 
 def apply_preferences(
@@ -288,7 +288,7 @@ def apply_preferences(
 def _save_level(
     database: sqlite3.Connection, profile_id: int, trait_id: int, field: Callable[[str], str]
 ) -> None:
-    # One slider in whole steps (D105, D106): -1 no thanks, 0 don't care, 1 to 5 the level wanted
+    # One slider in whole steps (D106, D115): 0 don't care, 1 to 5 the level wanted
     level = field(f"level-{trait_id}")
     if level not in LEVELS:
         return  # not part of this form

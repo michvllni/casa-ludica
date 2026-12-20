@@ -58,7 +58,8 @@ def answer_fields(database: sqlite3.Connection, data: dict[str, Any]) -> dict[st
             if type(value) is int and value in (1, -1):  # like or no thanks (D105)
                 fields[f"trait-{trait_id}"] = str(value)
         elif type(value := levels.get(slug)) is int and value != 0 and -1 <= value <= 5:
-            fields[f"level-{trait_id}"] = str(value)  # no thanks or 1 to 5 (D106)
+            # 1 to 5 (D106); an older link's -1 ("no thanks") becomes 1, very little (D115)
+            fields[f"level-{trait_id}"] = str(max(value, 1))
     # Only what the guest answered: saved into a profile, the rest of it stays as it is
     minutes = data.get("m")
     if isinstance(minutes, int) and not isinstance(minutes, bool) and str(minutes) in MINUTES:

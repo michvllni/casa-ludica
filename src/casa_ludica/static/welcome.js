@@ -34,9 +34,9 @@ const show = (data) => {
   for (const [slug, value] of Object.entries(data.l ?? {})) {
     const name = Object.hasOwn(texts.names.level, slug) && texts.names.level[slug];
     if (!name) continue;
-    // What the server saves: -1 (no thanks) or 1 to 5 (D106)
-    if (value === -1) add(name, texts.no_thanks);
-    else if (Number.isInteger(value) && value >= 1 && value <= 5) add(name, `${value} / 5`);
+    // What the server saves: 1 to 5 (D106); an older link's -1 ("no thanks") becomes 1 (D115)
+    const level = value === -1 ? 1 : value;
+    if (Number.isInteger(level) && level >= 1 && level <= 5) add(name, `${level} / 5`);
   }
   // Only what the server keeps: steps of 15 up to the slider's end
   const m = data.m;
