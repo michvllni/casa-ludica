@@ -86,16 +86,6 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     )
 
     @app.middleware("http")
-    async def security_headers(request: Request, call_next: Any) -> Response:
-        """No other site may show these pages in a frame or learn their addresses (D109)."""
-        response = await call_next(request)
-        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
-        response.headers.setdefault("X-Frame-Options", "DENY")
-        response.headers.setdefault("Referrer-Policy", "same-origin")
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        return response
-
-    @app.middleware("http")
     async def limit_api_bodies(request: Request, call_next: Any) -> Response:
         """FastAPI reads a JSON body before checking the key, so its size is checked first."""
         if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD"):
@@ -110,12 +100,23 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 return JSONResponse({"detail": "The request is too large"}, status_code=413)
         return await call_next(request)
 
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next: Any) -> Response:
+        """No other site may show these pages in a frame or learn their addresses (D109).
+        Added last, so it is the outermost and also covers the API's own refusals."""
+        response = await call_next(request)
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
     app.state.database = database
     app.state.covers = covers
     app.state.pin_limiter = RateLimiter()
     # Enough for a game night's guests behind one address; the browser tests raise it (D109)
     app.state.profile_limiter = RateLimiter(
-        attempts=int(os.environ.get("CASA_LUDICA_NEW_PROFILES", "20")), window=600
+        attempts=max(1, int(os.environ.get("CASA_LUDICA_NEW_PROFILES", "20"))), window=600
     )
     app.state.admin_limiter = RateLimiter()
     app.state.admin_total_limiter = RateLimiter(attempts=50)

@@ -100,8 +100,11 @@ Form = Annotated[FormData, Depends(_form)]
 SmallForm = Annotated[FormData, Depends(_small_form)]
 
 
-def may_add_profile(request: Request) -> bool:
-    """New profiles per address are limited, so a script can't fill the list (D109)."""
+def may_add_profile(request: Request, database: sqlite3.Connection, key: str) -> bool:
+    """New profiles per address are limited, so a script can't fill the list (D109). A name
+    that is taken doesn't count: that fails anyway, and the person just picks another one."""
+    if database.execute("SELECT 1 FROM profiles WHERE name_key = ?", (key,)).fetchone():
+        return True
     address = request.client.host if request.client else ""
     return request.app.state.profile_limiter.try_acquire(address)
 

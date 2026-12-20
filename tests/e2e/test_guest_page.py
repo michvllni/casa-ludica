@@ -116,7 +116,7 @@ def test_the_welcome_page_shows_only_answers_that_are_kept(page: Page):
     answers["m"] = 90
     fragment = base64.urlsafe_b64encode(json.dumps(answers).encode()).decode().rstrip("=")
     page.goto("/welcome#" + fragment)
-    page.reload()
+    page.reload()  # the page took the old answers out of the address, so only the hash changed
     expect(page.locator("[data-answers] li")).to_have_text(["Preferred game length: 90 min"])
 
 

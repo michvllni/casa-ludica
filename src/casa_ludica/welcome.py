@@ -121,7 +121,7 @@ def take_answers(
     name = clean_name(entered)
     if not name:
         return failed("error_name")
-    if not may_add_profile(request):
+    if not may_add_profile(request, database, name_key(name)):
         return failed("error_too_many_profiles")
     try:
         with database:

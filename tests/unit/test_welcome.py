@@ -128,8 +128,11 @@ def test_large_forms_are_refused_before_reading(device):
 
 def test_new_profiles_per_address_are_limited(app, device):
     """D109: a script can't fill the list of profiles, whichever way it makes them."""
+    from test_lobbies import open_lobby, person  # noqa: PLC0415
+
+    code = open_lobby(person(device, "Host"))  # the first of the 20
     answers = json.dumps(ANSWERS)
-    for n in range(20):
+    for n in range(19):
         response = device().post(
             "/welcome", data={"answers": answers, "name": f"Bot {n}"}, follow_redirects=False
         )
@@ -137,7 +140,10 @@ def test_new_profiles_per_address_are_limited(app, device):
     for path, data in (
         ("/welcome", {"answers": answers, "name": "Bot more"}),
         ("/profiles", {"name": "Bot more"}),
+        (f"/lobbies/{code}/guest", {"name": "Bot more"}),
     ):
         response = device().post(path, data=data)
         assert response.status_code == 422
         assert "Many profiles were just made from here" in response.text
+    # A taken name doesn't count: it says so, not that there were too many
+    assert "This name is already taken" in device().post("/profiles", data={"name": "Bot 3"}).text
