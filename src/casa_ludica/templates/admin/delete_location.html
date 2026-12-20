@@ -2,7 +2,7 @@
 {% block title %}{{ t('delete') }} – Casa Ludica{% endblock %}
 {% block content %}
 <h1>{{ t('delete_tag', name=location.name) }}</h1>
-<p>{{ t('location_delete_help', count=location.games) }}</p>
+<p>{{ t('location_delete_help_none') if location.games == 0 else t('location_delete_help_one') if location.games == 1 else t('location_delete_help', count=location.games) }}</p>
 <form class="actions" method="post" action="/admin/locations/{{ location.id }}/delete">
   <button class="danger">{{ t('delete') }}</button>
   <a href="/admin/locations">{{ t('cancel') }}</a>

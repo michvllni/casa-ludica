@@ -55,6 +55,12 @@ def place_game(database: Database, form: Form, game_id: RowId) -> Response:
     chosen = text(form, "location_id")
     if chosen == "":
         place(database, game_id, None)
-    elif chosen.isascii() and chosen.isdecimal() and 0 < int(chosen) < 2**63:
-        place(database, game_id, int(chosen))
+    elif not (
+        chosen.isascii()
+        and chosen.isdecimal()
+        and 0 < int(chosen) < 2**63
+        and place(database, game_id, int(chosen))
+    ):
+        # The place was deleted meanwhile (or the game: then the page sends on to the list)
+        return redirect(f"/games/{game_id}?location=gone")
     return redirect(f"/games/{game_id}")

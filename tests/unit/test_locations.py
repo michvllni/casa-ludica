@@ -37,7 +37,7 @@ def test_the_admin_keeps_a_list_of_places(admin, device):
 def test_a_game_gets_its_place_on_its_page(app, admin, device):
     add(admin, title="Catan")
     stranger = device()
-    assert "Kept at" not in stranger.get("/games/1").text
+    assert "Location: " not in stranger.get("/games/1").text
     assert 'href="/admin/locations"' in admin.get("/games/1").text  # no places yet
     admin.post("/admin/locations", data={"name": "Shelf"})
     admin.post("/admin/locations", data={"name": "Basement"})
@@ -46,31 +46,58 @@ def test_a_game_gets_its_place_on_its_page(app, admin, device):
     assert "Set location" not in stranger.get("/games/1").text
 
     admin.post("/admin/games/1/location", data={"location_id": "1"})
-    assert "Kept at: Shelf" in stranger.get("/games/1").text
+    assert "Location: Shelf" in stranger.get("/games/1").text
     assert '<option value="1" selected>Shelf</option>' in admin.get("/games/1").text
     # Editing the game in its form keeps the place
     admin.post("/admin/games/1", data={**FORM, "title": "Catan 2"})
     assert "Catan 2" in stranger.get("/games/1").text
-    assert "Kept at: Shelf" in stranger.get("/games/1").text
+    assert "Location: Shelf" in stranger.get("/games/1").text
 
     # Nonsense, unknown places and strangers change nothing
     for nonsense in ("x", "-1", "99", "1" * 30):
         admin.post("/admin/games/1/location", data={"location_id": nonsense})
     stranger.post("/admin/games/1/location", data={"location_id": "2"})
     stranger.post("/admin/games/1/location", data={"location_id": ""})
-    assert "Kept at: Shelf" in stranger.get("/games/1").text
+    assert "Location: Shelf" in stranger.get("/games/1").text
     admin.post("/admin/games/9/location", data={"location_id": "1"})  # no such game
+    gone = admin.post("/admin/games/1/location", data={"location_id": "99"})
+    assert "This location no longer exists." in gone.text
+    assert "no longer exists" not in admin.get("/games/1").text
+    assert "no longer exists" not in stranger.get("/games/1?location=gone").text
 
     # The admin removes the place; deleting a place takes it off its games
     admin.post("/admin/games/1/location", data={"location_id": "2"})
-    assert "Kept at: Basement" in stranger.get("/games/1").text
+    assert "Location: Basement" in stranger.get("/games/1").text
     confirm = admin.get("/admin/locations/2/delete").text
-    assert "The 1 games there will have no location afterwards." in confirm
+    assert "The game there will have no location afterwards." in confirm
     admin.post("/admin/locations/2/delete")
-    assert "Kept at" not in stranger.get("/games/1").text
+    assert "Location: " not in stranger.get("/games/1").text
     connection = db.connect(app.state.database)
     assert connection.execute("SELECT location_id FROM games").fetchone()[0] is None
     connection.close()
     admin.post("/admin/games/1/location", data={"location_id": "1"})
     admin.post("/admin/games/1/location", data={"location_id": ""})
-    assert "Kept at" not in stranger.get("/games/1").text
+    assert "Location: " not in stranger.get("/games/1").text
+
+
+def test_the_migration_keeps_existing_games(tmp_path):
+    """0027 on a collection that has games already: they keep everything and have no place."""
+    import shutil
+    from contextlib import closing
+
+    old = tmp_path / "old"
+    old.mkdir()
+    for migration in sorted(db.MIGRATIONS_DIR.glob("*.sql")):
+        if int(migration.name[:4]) <= 26:
+            shutil.copy(migration, old)
+    path = tmp_path / "casa-ludica.db"
+    assert db.migrate(path, old) == 26
+    with closing(db.connect(path)) as database, database:
+        database.execute(
+            "INSERT INTO games (title, min_players, max_players, min_minutes, max_minutes)"
+            " VALUES ('Catan', 3, 4, 60, 120)"
+        )
+    assert db.migrate(path) >= 27
+    with closing(db.connect(path)) as database:
+        row = database.execute("SELECT title, location_id FROM games").fetchone()
+    assert tuple(row) == ("Catan", None)

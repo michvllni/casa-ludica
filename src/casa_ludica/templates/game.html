@@ -67,6 +67,7 @@
 {# Where the game is kept (D114) #}
 {% if places %}
 <form method="post" action="/admin/games/{{ game.id }}/location" class="lending">
+  {% if location_gone %}<p class="field-error" role="alert">{{ t('error_location_gone') }}</p>{% endif %}
   <label>{{ t('location') }}
     <select name="location_id">
       <option value="">{{ t('no_location') }}</option>
@@ -76,6 +77,7 @@
   <button class="secondary">{{ t('set_location') }}</button>
 </form>
 {% else %}
+{% if location_gone %}<p class="field-error" role="alert">{{ t('error_location_gone') }}</p>{% endif %}
 <p class="hint"><a href="/admin/locations">{{ t('locations') }}</a></p>
 {% endif %}
 {% endif %}

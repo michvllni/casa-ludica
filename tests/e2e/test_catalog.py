@@ -396,13 +396,13 @@ def test_a_game_gets_a_location(page: Page, unique):
 
     page.get_by_label("Location").select_option(label=f"Shelf {unique}")
     page.get_by_role("button", name="Set location").click()
-    expect(page.get_by_text(f"Kept at: Shelf {unique}")).to_be_visible()
+    expect(page.get_by_text(f"Location: Shelf {unique}")).to_be_visible()
     expect(page.get_by_label("Location")).to_have_value(re.compile(r"\d+"))
     page.check_width()
     page.screenshot(path=f"test-results/location-{page.context.browser.browser_type.name}.png")
     page.get_by_label("Location").select_option(label="No location")
     page.get_by_role("button", name="Set location").click()
-    expect(page.get_by_text("Kept at:")).to_have_count(0)
+    expect(page.get_by_text("Location: ")).to_have_count(0)
 
 
 def test_sorting_and_tiles(page: Page, unique):

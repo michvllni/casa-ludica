@@ -86,7 +86,7 @@ class GameFields(BaseModel):
     tags: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(
         None, max_length=MAX_TAGS
     )
-    # The name of a place from /api/v1/locations; null: no place (D114)
+    # The name of a place from /api/v1/locations; null or "": no place (D114)
     location: str | None = Field(None, max_length=200)
 
 
@@ -537,8 +537,10 @@ def _save(
             raise HTTPException(422, "base_game_id can't be this game's base game")
         row["base_game_id"] = int(base) if base not in (None, "") else None
         if "location" in body.model_fields_set:
-            place = locations.by_name(database, body.location) if body.location else None
-            if body.location is not None and place is None:
+            # A blank name means no place, like null
+            wanted = (body.location or "").strip() or None
+            place = locations.by_name(database, wanted) if wanted else None
+            if wanted is not None and place is None:
                 raise HTTPException(422, "Unknown location; see /api/v1/locations")
             row["location_id"] = place["id"] if place else None
         game_id = games.save_game(

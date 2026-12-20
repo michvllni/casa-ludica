@@ -699,6 +699,9 @@ def test_places_through_the_api(api):
     api.patch(f"/api/v1/games/{game['id']}", json={"location": "Shelf"})
     cleared = api.patch(f"/api/v1/games/{game['id']}", json={"location": None})
     assert cleared.json()["location"] is None
+    api.patch(f"/api/v1/games/{game['id']}", json={"location": "Shelf"})
+    blank = api.patch(f"/api/v1/games/{game['id']}", json={"location": "  "})
+    assert blank.json()["location"] is None
 
 
 def test_places_need_the_key(device, key):
