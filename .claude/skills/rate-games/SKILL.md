@@ -44,7 +44,8 @@ Run these once and keep the answers in mind:
 - `API get /api/v1/levels` — the levels with their meaning. Rate exactly these slugs.
 - `API get /api/v1/features` — the features players like or refuse, and the tags that give a
   game each of them (`main_tag` is the general one).
-- `API get /api/v1/tags` — every tag in use, spelled as on BGG.
+- `API get /api/v1/tags` — every tag with its `id`, how many `games` have it and the
+  `features` it counts toward, spelled as on BGG.
 - `API games` — the collection with each game's current levels and tags, without the long
   descriptions (`API get /api/v1/games/<id>` has them for one game).
 
@@ -173,9 +174,56 @@ with the link `<CASA_LUDICA_URL><page>` for each game (the `page` field). You ma
 address; then name the game page path. A 422 names what the app refused; fix that value, don't
 retry blindly.
 
+## Features and their tags
+
+`API put /api/v1/features/<slug>/tags` with `{"tags": [...], "main_tag": "..."}` sets which tags
+give a game the feature (it replaces the list; names not known yet become new tags) and the main
+tag, set on a game when nothing more specific fits. Leaving `main_tag` out clears it, so always
+send the current one (from `API get /api/v1/features`) unless the user wants it changed. Propose
+the list and let the user agree first.
+
+## Lending and plays
+
+These come up when the user asks, not while rating:
+
+- `API get /api/v1/loans`: which games are away, with whom and since when. A game's own answer
+  says it too (`lent_to`).
+- Lend: `API post /api/v1/games/<id>/loan` with `{"name": "Bo"}`, the borrower's profile name.
+  Back: `API delete /api/v1/games/<id>/loan`. A lent game stays out of suggestions until it's back.
+- `API get "/api/v1/plays?game_id=<id>&limit=20"`: what was played when, by whom, and the
+  average stars. A game's answer has `plays` and `last_played`.
+- Record a play: `API post /api/v1/plays` with `{"game_id": 7, "players": ["Anna", "Bo"],
+  "played_on": "2026-12-20"}` (the date may be left out for today). Players need a profile.
+
+## Covers
+
+- `API cover <id> --save <new file>` writes the game's stored cover (own photos are JPEG; BGG's
+  can be PNG or WebP, so check the bytes before naming the file): its own photo, else BGG's
+  cover kept when the game was linked (`--source own` or `--source bgg` picks one). BGG isn't
+  asked, so this costs nothing against BGG's limits. Use it to look at a box's info panel.
+- `API cover <id> --upload <photo>` makes a photo the game's own cover (JPEG, PNG or WebP; it is
+  turned upright, scaled down and stored without metadata). Only with the user's agreement, for
+  example for a box photo they sent; `API delete /api/v1/games/<id>/cover` removes it again.
+
+## Clean up tags
+
+Tags no game has and no feature counts disappear by themselves. When the user asks to tidy the
+tags (misspellings, duplicates such as
+"dice game" next to "Dice Rolling"), list what you would change from `API get /api/v1/tags` and
+let the user agree first, as with ratings:
+
+- Rename: `API patch /api/v1/tags/<id>` with `{"name": "Dice Rolling"}`. The name of another
+  tag merges the two: games of both keep the other tag, and the answer says `"merged": true`.
+  Prefer BGG's spelling.
+- Delete: `API delete /api/v1/tags/<id>`. Its games lose the tag; the answer says how many.
+  A tag that a feature counts (its `features` is not empty) is refused with 409: features are
+  set up in Admin → Features.
+
 ## Don't
 
 - Don't send anything the user hasn't agreed to.
 - Don't change title, players, times or descriptions of an existing game unless the user asks.
-- Don't delete games or change covers; the API can't, and that stays in the admin area.
+- Don't delete games; the API can't, and that stays in the admin area.
+- Don't change a cover, lend a game or record a play the user hasn't asked for.
+- Don't rename, merge or delete tags the user hasn't agreed to.
 - Don't show, log or store the key anywhere but the env file.

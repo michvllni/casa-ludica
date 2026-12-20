@@ -694,8 +694,10 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "manage_tags": ("Tags verwalten", "Manage tags"),
     "tags_admin_help": (
-        "Umbenennen auf den Namen eines anderen Tags führt beide zusammen.",
-        "Renaming a tag to another tag's name merges the two.",
+        "Umbenennen auf den Namen eines anderen Tags führt beide zusammen. Tags, die kein Spiel"
+        " hat und keine Eigenschaft zählt, verschwinden von selbst.",
+        "Renaming a tag to another tag's name merges the two. Tags no game has and no feature"
+        " counts disappear by themselves.",
     ),
     "tag_name": ("Name von „{name}“", "Name of “{name}”"),
     "rename": ("Umbenennen", "Rename"),

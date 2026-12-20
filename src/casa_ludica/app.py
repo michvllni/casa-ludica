@@ -96,7 +96,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
                 return await call_next(request)
             if not length.isdecimal():
                 return JSONResponse({"detail": "Content-Length is needed"}, status_code=411)
-            if int(length) > api.MAX_BODY:
+            # A cover is a photo; everything else is small JSON
+            photo = request.method == "PUT" and request.url.path.endswith("/cover")
+            if int(length) > (api.MAX_COVER if photo else api.MAX_BODY):
                 return JSONResponse({"detail": "The request is too large"}, status_code=413)
         return await call_next(request)
 

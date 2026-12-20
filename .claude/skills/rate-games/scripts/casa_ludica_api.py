@@ -13,6 +13,11 @@ Usage:
     casa_ludica_api.py [--env FILE] post /api/v1/games < game.json
     casa_ludica_api.py [--env FILE] patch /api/v1/games/7 < change.json
     casa_ludica_api.py [--env FILE] tags 7 --add "Take That" --remove "Dice Rolling"
+    casa_ludica_api.py [--env FILE] patch /api/v1/tags/12 < rename.json
+    casa_ludica_api.py [--env FILE] delete /api/v1/tags/12
+    casa_ludica_api.py [--env FILE] put /api/v1/features/dice/tags < tags.json
+    casa_ludica_api.py [--env FILE] cover 7 --save cover.jpg [--source bgg]
+    casa_ludica_api.py [--env FILE] cover 7 --upload box.jpg
 
 The file is --env, else $CASA_LUDICA_ENV, else ~/.config/casa-ludica/api.env. Only the Python
 standard library is used, so it runs anywhere Python 3.10+ does.
@@ -132,17 +137,40 @@ def api_path(path: str) -> str:
     return route + (f"?{query}" if query else "")
 
 
-def call(url: str, key: str, method: str, path: str, body: object = None) -> object:
+PICTURE_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+
+
+def call(  # noqa: PLR0913
+    url: str,
+    key: str,
+    method: str,
+    path: str,
+    body: object = None,
+    *,
+    picture: tuple[bytes, str] | None = None,
+    raw: bool = False,
+) -> object:
+    """JSON in and out; or a picture's bytes and type in, or the answer's bytes out (raw)."""
     path = api_path(path)
     data = None if body is None else json.dumps(body).encode()
+    if picture:
+        data = picture[0]
     request = urllib.request.Request(url + path, data=data, method=method)  # noqa: S310
     request.add_header("Authorization", f"Bearer {key}")
-    request.add_header("Accept", "application/json")
+    request.add_header("Accept", "*/*" if raw else "application/json")
     if data is not None:
-        request.add_header("Content-Type", "application/json")
+        request.add_header("Content-Type", picture[1] if picture else "application/json")
     try:
         with _opener(url).open(request, timeout=TIMEOUT) as answer:
-            text = answer.read().decode()
+            content = answer.read()
+            if raw:
+                return content
+            text = content.decode()
     except urllib.error.HTTPError as error:
         detail = error.read().decode(errors="replace")[:2000]
         with contextlib.suppress(ValueError, AttributeError):
@@ -179,19 +207,60 @@ def read_body() -> object:
         raise Problem(f"Standard input isn't JSON: {error}") from None
 
 
+def cover_command(url: str, key: str, args: argparse.Namespace) -> object:
+    path = f"{PREFIX}games/{args.game_id}/cover"
+    if args.upload:
+        if args.source:
+            raise Problem("--source goes with --save; an upload is always the game's own photo")
+        file = Path(args.upload).expanduser()
+        kind = PICTURE_TYPES.get(file.suffix.lower())
+        if not kind:
+            raise Problem("The photo must be a .jpg, .jpeg, .png or .webp file")
+        try:
+            picture = file.read_bytes()
+        except OSError as error:
+            raise Problem(f"Can't read {file}: {error.strerror}") from None
+        return summary(call(url, key, "PUT", path, picture=(picture, kind)))
+    target = Path(args.save).expanduser()
+    if target.exists():
+        raise Problem(f"{target} exists already; name a new file")
+    query = f"?source={args.source}" if args.source else ""
+    picture = call(url, key, "GET", path + query, raw=True)
+    try:
+        with target.open("xb") as file:  # never overwrites a file
+            try:
+                file.write(picture)
+            except OSError:
+                target.unlink(missing_ok=True)  # no half picture left behind
+                raise
+    except FileExistsError:
+        raise Problem(f"{target} exists already; name a new file") from None
+    except OSError as error:
+        raise Problem(f"Can't write {target}: {error.strerror}") from None
+    return {"saved": str(target), "bytes": len(picture)}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--env", help=f"env file (default $CASA_LUDICA_ENV or {DEFAULT_ENV})")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="test the address and the key")
     commands.add_parser("games", help="the collection without descriptions")
-    for name in ("get", "post", "patch", "delete"):
+    for name in ("get", "post", "put", "patch", "delete"):
         command = commands.add_parser(name, help=f"{name.upper()} a path under {PREFIX}")
         command.add_argument("path")
     tags = commands.add_parser("tags", help="add or remove tags of a game, keeping the others")
     tags.add_argument("game_id", type=int)
     tags.add_argument("--add", action="append", default=[], metavar="TAG")
     tags.add_argument("--remove", action="append", default=[], metavar="TAG")
+    cover = commands.add_parser("cover", help="save a game's stored cover, or upload a photo")
+    cover.add_argument("game_id", type=int)
+    way = cover.add_mutually_exclusive_group(required=True)
+    way.add_argument(
+        "--save", metavar="FILE", help="write the cover to this new file (JPEG, PNG or WebP)"
+    )
+    way.add_argument("--upload", metavar="FILE", help="a JPEG, PNG or WebP photo of the box")
+    cover.add_argument("--source", choices=("own", "bgg"), help="with --save: which cover")
     args = parser.parse_args(argv)
 
     path = env_path(args.env)
@@ -210,6 +279,8 @@ def main(argv: list[str] | None = None) -> int:
             have = {name.casefold() for name in names}
             names += [name for name in args.add if name.casefold() not in have]
             result = call(url, key, "PATCH", game_path, {"tags": names})
+        elif args.command == "cover":
+            result = cover_command(url, key, args)
         elif args.command == "games":
             result = [summary(game) for game in call(url, key, "GET", PREFIX + "games")]
         elif args.command in ("get", "delete"):

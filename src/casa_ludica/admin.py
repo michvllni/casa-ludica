@@ -602,6 +602,7 @@ def delete_game(request: Request, database: Database, game_id: RowId) -> Respons
             deleted = database.execute(
                 "DELETE FROM games WHERE id = ? RETURNING cover", (game_id,)
             ).fetchone()
+            games.drop_unused_tags(database)
             lobbies.games_deleted(database, affected)
     except sqlite3.IntegrityError:  # it has expansions; the page explains it
         return redirect(f"/admin/games/{game_id}/delete")
