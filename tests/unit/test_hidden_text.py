@@ -19,6 +19,11 @@ def test_hidden_runs_go_and_emoji_keep_their_look():
     for hidden in ("\u200b", "\u2060", "\ufeff", "\u202e", "\u2066", "\U000e0041", "\U000e0100"):
         assert strip_hidden(f"a{hidden}b") == "ab"
     assert strip_hidden("Mörder & Co. – Spiel") == "Mörder & Co. – Spiel"
+    for emoji in ("\u2194\ufe0f", "\u203c\ufe0f", "\u00a9\ufe0f", "#\ufe0f\u20e3", "\u2764\ufe0e"):
+        assert strip_hidden(f"x {emoji} y") == f"x {emoji} y"  # arrows, marks, keycaps
+    england = "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f"
+    assert strip_hidden(f"Tea {england}") == f"Tea {england}"
+    assert strip_hidden("a\U000e0067\U000e007fb") == "ab"  # tags without the flag go
     assert strip_hidden(None) is None
 
 
@@ -36,7 +41,17 @@ def test_the_migration_cleans_the_collection(tmp_path):
             " description_de, description_en) VALUES (?, 2, 4, 20, 30, ?, ?)",
             (f"Azul{RUN}", f"Fliesen{RUN} legen.\n\nSchön{RUN}.", "Lay tiles \u2764\ufe0f"),
         )
+        database.execute(
+            "INSERT INTO games (title, min_players, max_players, min_minutes, max_minutes,"
+            " description_de, description_en) VALUES (?, 2, 4, 20, 30, '', '')",
+            (f"Plain{RUN}",),
+        )
     assert db.migrate(path) >= 29
     with closing(db.connect(path)) as database:
-        row = database.execute("SELECT title, description_de, description_en FROM games").fetchone()
-    assert tuple(row) == ("Azul", "Fliesen legen.\n\nSchön.", "Lay tiles \u2764\ufe0f")
+        rows = database.execute(
+            "SELECT title, description_de, description_en FROM games ORDER BY id"
+        ).fetchall()
+    assert [tuple(row) for row in rows] == [
+        ("Azul", "Fliesen legen.\n\nSchön.", "Lay tiles \u2764\ufe0f"),
+        ("Plain", "", ""),
+    ]

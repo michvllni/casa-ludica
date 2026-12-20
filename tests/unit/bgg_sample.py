@@ -37,9 +37,10 @@ def numplayers(count, best, recommended, not_recommended):
     )
 
 
-# BGG escapes its descriptions twice: "&amp;quot;" in the XML for a quotation mark
+# BGG escapes its descriptions twice: "&amp;quot;" in the XML for a quotation mark. The hidden
+# run after "Build" is dropped when it is read (D116)
 DESCRIPTION = (
-    "Build a castle together.&#10;&#10;"
+    "Build\ufe0d\ufe02\ufe0f a castle together.&#10;&#10;"
     "Players take turns &amp;amp; &amp;quot;stack&amp;quot; walls."
 )
 
