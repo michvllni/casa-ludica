@@ -64,10 +64,10 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "no_thanks": ("Nein danke", "No thanks"),
     "dont_care": ("Mir egal", "Don't care"),
-    "length": ("Bevorzugte Spieldauer", "Preferred game length"),
+    "length": ("Spiele bis etwa", "Games up to about"),
     "length_hint": (
-        "So lange sollte ein Spiel ungefähr dauern.",
-        "Roughly how long a game should take.",
+        "Kürzere Spiele zählen voll, längere immer weniger, je länger sie dauern.",
+        "Shorter games count fully, longer ones less the longer they take.",
     ),
     "length_any": ("Egal", "Any"),
     "minutes": ("Min.", "min"),

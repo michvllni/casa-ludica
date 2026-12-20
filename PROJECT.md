@@ -52,7 +52,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 
 - [x] Create and pick a profile, remembered on the device
 - [x] Optional PIN, stored hashed
-- [x] Preferences: features 0 to 5 or "no thanks", levels as a preferred amount or "don't care", plus preferred game
+- [x] Preferences: features 0 to 5 or "no thanks", levels as a preferred amount or "don't care", plus the longest liked game
   length
 - [x] Admin login with a shared password; admin can remove PINs and delete profiles
 - [x] Login rate limit for PINs
@@ -196,7 +196,7 @@ the server to its home address leads nowhere.
 
 | Table | Holds |
 |---|---|
-| `profiles` | name, optional PIN hash, guest flag (phase 2), preferred game length in minutes |
+| `profiles` | name, optional PIN hash, guest flag (phase 2), longest liked game length in minutes (column `preferred_minutes`) |
 | `sessions` | devices using a profile, as a hash of their cookie |
 | `traits` | editable trait list with German and English names and short explanations |
 | `preferences` | profile, trait, score 0-5 in steps of 0.5, "no thanks" flag |
@@ -215,7 +215,7 @@ the server to its home address leads nowhere.
 Luck, planning, dice, cards, board (dropped in D105), bluffing, cooperative, direct conflict, negotiation, word/quiz, dexterity,
 theme/story, complexity, fast (little waiting between turns).
 
-Game length is a separate preference, not a trait.
+Game length is a separate preference, not a trait: the longest a player likes a game to take (D117).
 
 ### Ranking
 
@@ -231,12 +231,14 @@ Weights, as built in `ranking.py`:
 
 - Features (D48): a game has a feature when it has any of the feature's tags; it then counts as 5. Levels (D49):
   0 to 5 on the game.
-- Feature part: the sum of the player's scores times the game's strengths, divided by 5 times the sum of their
-  scores. It counts twice.
-- Level part: each preferred level counts once, 1 when the game is at that level, 0 when it is 5 away.
+- Feature part (D119): only what the game has of the player's liked features counts, not what it lacks. The best
+  one gives 0.8, the second 0.1 more and the third another 0.1 (strength / 5 each). It counts twice.
+- Level part: each preferred level counts once, 1 when the game is at that level, 0 when it is 5 away. For little
+  waiting (fast) only less than preferred costs (D118).
 - Without any scores or levels, the match is 0.5.
-- A preferred length counts for 20% of the match: full at the preferred length, less the further away.
-- A game with a "no thanks" feature, or 4 or more above anyone's preferred level (D50), comes after every other
+- A longest length counts for 20% of the match: full up to that length, then the liked length divided by the
+  game's typical length (D117). Shorter games never lose points.
+- A game with a "no thanks" feature, or 4 or more above anyone's preferred level (D50; not for little waiting, D118), comes after every other
   game, however much the others like it. It stays on the list, below a line.
 - Each such feature or level costs the group 0.75, so games below the line are ordered too. Each counts once, however
   many players are unhappy with it; different ones add up.
@@ -413,6 +415,9 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D114 | 2026-12-20 | Games have a location: the admin keeps a list of places (Admin → Standorte/Locations: add, rename, delete; names unique whatever the case, 1 to 40 visible characters) and picks a game's place on the game page, where everyone sees it ("Standort: …"); a place deleted meanwhile is reported. Deleting a place only takes it off its games. The API lists, adds, renames and deletes places (`/api/v1/locations`), and a game's `location` is its place's name, set with the game's PATCH or POST (null or blank: none; an unknown name is refused, so a typo doesn't make a new place). Migration 0027 | The collection is spread over several shelves and boxes | Michael |
 | D115 | 2026-12-20 | Levels have no "no thanks" any more: the slider runs from "don't care" (0) to 5; features keep their three buttons. Migration 0028 turns a saved level "no thanks" into 1 (very little), and /welcome and the guest page read an older link's -1 as 1 too. A level then only counts in the match, plus the existing rule that a game 4 or more above someone's level moves below the line. Supersedes the level part of D105/D106 | "Complexity: no thanks" ruled out almost every game, since nearly every game has some complexity; it read as "as little as possible" but acted as a veto | Michael |
 | D116 | 2026-12-20 | Titles and descriptions lose invisible characters: runs of variation selectors (BGDB's texts had one after the first word of each paragraph), zero-width spaces, word joiners, byte order marks, tag characters and bidirectional controls. A single variation selector after an emoji or symbol stays (❤️, 1️⃣), and so does the zero-width joiner of emoji like families. Cleaned whenever a game is saved (form, API, BGDB import), in the import's form, and in BGG's description; migration 0029 cleans the collection with the same function, which the migration runner gives to SQLite | 85 of 97 descriptions carried hidden runs, invisible on the page but copied along with the text | Michael |
+| D117 | 2026-12-20 | The game length preference is an upper limit, "Spiele bis etwa"/"Games up to about": a game up to that length gets the full 20%, a longer one the liked length divided by its typical length (60 minutes liked, 120 minutes game: half). Before, shorter games lost as much as longer ones, though short games are often played several rounds. Saved values keep their number and now mean the limit; the evening's maximum length still rules games out. | Short games get replayed; only "too long" is a personal taste, the evening's time is the lobby's limit | No migration: the stored minutes keep their meaning as the new limit |
+| D118 | 2026-12-20 | Little waiting (fast) is one-sided: a game with more than the player's level counts fully, less costs as before, and more never moves a game below the line. Before, someone with fast at 1 pushed every game where everyone plays at once below the line for the whole group. | Nobody minds waiting less than they would accept | Other levels stay two-sided: too simple or too much talking can be as wrong as too much |
+| D119 | 2026-12-20 | The feature part counts what a game has of a player's liked features, not what it lacks: the best gives 0.8, the second 0.1 more, the third another 0.1. Before it was the share of all liked features, so a game with only liked features lost points for the ones it didn't have, and liking more features lowered every game and the player's say in the group. | A like means "I enjoy this", not "I want all of these at once" | Only the best feature counting (no bonus for more); share of liked features (the old rule) |
 
 ## Open questions
 
@@ -483,6 +488,7 @@ Newest first.
 - 2026-12-20: Games have a location, kept in Admin → Locations and chosen on the game page or through the API (D114). Version 0.16.0.
 - 2026-12-20: Levels lose "no thanks": the slider starts at "don't care", and a saved "no thanks" becomes 1 (D115). Version 0.17.0.
 - 2026-12-20: Invisible characters leave titles and descriptions on every save and in the collection (D116). Version 0.18.0.
+- 2026-12-20: The game length preference is an upper limit: shorter games no longer lose points (D117); more than the preferred little waiting never costs (D118); a game's liked features count without a cost for the ones it lacks (D119). Version 0.19.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

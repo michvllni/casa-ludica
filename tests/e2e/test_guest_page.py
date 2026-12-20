@@ -117,7 +117,7 @@ def test_the_welcome_page_shows_only_answers_that_are_kept(page: Page):
     fragment = base64.urlsafe_b64encode(json.dumps(answers).encode()).decode().rstrip("=")
     page.goto("/welcome#" + fragment)
     page.reload()  # the page took the old answers out of the address, so only the hash changed
-    expect(page.locator("[data-answers] li")).to_have_text(["Preferred game length: 90 min"])
+    expect(page.locator("[data-answers] li")).to_have_text(["Games up to about: 90 min"])
 
 
 def test_without_storage_the_page_says_to_keep_the_link(page: Page, guest_page):

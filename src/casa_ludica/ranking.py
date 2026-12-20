@@ -9,14 +9,19 @@ Traits come in two kinds:
   out nearly every game for someone who wanted, say, little complexity; 1 says that instead.
 
 A player's match with a game (0 to 1):
-- Features: the share of the player's liked features the game has; this part counts twice.
+- Features: what the game has of the player's liked features, not what it lacks (D119): the
+  best one counts 0.8, the second 0.1 more and the third another 0.1, so liking many features
+  never lowers a game. This part counts twice.
 - Levels: each preferred level counts once, fully when the game is at that level and nothing
-  when it is 5 away. Levels the game wasn't rated for are skipped (D86).
+  when it is 5 away. Levels the game wasn't rated for are skipped (D86). Little waiting only
+  counts when the game has less than preferred (D118): nobody minds waiting even less.
 - A player without any of these matches every game by half.
-- Length: if the player has a preferred length, it counts for a fifth of the match.
+- Length: if the player has a longest liked length, it counts for a fifth of the match; shorter
+  games count fully (D117).
 
 Like a refused feature, a game with 4 or more above anyone's preferred level moves below the line
-for the whole group (owner's decision D50). Too little only lowers that player's own match.
+for the whole group (owner's decision D50), except for little waiting (D118).
+Too little only lowers that player's own match.
 
 "No thanks" (the owner's rule: such games move down for the whole group):
 - A game that is clearly built around a disliked trait (strength 3 or more) comes after every
@@ -48,6 +53,8 @@ COMPLEXITY = "complexity"
 
 
 FEATURES_WEIGHT = 2
+FEATURE_STEPS = (0.8, 0.1, 0.1)  # the best liked feature a game has, the second, the third (D119)
+MORE_IS_FINE = frozenset({"fast"})  # levels where more than preferred never costs (D118)
 FEATURE = 5.0  # strength of a feature a game has (through one of its tags)
 LEVEL_GAP = 4  # this much more than someone's preferred level moves a game below the line
 RATING_SHARE = 0.3  # how much a player's own rating of a game counts in their match
@@ -106,23 +113,37 @@ class Suggestion:
     best_count: bool = False  # BGG's community voted it best for this many players
 
 
-def _length_fit(preferred: int, game: Game) -> float:
-    """1 for the preferred length, falling off the further the game is from it."""
+def _length_fit(longest: int, game: Game) -> float:
+    """1 up to the player's longest liked length, falling off the longer the game takes (D117).
+
+    Short games are often played several times in a row, so they never lose points.
+    """
     typical = (game.min_minutes + game.max_minutes) / 2
-    return max(0.0, 1 - abs(typical - preferred) / max(typical, preferred))
+    return 1.0 if typical <= longest else longest / typical
+
+
+def _level_gap(slug: str, preferred: float, strength: float) -> float:
+    """How far the game is from the preferred level; more of a MORE_IS_FINE level is no gap."""
+    if slug in MORE_IS_FINE:
+        return max(0.0, preferred - strength)
+    return abs(strength - preferred)
+
+
+def _features_fit(likes: frozenset[str], game: Game) -> float:
+    """What the game has of the liked features; what it lacks costs nothing (D119)."""
+    strengths = sorted((game.strengths.get(slug, 0) / FEATURE for slug in likes), reverse=True)
+    return sum(step * strength for step, strength in zip(FEATURE_STEPS, strengths, strict=False))
 
 
 def match(player: Player, game: Game) -> float:
-    total = len(player.likes)
     # A level the game wasn't rated for says nothing either way (D86)
     parts = [
-        (1 - abs(game.strengths[slug] - level) / 5, 1)
+        (1 - _level_gap(slug, level, game.strengths[slug]) / 5, 1)
         for slug, level in player.levels.items()
         if slug in game.strengths
     ]
-    if total:
-        features = sum(game.strengths.get(slug, 0) for slug in player.likes)
-        parts.append((features / (5 * total), FEATURES_WEIGHT))
+    if player.likes:
+        parts.append((_features_fit(player.likes, game), FEATURES_WEIGHT))
     traits = (
         sum(value * weight for value, weight in parts) / sum(weight for _, weight in parts)
         if parts
@@ -188,7 +209,7 @@ def rank(
             (player.id, slug)
             for player in players
             for slug, level in sorted(player.levels.items())
-            if game.strengths.get(slug, 0) - level >= LEVEL_GAP
+            if slug not in MORE_IS_FINE and game.strengths.get(slug, 0) - level >= LEVEL_GAP
         ]
         strong = bool(too_much) or any(s >= STRONG for s in disliked_traits.values())
         # Each refused feature and each level that is far too much counts once
