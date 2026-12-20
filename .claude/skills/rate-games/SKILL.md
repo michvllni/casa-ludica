@@ -207,7 +207,8 @@ These come up when the user asks, not while rating:
 
 ## Clean up tags
 
-When the user asks to tidy the tags (unused ones, misspellings, duplicates such as
+Tags no game has and no feature counts disappear by themselves. When the user asks to tidy the
+tags (misspellings, duplicates such as
 "dice game" next to "Dice Rolling"), list what you would change from `API get /api/v1/tags` and
 let the user agree first, as with ratings:
 

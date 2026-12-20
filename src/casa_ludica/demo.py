@@ -232,6 +232,11 @@ def add_game(  # noqa: PLR0913
         "INSERT INTO game_tags (game_id, tag_id) VALUES (?, ?)",
         [(game_id, features[s]) for s, value in strengths.items() if s in features and value >= 3],
     )
+    # Tags nobody uses are removed (D113), so the demo makes the ones it needs
+    db.executemany(
+        "INSERT INTO tags (name, kind) VALUES (?, 'mechanic') ON CONFLICT (name) DO NOTHING",
+        [(name,) for name in EXTRA_TAGS.get(title, [])],
+    )
     db.executemany(
         "INSERT OR IGNORE INTO game_tags (game_id, tag_id) SELECT ?, id FROM tags WHERE name = ?",
         [(game_id, name) for name in EXTRA_TAGS.get(title, [])],

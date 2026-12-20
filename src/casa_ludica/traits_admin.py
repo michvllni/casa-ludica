@@ -243,6 +243,7 @@ def delete_trait(database: Database, trait_id: RowId) -> Response:
         with database:
             # Preferences, strengths and tag links go with it (ON DELETE CASCADE)
             database.execute("DELETE FROM traits WHERE id = ?", (trait_id,))
+            games.drop_unused_tags(database)
     return redirect("/admin/traits")
 
 
@@ -290,6 +291,7 @@ def set_feature_tags(
             "UPDATE feature_tags SET is_primary = (tag_id IS ?) WHERE trait_id = ?",
             (main, trait_id),
         )
+    games.drop_unused_tags(database)
 
 
 def rename_or_merge(database: sqlite3.Connection, tag_id: int, name: str) -> int | None:

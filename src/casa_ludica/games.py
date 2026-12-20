@@ -78,6 +78,18 @@ def strengths(database: sqlite3.Connection, game_id: int) -> dict[int, float]:
     return dict(tuple(row) for row in rows)
 
 
+UNUSED_TAGS = (
+    "DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM game_tags)"
+    " AND id NOT IN (SELECT tag_id FROM feature_tags)"
+)
+
+
+def drop_unused_tags(database: sqlite3.Connection) -> None:
+    """Tags no game has and no feature counts go (D113): an import or an edit that left them
+    behind would otherwise fill the tag lists. The caller commits."""
+    database.execute(UNUSED_TAGS)
+
+
 def save_game(
     database: sqlite3.Connection,
     game_id: int | None,
@@ -120,6 +132,7 @@ def save_game(
         "INSERT OR IGNORE INTO game_tags (game_id, tag_id) SELECT ?, id FROM tags WHERE name = ?",
         [(game_id, name) for name in new_tags],
     )
+    drop_unused_tags(database)  # after the new ones are on, so only the dropped ones go
     return game_id
 
 

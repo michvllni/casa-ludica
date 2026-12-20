@@ -428,7 +428,7 @@ def test_a_feature_gets_its_tags_and_main_tag(api):
     # Without a main tag; a tag left out no longer counts
     dice = api.put("/api/v1/features/dice/tags", json={"tags": ["Dice Rolling"]}).json()
     assert dice["tags"] == ["Dice Rolling"] and dice["main_tag"] is None
-    assert tag_ids(api)["Brand New Dice"]["features"] == []
+    assert "Brand New Dice" not in tag_ids(api)  # no game, no feature: gone (D113)
     refused = (
         ("dice", {"tags": ["A"], "main_tag": "B"}),
         ("dice", {"tags": ["bell\a"]}),
@@ -591,3 +591,49 @@ def test_covers_need_the_key(device, api):
     assert put.status_code == 401
     assert stranger.get("/api/v1/loans").status_code == 401
     assert stranger.get("/api/v1/plays").status_code == 401
+
+
+def test_unused_tags_disappear_by_themselves(app, api):
+    """D113: a tag no game has and no feature counts is removed; a feature's tag stays."""
+    game = api.post("/api/v1/games", json={**GAME, "tags": ["Short Lived", "Dice Rolling"]}).json()
+    other = api.post("/api/v1/games", json={**GAME, "title": "Other", "tags": ["Shared"]}).json()
+    api.patch(f"/api/v1/games/{game['id']}", json={"tags": ["Dice Rolling", "Shared"]})
+    tags = tag_ids(api)
+    assert "Short Lived" not in tags
+    assert tags["Shared"]["games"] == 2
+    assert tags["Thematic"]["games"] == 0  # a feature counts it
+    api.patch(f"/api/v1/games/{other['id']}", json={"tags": []})
+    api.patch(f"/api/v1/games/{game['id']}", json={"tags": []})
+    tags = tag_ids(api)
+    assert "Shared" not in tags and "Dice Rolling" in tags  # dice counts it
+    assert all(tag["games"] or tag["features"] for tag in tags.values())
+
+
+def test_deleting_a_game_or_feature_takes_its_lone_tags(app, admin, api):
+    from contextlib import closing
+
+    game = api.post("/api/v1/games", json={**GAME, "tags": ["Only Here"]}).json()
+    admin.post(f"/admin/games/{game['id']}/delete")
+    assert "Only Here" not in tag_ids(api)
+    api.put("/api/v1/features/dice/tags", json={"tags": ["Dice Rolling", "Feature Only"]})
+    assert "Feature Only" in tag_ids(api)
+    with closing(db.connect(app.state.database)) as database:
+        dice = database.execute("SELECT id FROM traits WHERE slug = 'dice'").fetchone()[0]
+    admin.post(f"/admin/traits/{dice}/delete")
+    assert "Feature Only" not in tag_ids(api)
+
+
+def test_the_migration_clears_tags_left_behind(tmp_path):
+    from contextlib import closing
+
+    from casa_ludica.app import create_app
+
+    create_app(tmp_path)
+    path = tmp_path / "casa-ludica.db"
+    with closing(db.connect(path)) as database, database:
+        database.execute("INSERT INTO tags (name, kind) VALUES ('Left Behind', 'category')")
+        database.execute("PRAGMA user_version = 25")
+    create_app(tmp_path)  # migrates again from 25
+    with closing(db.connect(path)) as database:
+        names = {row[0] for row in database.execute("SELECT name FROM tags")}
+    assert "Left Behind" not in names and "Thematic" in names
