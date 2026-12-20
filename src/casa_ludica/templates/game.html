@@ -7,6 +7,7 @@
 <h1>{{ game.title }}</h1>
 {% if base %}<p><a href="/games/{{ base.id }}">{{ t('expansion_for', title=base.title) }}</a></p>{% endif %}
 <p class="facts">{{ facts(game, t) }}</p>
+{% if location %}<p class="location">{{ t('location_is', name=location.name) }}</p>{% endif %}
 {% if loan %}<p class="lent">{{ t('lent_to_since', name=loan.name, date=loan.lent_on|day) }}</p>{% endif %}
 {% set from_bgg = bgg_link.game if bgg_link else None %}
 {% if from_bgg %}
@@ -62,6 +63,20 @@
   <button class="secondary">{{ t('lend') }}</button>
   <p class="hint">{{ t('lent_not_suggested') }}</p>
 </form>
+{% endif %}
+{# Where the game is kept (D114) #}
+{% if places %}
+<form method="post" action="/admin/games/{{ game.id }}/location" class="lending">
+  <label>{{ t('location') }}
+    <select name="location_id">
+      <option value="">{{ t('no_location') }}</option>
+      {% for place in places %}<option value="{{ place.id }}"{% if place.id == game.location_id %} selected{% endif %}>{{ place.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="secondary">{{ t('set_location') }}</button>
+</form>
+{% else %}
+<p class="hint"><a href="/admin/locations">{{ t('locations') }}</a></p>
 {% endif %}
 {% endif %}
 <div class="actions">

@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Request, Response
 from starlette.datastructures import QueryParams
 
-from casa_ludica import bgg_data, history, loans, ranking
+from casa_ludica import bgg_data, history, loans, locations, ranking
 from casa_ludica.web import Database, IsAdmin, query_number, redirect, render, set_cookie
 
 router = APIRouter()
@@ -386,6 +386,8 @@ def show_game(
         stats=history.game_stats(database, game_id),
         lent=(away := loans.lent_games(database)),
         loan=away.get(game_id),
+        location=locations.find(database, game["location_id"]) if game["location_id"] else None,
+        places=locations.all_locations(database) if is_admin else [],
         borrowers=database.execute("SELECT id, name FROM profiles ORDER BY name_key").fetchall()
         if is_admin
         else [],

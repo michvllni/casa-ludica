@@ -28,6 +28,7 @@ from casa_ludica import (
     history,
     i18n,
     lobbies,
+    locations_admin,
     matches,
     profiles,
     suggest,
@@ -159,6 +160,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.include_router(bgg_admin.router)
     app.include_router(admin.router)
     app.include_router(traits_admin.router)
+    app.include_router(locations_admin.router)
 
     @app.get("/language")
     @app.get("/leave")

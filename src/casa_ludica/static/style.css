@@ -438,6 +438,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 /* Lending (D102) */
 .lent { color: var(--accent); font-weight: 600; }
+.location { font-weight: 600; }
 .lending { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 1rem; margin: 1.5rem 0; }
 .lending label { margin: 0; }
 .lending .hint { flex-basis: 100%; margin: 0; }
