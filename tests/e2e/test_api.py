@@ -4,6 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from PIL import Image
 from playwright.sync_api import Page, expect
 from test_catalog import log_in
 
@@ -106,6 +107,25 @@ def test_the_rate_games_skill_script_feeds_a_game(page: Page, base_url, unique, 
         run("tags", str(game["id"]), "--add", "Take That", "--remove", "card game").stdout
     )
     assert tagged["tags"] == ["Dice Rolling", "Take That"]
+
+    # A box photo up, the stored cover back down (D112)
+    box = tmp_path / "box.png"
+    Image.new("RGB", (400, 300), "teal").save(box)
+    uploaded = run("cover", str(game["id"]), "--upload", str(box))
+    assert uploaded.returncode == 0, uploaded.stderr
+    assert json.loads(uploaded.stdout)["id"] == game["id"]
+    saved = tmp_path / "cover.jpg"
+    assert run("cover", str(game["id"]), "--save", str(saved)).returncode == 0
+    with Image.open(saved) as cover:
+        assert cover.format == "JPEG" and cover.size == (400, 300)
+    again = run("cover", str(game["id"]), "--save", str(saved))
+    assert again.returncode == 1 and "exists already" in again.stderr
+    assert (
+        "404"
+        in run(
+            "cover", str(game["id"]), "--save", str(tmp_path / "b.jpg"), "--source", "bgg"
+        ).stderr
+    )
 
     refused = run("patch", f"/api/v1/games/{game['id']}", body={"levels": {"luck": 7}})
     assert refused.returncode == 1 and "422" in refused.stderr

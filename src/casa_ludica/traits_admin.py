@@ -1,5 +1,6 @@
 """Admin: edit the trait list (features and levels) and clean up tags."""
 
+import json
 import re
 import sqlite3
 import unicodedata
@@ -180,11 +181,7 @@ def _save(
                 for name in new_tags
                 for row in database.execute("SELECT id FROM tags WHERE name = ?", (name,))
             }
-            database.execute("DELETE FROM feature_tags WHERE trait_id = ?", (trait_id,))
-            database.executemany(
-                "INSERT INTO feature_tags (trait_id, tag_id) SELECT ?, id FROM tags WHERE id = ?",
-                [(trait_id, tag_id) for tag_id in ids],
-            )
+            set_feature_tags(database, trait_id, ids)
     return redirect("/admin/traits?saved=1")
 
 
@@ -274,17 +271,34 @@ def confirm_delete_tag(request: Request, database: Database, tag_id: RowId) -> R
     return render(request, "admin/delete_tag.html", tag=tag)
 
 
-@router.post("/tags/{tag_id}")
-def rename_tag(database: Database, form: Form, tag_id: RowId) -> Response:
-    """Rename a tag; renaming it to an existing tag merges the two."""
-    names = _tag_names(text(form, "name"))
-    if not names or len(names) != 1:
-        return redirect("/admin/tags?saved=error")
-    name = names[0]
-    if not database.execute("SELECT 1 FROM tags WHERE id = ?", (tag_id,)).fetchone():
-        return redirect("/admin/tags")
+def set_feature_tags(
+    database: sqlite3.Connection, trait_id: int, tag_ids: set[int], main: int | None = -1
+) -> None:
+    """The tags that give a game this feature. A kept tag keeps its main-tag mark, unless
+    main names the main tag (None: no main tag). The caller commits."""
+    database.execute(
+        "DELETE FROM feature_tags WHERE trait_id = ?"
+        " AND tag_id NOT IN (SELECT value FROM json_each(?))",
+        (trait_id, json.dumps(sorted(tag_ids))),
+    )
+    database.executemany(
+        "INSERT OR IGNORE INTO feature_tags (trait_id, tag_id) SELECT ?, id FROM tags WHERE id = ?",
+        [(trait_id, tag_id) for tag_id in tag_ids],
+    )
+    if main != -1:
+        database.execute(
+            "UPDATE feature_tags SET is_primary = (tag_id IS ?) WHERE trait_id = ?",
+            (main, trait_id),
+        )
+
+
+def rename_or_merge(database: sqlite3.Connection, tag_id: int, name: str) -> int | None:
+    """Renames a tag; renaming it to an existing tag merges the two. Gives the tag's id
+    afterwards (the other one's after a merge), or None if there is no such tag."""
     with database:
         database.execute("BEGIN IMMEDIATE")
+        if not database.execute("SELECT 1 FROM tags WHERE id = ?", (tag_id,)).fetchone():
+            return None
         other = database.execute(
             "SELECT id FROM tags WHERE name = ? AND id <> ?", (name, tag_id)
         ).fetchone()
@@ -303,9 +317,21 @@ def rename_tag(database: Database, form: Form, tag_id: RowId) -> Response:
                 (other["id"], tag_id),
             )
             database.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
-            return redirect("/admin/tags?saved=merged")
+            return other["id"]
         database.execute("UPDATE tags SET name = ? WHERE id = ?", (name, tag_id))
-    return redirect("/admin/tags?saved=renamed")
+    return tag_id
+
+
+@router.post("/tags/{tag_id}")
+def rename_tag(database: Database, form: Form, tag_id: RowId) -> Response:
+    """Rename a tag; renaming it to an existing tag merges the two."""
+    names = _tag_names(text(form, "name"))
+    if not names or len(names) != 1:
+        return redirect("/admin/tags?saved=error")
+    result = rename_or_merge(database, tag_id, names[0])
+    if result is None:
+        return redirect("/admin/tags")
+    return redirect(f"/admin/tags?saved={'renamed' if result == tag_id else 'merged'}")
 
 
 @router.post("/tags/{tag_id}/delete")

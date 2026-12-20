@@ -2,23 +2,44 @@
 
 It needs the key the admin creates under "API keys", sent as "Authorization: Bearer <key>".
 Games can be created from scratch or from a BGDB id; fields given in the request win over
-BGDB's. Levels are 0 to 5 in steps of 0.5; null removes one.
+BGDB's. Levels are 0 to 5 in steps of 0.5; null removes one. Tags can be renamed, merged
+and deleted as in Admin -> Tags, and features given their tags (D111). Games can be lent and
+plays recorded; covers are read and replaced here too (D112).
 """
 
+import datetime
 import hmac
+import io
 import sqlite3
 from contextlib import closing
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
-from casa_ludica import admin, bgdb, bgg, bgg_data, db, games, importer
+from casa_ludica import (
+    admin,
+    bgdb,
+    bgg,
+    bgg_data,
+    db,
+    games,
+    history,
+    importer,
+    loans,
+    profiles,
+    traits_admin,
+)
+from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import RateLimiter, hash_token
-from casa_ludica.web import Database
+from casa_ludica.web import MAX_UPLOAD, Database
 
 MAX_TAGS = 40
 MAX_BODY = 64 * 1024  # bytes; a game with long descriptions in both languages fits easily
+MAX_COVER = MAX_UPLOAD  # a photo, as in the game form
+COVER_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALREADY_THERE = "This BGDB game is in the collection already"
 
 
@@ -102,10 +123,20 @@ def _game_json(database: sqlite3.Connection, game_id: int) -> dict[str, Any]:
         "bgdb_id",
     )
     link = bgg_data.linked(database, game_id)
+    loan = database.execute(
+        "SELECT profiles.name, lent_on FROM loans JOIN profiles ON profiles.id = profile_id"
+        " WHERE game_id = ? AND returned_on IS NULL",
+        (game_id,),
+    ).fetchone()
+    stats = history.game_stats(database, game_id)
     return {
         **{field: game[field] for field in fields},
         "bgg": {"id": link.bgg_id, "name": link.game.name} if link else None,
         "has_cover": bool(game["cover"]),
+        "has_bgg_cover": bool(link and link.cover),
+        "lent_to": {"name": loan["name"], "since": loan["lent_on"]} if loan else None,
+        "plays": stats["plays"],
+        "last_played": stats["last"],
         "levels": levels,
         "tags": tags,
         "page": f"/games/{game_id}",
@@ -153,16 +184,60 @@ def features(database: Database) -> list[dict[str, Any]]:
     ]
 
 
+TAG_ROWS = (
+    "SELECT id, name, kind, (SELECT count(*) FROM game_tags WHERE tag_id = tags.id) AS games,"
+    " (SELECT group_concat(slug) FROM feature_tags JOIN traits ON traits.id = trait_id"
+    "  WHERE tag_id = tags.id) AS features FROM tags"
+)
+
+
+def _tag_json(row: sqlite3.Row) -> dict[str, Any]:
+    features = sorted(row["features"].split(",")) if row["features"] else []
+    return {**{key: row[key] for key in ("id", "name", "kind", "games")}, "features": features}
+
+
 @router.get("/tags")
 def tags(database: Database) -> list[dict[str, Any]]:
-    """Every tag, spelled as on BGG, with how many games have it."""
-    return [
-        {"name": row["name"], "kind": row["kind"], "games": row["games"]}
-        for row in database.execute(
-            "SELECT name, kind, count(game_id) AS games FROM tags"
-            " LEFT JOIN game_tags ON tags.id = tag_id GROUP BY tags.id ORDER BY name COLLATE NOCASE"
-        )
-    ]
+    """Every tag, spelled as on BGG, with how many games have it and the features it counts
+    toward."""
+    rows = database.execute(f"{TAG_ROWS} ORDER BY name COLLATE NOCASE")  # noqa: S608
+    return [_tag_json(row) for row in rows]
+
+
+class TagChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=60)
+
+
+@router.patch("/tags/{tag_id}")
+def rename_tag(database: Database, tag_id: admin.RowId, change: TagChange) -> dict[str, Any]:
+    """Renames a tag; the name of another tag merges the two into that one (D111)."""
+    names = admin._tag_names(change.name)  # noqa: SLF001
+    if not names or len(names) != 1:
+        raise HTTPException(422, "One printable name of at most 60 characters is needed")
+    result = traits_admin.rename_or_merge(database, tag_id, names[0])
+    if result is None:
+        raise HTTPException(404, "No such tag")
+    row = database.execute(f"{TAG_ROWS} WHERE id = ?", (result,)).fetchone()  # noqa: S608
+    return {**_tag_json(row), "merged": result != tag_id}
+
+
+@router.delete("/tags/{tag_id}")
+def delete_tag(database: Database, tag_id: admin.RowId) -> dict[str, Any]:
+    """Deletes a tag and takes it off its games. Not a tag a feature counts: that is set in
+    Admin → Features (D111)."""
+    with database:
+        database.execute("BEGIN IMMEDIATE")
+        row = database.execute(f"{TAG_ROWS} WHERE id = ?", (tag_id,)).fetchone()  # noqa: S608
+        if not row:
+            raise HTTPException(404, "No such tag")
+        if row["features"]:
+            raise HTTPException(
+                409, f"Features count this tag ({row['features']}); change them in Admin first"
+            )
+        database.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+    return {"deleted": row["name"], "games": row["games"]}
 
 
 @router.get("/games")
@@ -397,3 +472,233 @@ def _save(
             [(game_id, trait_id) for trait_id in removed],
         )
     return _game_json(database, game_id)
+
+
+# Features and their tags (D111)
+
+
+class FeatureTags(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Names unknown so far become new tags, as in Admin -> Features
+    tags: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(max_length=MAX_TAGS)
+    main_tag: str | None = None
+
+
+def _tag_id(database: sqlite3.Connection, name: str) -> int:
+    # Names are unique whatever the case (COLLATE NOCASE)
+    return database.execute("SELECT id FROM tags WHERE name = ?", (name,)).fetchone()["id"]
+
+
+@router.put("/features/{slug}/tags")
+def set_feature_tags(database: Database, slug: str, body: FeatureTags) -> dict[str, Any]:
+    """Which tags give a game this feature, and the main one, set when nothing more specific
+    fits. Replaces the feature's tags."""
+    trait = database.execute(
+        "SELECT id FROM traits WHERE slug = ? AND kind = 'feature'", (slug,)
+    ).fetchone()
+    if not trait:
+        raise HTTPException(404, "No such feature")
+    names = admin._tag_names("\n".join(body.tags))  # noqa: SLF001
+    main = admin._tag_names(body.main_tag or "")  # noqa: SLF001
+    if names is None or main is None or len(main) > 1:
+        raise HTTPException(422, "Tag names are printable and at most 60 characters long")
+    if main and main[0].casefold() not in {name.casefold() for name in names}:
+        raise HTTPException(422, "The main tag must be one of the tags")
+    with database:
+        database.execute("BEGIN IMMEDIATE")
+        database.executemany(
+            "INSERT INTO tags (name, kind) VALUES (?, 'mechanic') ON CONFLICT (name) DO NOTHING",
+            [(name,) for name in names],
+        )
+        ids = {_tag_id(database, name) for name in names}
+        main_id = _tag_id(database, main[0]) if main else None
+        traits_admin.set_feature_tags(database, trait["id"], ids, main_id)
+    return next(feature for feature in features(database) if feature["slug"] == slug)
+
+
+# Lending (D102, D112)
+
+
+def _profile_by_name(database: sqlite3.Connection, name: str) -> int:
+    # Spelled as when the profile was made: spaces, case and Unicode forms don't matter
+    cleaned = profiles.clean_name(name)
+    row = (
+        cleaned
+        and database.execute(
+            "SELECT id FROM profiles WHERE name_key = ?", (profiles.name_key(cleaned),)
+        ).fetchone()
+    )
+    if not row:
+        raise HTTPException(422, f"No profile is called {name!r}")
+    return row["id"]
+
+
+def _existing_game(database: sqlite3.Connection, game_id: int) -> None:
+    if not games.find_game(database, game_id):
+        raise HTTPException(404, "No such game")
+
+
+@router.get("/loans")
+def current_loans(database: Database) -> list[dict[str, Any]]:
+    """The games that are away and who has them, longest away first."""
+    return [
+        {
+            "game_id": row["game_id"],
+            "title": row["title"],
+            "name": row["name"],
+            "since": row["lent_on"],
+        }
+        for row in database.execute(
+            "SELECT game_id, games.title, profiles.name, lent_on FROM loans"
+            " JOIN games ON games.id = game_id JOIN profiles ON profiles.id = profile_id"
+            " WHERE returned_on IS NULL ORDER BY lent_on, loans.id"
+        )
+    ]
+
+
+class Loan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=60)  # the borrower's profile
+
+
+@router.post("/games/{game_id}/loan", status_code=201)
+def lend_game(database: Database, game_id: admin.RowId, body: Loan) -> dict[str, Any]:
+    """Lends the game to someone with a profile; it stays out of suggestions until it's back."""
+    _existing_game(database, game_id)
+    if not loans.lend(database, game_id, _profile_by_name(database, body.name)):
+        raise HTTPException(409, "The game is lent already")
+    return _game_json(database, game_id)
+
+
+@router.delete("/games/{game_id}/loan")
+def return_game(database: Database, game_id: admin.RowId) -> dict[str, Any]:
+    """The game is back. Nothing changes if it wasn't away."""
+    _existing_game(database, game_id)
+    loans.give_back(database, game_id)
+    return _game_json(database, game_id)
+
+
+# Plays (D59, D112)
+
+
+def _play_json(database: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
+    players = database.execute(
+        "SELECT profiles.name, stars FROM play_players JOIN profiles ON profiles.id = profile_id"
+        " WHERE play_id = ? ORDER BY profiles.name_key",
+        (row["id"],),
+    ).fetchall()
+    stars = [player["stars"] for player in players if player["stars"]]
+    return {
+        "id": row["id"],
+        "game_id": row["game_id"],
+        "title": row["title"],
+        "played_on": row["played_on"],
+        "players": [player["name"] for player in players],
+        "stars": round(sum(stars) / len(stars), 1) if stars else None,
+    }
+
+
+@router.get("/plays")
+def list_plays(
+    database: Database,
+    game_id: Annotated[int | None, Query(ge=1, lt=2**63)] = None,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+) -> list[dict[str, Any]]:
+    """What was played when and by whom, newest first; with game_id, only that game."""
+    rows = database.execute(
+        "SELECT plays.id, game_id, games.title, played_on FROM plays"
+        " JOIN games ON games.id = game_id WHERE ? IS NULL OR game_id = ?"
+        " ORDER BY played_on DESC, plays.id DESC LIMIT ?",
+        (game_id, game_id, limit),
+    ).fetchall()
+    return [_play_json(database, row) for row in rows]
+
+
+class NewPlay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    game_id: int = Field(ge=1, lt=2**63)
+    players: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(
+        min_length=1, max_length=50
+    )
+    played_on: datetime.date | None = None  # today if left out
+
+
+@router.post("/plays", status_code=201)
+def record_play(database: Database, body: NewPlay) -> dict[str, Any]:
+    """Records a play, as "We're playing it" in a lobby does. Players need a profile."""
+    _existing_game(database, body.game_id)
+    if body.played_on and body.played_on > datetime.date.today():
+        raise HTTPException(422, "A play can't be in the future")
+    ids = list(dict.fromkeys(_profile_by_name(database, name) for name in body.players))
+    with database:
+        play_id = history.log_play(database, body.game_id, ids, body.played_on)
+    row = database.execute(
+        "SELECT plays.id, game_id, games.title, played_on FROM plays"
+        " JOIN games ON games.id = game_id WHERE plays.id = ?",
+        (play_id,),
+    ).fetchone()
+    return _play_json(database, row)
+
+
+# Covers (D112)
+
+
+@router.get("/games/{game_id}/cover")
+def get_cover(
+    request: Request,
+    database: Database,
+    game_id: admin.RowId,
+    source: Annotated[str, Query(pattern="^(own|bgg)$")] = "",
+) -> FileResponse:
+    """The game's cover as stored here: its own photo, or BGG's cover kept when the game was
+    linked. Without source, the one the game's page shows (its own first). BGG isn't asked."""
+    game = games.find_game(database, game_id)
+    if not game:
+        raise HTTPException(404, "No such game")
+    link = bgg_data.linked(database, game_id)
+    own = game["cover"] if source in ("", "own") else None
+    stored = own or (link.cover if link and source in ("", "bgg") else None)
+    path = request.app.state.covers / stored if stored else None
+    if not path or not path.is_file():
+        raise HTTPException(404, "The game has no such cover")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+@router.put("/games/{game_id}/cover")
+async def put_cover(request: Request, game_id: admin.RowId) -> dict[str, Any]:
+    """Replaces the game's own photo with the image in the body (JPEG, PNG or WebP, sent as
+    such). It is turned upright, scaled down and stored without metadata, as in the form."""
+    kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if kind not in COVER_TYPES:
+        raise HTTPException(415, "Send the image as image/jpeg, image/png or image/webp")
+    picture = await request.body()
+    covers_dir = request.app.state.covers
+    try:
+        name = await run_in_threadpool(save_cover, io.BytesIO(picture), covers_dir)
+    except CoverError as error:
+        raise HTTPException(422, "Not a usable image") from error
+    return await run_in_threadpool(_store_cover, request, game_id, name)
+
+
+def _store_cover(request: Request, game_id: int, name: str | None) -> dict[str, Any]:
+    covers_dir = request.app.state.covers
+    with closing(db.connect(request.app.state.database)) as database:
+        with database:
+            database.execute("BEGIN IMMEDIATE")
+            old = database.execute("SELECT cover FROM games WHERE id = ?", (game_id,)).fetchone()
+            if old:
+                database.execute("UPDATE games SET cover = ? WHERE id = ?", (name, game_id))
+        if old is None:
+            delete_cover(name, covers_dir)
+            raise HTTPException(404, "No such game")
+        delete_cover(old["cover"], covers_dir)
+        return _game_json(database, game_id)
+
+
+@router.delete("/games/{game_id}/cover")
+def delete_own_cover(request: Request, game_id: admin.RowId) -> dict[str, Any]:
+    """Removes the game's own photo; a BGG cover, if any, shows again."""
+    return _store_cover(request, game_id, None)

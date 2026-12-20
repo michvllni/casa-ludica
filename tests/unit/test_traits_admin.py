@@ -188,3 +188,23 @@ def test_duplicate_names_ignore_umlaut_case(admin):
     form = {"kind": "level", "description_de": "", "description_en": ""}
     response = admin.post("/admin/traits", data={**form, "name_de": "GLÜCK", "name_en": "Other"})
     assert response.status_code == 422
+
+
+def test_saving_a_feature_keeps_its_main_tag(app, admin):
+    """D111: the form used to drop the main-tag mark of every tag it kept."""
+    from casa_ludica import db  # noqa: PLC0415
+
+    def main_tags():
+        with db.connect(app.state.database) as database:
+            return database.execute(
+                "SELECT tag_id FROM feature_tags WHERE trait_id = 3 AND is_primary"
+            ).fetchall()
+
+    assert [row[0] for row in main_tags()] == [1]  # dice: Dice Rolling
+    admin.post(
+        "/admin/traits/3",
+        data={"name_de": "Würfel", "name_en": "Dice", "tag": ["1", "21"]},
+    )
+    assert [row[0] for row in main_tags()] == [1]
+    admin.post("/admin/traits/3", data={"name_de": "Würfel", "name_en": "Dice", "tag": ["21"]})
+    assert main_tags() == []  # left out: no longer the main tag

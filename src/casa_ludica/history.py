@@ -15,11 +15,17 @@ PlayId = Annotated[int, Path(ge=1, lt=2**63)]
 BACK = re.compile(r"/lobbies/[A-Z]{4}|/me/plays")
 
 
-def log_play(database: sqlite3.Connection, game_id: int, profile_ids: list[int]) -> int:
-    """Records that these people played the game today (local time). The caller commits."""
+def log_play(
+    database: sqlite3.Connection,
+    game_id: int,
+    profile_ids: list[int],
+    played_on: datetime.date | None = None,
+) -> int:
+    """Records that these people played the game, today (local time) unless another day is
+    given. The caller commits."""
+    day = played_on or datetime.date.today()
     play_id = database.execute(
-        "INSERT INTO plays (game_id, played_on) VALUES (?, ?)",
-        (game_id, datetime.date.today().isoformat()),
+        "INSERT INTO plays (game_id, played_on) VALUES (?, ?)", (game_id, day.isoformat())
     ).lastrowid
     database.executemany(
         "INSERT INTO play_players (play_id, profile_id) VALUES (?, ?)",
