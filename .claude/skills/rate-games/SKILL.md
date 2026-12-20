@@ -178,7 +178,9 @@ retry blindly.
 
 `API put /api/v1/features/<slug>/tags` with `{"tags": [...], "main_tag": "..."}` sets which tags
 give a game the feature (it replaces the list; names not known yet become new tags) and the main
-tag, set on a game when nothing more specific fits. Propose the list and let the user agree first.
+tag, set on a game when nothing more specific fits. Leaving `main_tag` out clears it, so always
+send the current one (from `API get /api/v1/features`) unless the user wants it changed. Propose
+the list and let the user agree first.
 
 ## Lending and plays
 
@@ -195,7 +197,8 @@ These come up when the user asks, not while rating:
 
 ## Covers
 
-- `API cover <id> --save <new file>` writes the game's stored cover: its own photo, else BGG's
+- `API cover <id> --save <new file>` writes the game's stored cover (own photos are JPEG; BGG's
+  can be PNG or WebP, so check the bytes before naming the file): its own photo, else BGG's
   cover kept when the game was linked (`--source own` or `--source bgg` picks one). BGG isn't
   asked, so this costs nothing against BGG's limits. Use it to look at a box's info panel.
 - `API cover <id> --upload <photo>` makes a photo the game's own cover (JPEG, PNG or WebP; it is

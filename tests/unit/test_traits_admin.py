@@ -1,4 +1,5 @@
 import re
+from contextlib import closing
 
 import pytest
 from test_games import add
@@ -195,7 +196,7 @@ def test_saving_a_feature_keeps_its_main_tag(app, admin):
     from casa_ludica import db  # noqa: PLC0415
 
     def main_tags():
-        with db.connect(app.state.database) as database:
+        with closing(db.connect(app.state.database)) as database:
             return database.execute(
                 "SELECT tag_id FROM feature_tags WHERE trait_id = 3 AND is_primary"
             ).fetchall()

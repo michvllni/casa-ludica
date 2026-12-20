@@ -437,6 +437,16 @@ def test_a_feature_gets_its_tags_and_main_tag(api):
     )
     for slug, body in refused:
         assert api.put(f"/api/v1/features/{slug}/tags", json=body).status_code == 422
+    # Up to 40 tags; a line break is a space, not a second tag; the main tag is found the way
+    # the database finds names (A to Z in any case), so "ärger" isn't "Ärger"
+    many = [f"Tag {n}" for n in range(40)]
+    assert len(api.put("/api/v1/features/dice/tags", json={"tags": many}).json()["tags"]) == 40
+    one = api.put("/api/v1/features/dice/tags", json={"tags": ["Roll\nand  Write"]}).json()
+    assert one["tags"] == ["Roll and Write"]
+    umlaut = {"tags": ["Ärger"], "main_tag": "ärger"}
+    assert api.put("/api/v1/features/dice/tags", json=umlaut).status_code == 422
+    umlaut["main_tag"] = "Ärger"
+    assert api.put("/api/v1/features/dice/tags", json=umlaut).json()["main_tag"] == "Ärger"
     assert api.put("/api/v1/features/complexity/tags", json={"tags": []}).status_code == 404
     assert api.put("/api/v1/features/nope/tags", json={"tags": []}).status_code == 404
 

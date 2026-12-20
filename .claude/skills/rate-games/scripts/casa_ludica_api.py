@@ -210,6 +210,8 @@ def read_body() -> object:
 def cover_command(url: str, key: str, args: argparse.Namespace) -> object:
     path = f"{PREFIX}games/{args.game_id}/cover"
     if args.upload:
+        if args.source:
+            raise Problem("--source goes with --save; an upload is always the game's own photo")
         file = Path(args.upload).expanduser()
         kind = PICTURE_TYPES.get(file.suffix.lower())
         if not kind:
@@ -219,12 +221,18 @@ def cover_command(url: str, key: str, args: argparse.Namespace) -> object:
         except OSError as error:
             raise Problem(f"Can't read {file}: {error.strerror}") from None
         return summary(call(url, key, "PUT", path, picture=(picture, kind)))
+    target = Path(args.save).expanduser()
+    if target.exists():
+        raise Problem(f"{target} exists already; name a new file")
     query = f"?source={args.source}" if args.source else ""
     picture = call(url, key, "GET", path + query, raw=True)
-    target = Path(args.save).expanduser()
     try:
         with target.open("xb") as file:  # never overwrites a file
-            file.write(picture)
+            try:
+                file.write(picture)
+            except OSError:
+                target.unlink(missing_ok=True)  # no half picture left behind
+                raise
     except FileExistsError:
         raise Problem(f"{target} exists already; name a new file") from None
     except OSError as error:
@@ -248,7 +256,9 @@ def main(argv: list[str] | None = None) -> int:
     cover = commands.add_parser("cover", help="save a game's stored cover, or upload a photo")
     cover.add_argument("game_id", type=int)
     way = cover.add_mutually_exclusive_group(required=True)
-    way.add_argument("--save", metavar="FILE", help="write the cover (JPEG) to this new file")
+    way.add_argument(
+        "--save", metavar="FILE", help="write the cover to this new file (JPEG, PNG or WebP)"
+    )
     way.add_argument("--upload", metavar="FILE", help="a JPEG, PNG or WebP photo of the box")
     cover.add_argument("--source", choices=("own", "bgg"), help="with --save: which cover")
     args = parser.parse_args(argv)

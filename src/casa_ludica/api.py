@@ -40,6 +40,7 @@ MAX_TAGS = 40
 MAX_BODY = 64 * 1024  # bytes; a game with long descriptions in both languages fits easily
 MAX_COVER = MAX_UPLOAD  # a photo, as in the game form
 COVER_TYPES = {"image/jpeg", "image/png", "image/webp"}
+FIRST_PLAY = datetime.date(1900, 1, 1)
 ALREADY_THERE = "This BGDB game is in the collection already"
 
 
@@ -485,9 +486,10 @@ class FeatureTags(BaseModel):
     main_tag: str | None = None
 
 
-def _tag_id(database: sqlite3.Connection, name: str) -> int:
-    # Names are unique whatever the case (COLLATE NOCASE)
-    return database.execute("SELECT id FROM tags WHERE name = ?", (name,)).fetchone()["id"]
+def _tag_id(database: sqlite3.Connection, name: str) -> int | None:
+    # Names are unique whatever the case of A to Z (COLLATE NOCASE)
+    row = database.execute("SELECT id FROM tags WHERE name = ?", (name,)).fetchone()
+    return row["id"] if row else None
 
 
 @router.put("/features/{slug}/tags")
@@ -499,12 +501,11 @@ def set_feature_tags(database: Database, slug: str, body: FeatureTags) -> dict[s
     ).fetchone()
     if not trait:
         raise HTTPException(404, "No such feature")
-    names = admin._tag_names("\n".join(body.tags))  # noqa: SLF001
-    main = admin._tag_names(body.main_tag or "")  # noqa: SLF001
-    if names is None or main is None or len(main) > 1:
+    # Cleaned like a game's tags: spaces folded, one name each (a line break is a space)
+    names = list(dict.fromkeys(" ".join(name.split()) for name in body.tags))
+    main = " ".join((body.main_tag or "").split())
+    if not all(names) or not all(name.isprintable() for name in [*names, main]):
         raise HTTPException(422, "Tag names are printable and at most 60 characters long")
-    if main and main[0].casefold() not in {name.casefold() for name in names}:
-        raise HTTPException(422, "The main tag must be one of the tags")
     with database:
         database.execute("BEGIN IMMEDIATE")
         database.executemany(
@@ -512,7 +513,10 @@ def set_feature_tags(database: Database, slug: str, body: FeatureTags) -> dict[s
             [(name,) for name in names],
         )
         ids = {_tag_id(database, name) for name in names}
-        main_id = _tag_id(database, main[0]) if main else None
+        # Looked up the way the tags are stored, so the database decides what counts as the same
+        main_id = _tag_id(database, main) if main else None
+        if main and main_id not in ids:
+            raise HTTPException(422, "The main tag must be one of the tags")
         traits_admin.set_feature_tags(database, trait["id"], ids, main_id)
     return next(feature for feature in features(database) if feature["slug"] == slug)
 
@@ -630,10 +634,12 @@ class NewPlay(BaseModel):
 def record_play(database: Database, body: NewPlay) -> dict[str, Any]:
     """Records a play, as "We're playing it" in a lobby does. Players need a profile."""
     _existing_game(database, body.game_id)
-    if body.played_on and body.played_on > datetime.date.today():
-        raise HTTPException(422, "A play can't be in the future")
-    ids = list(dict.fromkeys(_profile_by_name(database, name) for name in body.players))
+    # The server's day: a play "today" in a time zone ahead of it may wait until midnight here
+    if body.played_on and not FIRST_PLAY <= body.played_on <= datetime.date.today():
+        raise HTTPException(422, "A play can't be in the future or before 1900")
     with database:
+        database.execute("BEGIN IMMEDIATE")  # the players can't go away meanwhile
+        ids = list(dict.fromkeys(_profile_by_name(database, name) for name in body.players))
         play_id = history.log_play(database, body.game_id, ids, body.played_on)
     row = database.execute(
         "SELECT plays.id, game_id, games.title, played_on FROM plays"
@@ -658,13 +664,15 @@ def get_cover(
     game = games.find_game(database, game_id)
     if not game:
         raise HTTPException(404, "No such game")
-    link = bgg_data.linked(database, game_id)
+    bgg_row = database.execute("SELECT cover FROM bgg_games WHERE game_id = ?", (game_id,))
+    bgg_cover = (bgg_row.fetchone() or {"cover": None})["cover"]
     own = game["cover"] if source in ("", "own") else None
-    stored = own or (link.cover if link and source in ("", "bgg") else None)
+    stored = own or (bgg_cover if source in ("", "bgg") else None)
     path = request.app.state.covers / stored if stored else None
     if not path or not path.is_file():
         raise HTTPException(404, "The game has no such cover")
-    return FileResponse(path, media_type="image/jpeg")
+    # Own photos are JPEG; BGG's keep their type (JPEG, PNG or WebP), told by the file name
+    return FileResponse(path)
 
 
 @router.put("/games/{game_id}/cover")
@@ -674,6 +682,9 @@ async def put_cover(request: Request, game_id: admin.RowId) -> dict[str, Any]:
     kind = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if kind not in COVER_TYPES:
         raise HTTPException(415, "Send the image as image/jpeg, image/png or image/webp")
+    with closing(db.connect(request.app.state.database)) as database:
+        if not games.find_game(database, game_id):  # before the work on the picture
+            raise HTTPException(404, "No such game")
     picture = await request.body()
     covers_dir = request.app.state.covers
     try:
@@ -686,11 +697,17 @@ async def put_cover(request: Request, game_id: admin.RowId) -> dict[str, Any]:
 def _store_cover(request: Request, game_id: int, name: str | None) -> dict[str, Any]:
     covers_dir = request.app.state.covers
     with closing(db.connect(request.app.state.database)) as database:
-        with database:
-            database.execute("BEGIN IMMEDIATE")
-            old = database.execute("SELECT cover FROM games WHERE id = ?", (game_id,)).fetchone()
-            if old:
-                database.execute("UPDATE games SET cover = ? WHERE id = ?", (name, game_id))
+        try:
+            with database:
+                database.execute("BEGIN IMMEDIATE")
+                old = database.execute(
+                    "SELECT cover FROM games WHERE id = ?", (game_id,)
+                ).fetchone()
+                if old:
+                    database.execute("UPDATE games SET cover = ? WHERE id = ?", (name, game_id))
+        except BaseException:
+            delete_cover(name, covers_dir)  # the new photo isn't used
+            raise
         if old is None:
             delete_cover(name, covers_dir)
             raise HTTPException(404, "No such game")
