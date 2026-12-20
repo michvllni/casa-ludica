@@ -49,6 +49,8 @@ def base_url(tmp_path_factory, fake_bgdb, fake_bgg, fake_gameupc):
                 **os.environ,
                 "CASA_LUDICA_DATA": str(data_dir),
                 "CASA_LUDICA_ADMIN_PASSWORD": "test-password",
+                # All browser tests make their profiles from one address
+                "CASA_LUDICA_NEW_PROFILES": "100000",
                 # Browser tests never ask the real BGDB
                 "CASA_LUDICA_BGDB_URL": fake_bgdb,
                 "CASA_LUDICA_BGDB_TOKEN": "",

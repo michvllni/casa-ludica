@@ -49,6 +49,26 @@ def test_keep_profile(device):
     assert "guest</small>" not in device().get("/").text
 
 
+def test_the_admin_keeps_a_guest_profile(app, device, admin):
+    """D110: for a guest who comes again but didn't keep the profile themselves."""
+    from casa_ludica import db  # noqa: PLC0415
+
+    code, anna = lobby_with_host(device)
+    device().post(f"/lobbies/{code}/guest", data={"name": "Gus"})
+    page = admin.get("/admin/profiles/2").text
+    assert "A guest profile is deleted 30 days after it was made" in page
+    assert 'value="keep"' not in admin.get("/admin/profiles/1").text  # Anna is no guest
+    admin.post("/admin/profiles/2", data={"action": "keep"})
+    assert 'value="keep"' not in admin.get("/admin/profiles/2").text
+    connection = db.connect(app.state.database)
+    with connection:
+        connection.execute("UPDATE profiles SET created_at = datetime('now', '-31 days')")
+    open_lobby(anna)
+    names = [row[0] for row in connection.execute("SELECT name FROM profiles ORDER BY name")]
+    connection.close()
+    assert names == ["Anna", "Gus"]
+
+
 def test_old_guests_are_removed(app, device):
     from casa_ludica import db  # noqa: PLC0415
 

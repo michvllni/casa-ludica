@@ -17,6 +17,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "new_profile": ("Neues Profil", "New profile"),
     "create_profile": ("Profil anlegen", "Create profile"),
     "hello": ("Hallo {name}!", "Hello {name}!"),
+    "home": ("Startseite", "Home"),
     "my_preferences": ("Meine Vorlieben", "My preferences"),
     "switch_profile": ("Profil wechseln", "Switch profile"),
     "back": ("Zurück", "Back"),
@@ -576,6 +577,13 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Löscht das Profil und alle seine Vorlieben. Das lässt sich nicht rückgängig machen.",
         "Deletes the profile and all its preferences. This can't be undone.",
     ),
+    "admin_keep_help": (
+        "Ein Gastprofil wird {days} Tage nach dem Anlegen gelöscht. Behalten macht es zu einem"
+        " normalen Profil.",
+        "A guest profile is deleted {days} days after it was made. Keeping it makes it a regular"
+        " profile.",
+    ),
+    "admin_keep_profile": ("Profil dauerhaft behalten", "Keep the profile for good"),
     "remove_pin_help": (
         "Ohne PIN kann das Profil wieder geöffnet und eine neue PIN festgelegt werden.",
         "Without a PIN, the profile can be opened again and a new PIN can be set.",
@@ -1075,6 +1083,10 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Please enter your PIN again, or the profile will be created without one.",
     ),
     "error_pin_wrong": ("Die PIN ist falsch.", "Wrong PIN."),
+    "error_too_many_profiles": (
+        "Von hier wurden gerade viele Profile angelegt. Bitte warte ein paar Minuten.",
+        "Many profiles were just made from here. Please wait a few minutes.",
+    ),
     "error_too_many": (
         "Zu viele Versuche. Bitte warte 5 Minuten.",
         "Too many attempts. Please wait 5 minutes.",

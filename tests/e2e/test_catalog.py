@@ -146,12 +146,14 @@ def halves():
 def cover_facts(page):
     """Size of the saved cover and the colours near three of its corners."""
     return page.locator("img.cover").evaluate(
+        # From the file, not the <img>: WebKit sometimes draws an <img> it has not painted yet
+        # as blank pixels, though decode() has finished
         """async image => {
-            await image.decode();
-            const [width, height] = [image.naturalWidth, image.naturalHeight];
+            const bitmap = await createImageBitmap(await (await fetch(image.src)).blob());
+            const [width, height] = [bitmap.width, bitmap.height];
             const canvas = new OffscreenCanvas(width, height);
             const context = canvas.getContext("2d");
-            context.drawImage(image, 0, 0);
+            context.drawImage(bitmap, 0, 0);
             const colour = (x, y) => {
                 const [r, , b] = context.getImageData(width * x, height * y, 1, 1).data;
                 return r > 150 && b < 100 ? "red" : b > 150 && r < 100 ? "blue" : "other";

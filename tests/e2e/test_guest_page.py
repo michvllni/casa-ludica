@@ -1,6 +1,8 @@
+import base64
 import contextlib
 import functools
 import importlib.util
+import json
 import re
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -102,6 +104,20 @@ def test_without_a_link_the_welcome_page_offers_a_new_profile(page: Page):
     expect(page.get_by_text("This page opens with the link")).to_be_visible()
     page.get_by_role("link", name="New profile").click()
     expect(page.get_by_role("heading", name="New profile")).to_be_visible()
+
+
+def test_the_welcome_page_shows_only_answers_that_are_kept(page: Page):
+    """D109: a made-up link can't show answers the server would drop."""
+    answers = {"v": 1, "f": {"constructor": 1, "toString": -1}, "l": {"__proto__": 3}, "m": 7}
+    fragment = base64.urlsafe_b64encode(json.dumps(answers).encode()).decode().rstrip("=")
+    page.goto("/welcome#" + fragment)
+    expect(page.get_by_role("button", name="Create profile")).to_be_visible()
+    expect(page.locator("[data-answers]")).to_be_hidden()
+    answers["m"] = 90
+    fragment = base64.urlsafe_b64encode(json.dumps(answers).encode()).decode().rstrip("=")
+    page.goto("/welcome#" + fragment)
+    page.reload()
+    expect(page.locator("[data-answers] li")).to_have_text(["Preferred game length: 90 min"])
 
 
 def test_without_storage_the_page_says_to_keep_the_link(page: Page, guest_page):

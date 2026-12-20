@@ -111,3 +111,33 @@ def test_only_whole_answers_count(app, device):
     _, features, levels = saved(app, "Bo")
     assert features == {"dice": 1, "bluffing": -1}
     assert levels == {"luck": -1, "communication": 5}
+
+
+def test_only_version_one_as_a_number(device):
+    for version in (True, 1.0, "1"):
+        answers = json.dumps({**ANSWERS, "v": version})
+        response = device().post("/welcome", data={"answers": answers, "name": "Vera"})
+        assert response.status_code == 422
+
+
+def test_large_forms_are_refused_before_reading(device):
+    """D109: the answers are under 5000 characters; 64 KB is plenty, not 25 MB."""
+    response = device().post("/welcome", data={"answers": "x" * 70_000, "name": "Big"})
+    assert response.status_code == 413
+
+
+def test_new_profiles_per_address_are_limited(app, device):
+    """D109: a script can't fill the list of profiles, whichever way it makes them."""
+    answers = json.dumps(ANSWERS)
+    for n in range(20):
+        response = device().post(
+            "/welcome", data={"answers": answers, "name": f"Bot {n}"}, follow_redirects=False
+        )
+        assert response.status_code == 303
+    for path, data in (
+        ("/welcome", {"answers": answers, "name": "Bot more"}),
+        ("/profiles", {"name": "Bot more"}),
+    ):
+        response = device().post(path, data=data)
+        assert response.status_code == 422
+        assert "Many profiles were just made from here" in response.text

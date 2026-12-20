@@ -25,19 +25,22 @@ const show = (data) => {
     list.append(item);
   };
   for (const [slug, value] of Object.entries(data.f ?? {})) {
-    const name = texts.names.feature[slug];
+    // Own names only: "constructor" and the like aren't answers
+    const name = Object.hasOwn(texts.names.feature, slug) && texts.names.feature[slug];
     if (!name) continue;
     if (value === -1) add(name, texts.no_thanks);
     else if (value === 1) add(name, texts.like);
   }
   for (const [slug, value] of Object.entries(data.l ?? {})) {
-    const name = texts.names.level[slug];
+    const name = Object.hasOwn(texts.names.level, slug) && texts.names.level[slug];
     if (!name) continue;
     // What the server saves: -1 (no thanks) or 1 to 5 (D106)
     if (value === -1) add(name, texts.no_thanks);
     else if (Number.isInteger(value) && value >= 1 && value <= 5) add(name, `${value} / 5`);
   }
-  if (typeof data.m === "number" && data.m > 0) {
+  // Only what the server keeps: steps of 15 up to the slider's end
+  const m = data.m;
+  if (Number.isInteger(m) && m >= 15 && m <= texts.max_minutes && m % 15 === 0) {
     add(texts.length, `${data.m}${data.m >= texts.max_minutes ? "+" : ""} ${texts.minutes}`);
   }
   list.hidden = !list.children.length;

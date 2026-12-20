@@ -15,6 +15,7 @@ from casa_ludica.web import (
     CurrentProfile,
     Database,
     Form,
+    may_add_profile,
     redirect,
     render,
     set_cookie,
@@ -140,6 +141,8 @@ def create_profile(request: Request, database: Database, form: Form) -> Response
         return failed("error_name")
     if pin and not _valid_pin(pin):
         return failed("error_pin_format")
+    if not may_add_profile(request):
+        return failed("error_too_many_profiles")
     pin_hash = hash_secret(pin) if pin else None
     try:
         with database:

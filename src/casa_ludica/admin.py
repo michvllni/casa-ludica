@@ -20,6 +20,7 @@ from casa_ludica import (
     lobbies,
     matches,
     pairing,
+    profiles,
 )
 from casa_ludica.covers import CoverError, delete_cover, save_cover
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
@@ -644,6 +645,7 @@ def manage_profile(request: Request, database: Database, profile_id: RowId) -> R
         "admin/profile.html",
         target=target,
         borrowed=loans.borrowed_by(database, profile_id),
+        guest_days=profiles.GUEST_DAYS,
     )
 
 
@@ -654,6 +656,9 @@ def change_profile(request: Request, database: Database, form: Form, profile_id:
         if action == "remove_pin":
             database.execute("UPDATE profiles SET pin_hash = NULL WHERE id = ?", (profile_id,))
             request.app.state.pin_limiter.reset(profile_id)
+        elif action == "keep":
+            # As when the guest keeps it: no longer deleted after 30 days (D110)
+            database.execute("UPDATE profiles SET is_guest = 0 WHERE id = ?", (profile_id,))
         elif action == "delete":
             # Not while they have a game of ours: who has it would be lost (D102)
             if loans.borrowed_by(database, profile_id):

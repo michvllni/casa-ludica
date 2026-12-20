@@ -7,6 +7,10 @@
   <p>{{ t('remove_pin_help') }}</p>
   <button class="secondary" name="action" value="remove_pin">{{ t('remove_pin') }}</button>
   {% endif %}
+  {% if target.is_guest %}
+  <p>{{ t('admin_keep_help', days=guest_days) }}</p>
+  <button class="secondary" name="action" value="keep">{{ t('admin_keep_profile') }}</button>
+  {% endif %}
   <h2>{{ t('delete_profile') }}</h2>
   {% if borrowed %}
   <p>{{ t('delete_after_return') }}</p>

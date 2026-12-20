@@ -19,7 +19,15 @@ from casa_ludica.profiles import (
     name_key,
     start_session,
 )
-from casa_ludica.web import CurrentProfile, Database, Form, redirect, render, text
+from casa_ludica.web import (
+    CurrentProfile,
+    Database,
+    SmallForm,
+    may_add_profile,
+    redirect,
+    render,
+    text,
+)
 
 router = APIRouter()
 MAX_ANSWERS = 5000  # characters; a full set of answers is well below 1000
@@ -33,7 +41,7 @@ def read_answers(raw: str) -> dict[str, Any] | None:
         data = json.loads(raw)
     except ValueError:
         return None
-    if not isinstance(data, dict) or data.get("v") != 1:
+    if not isinstance(data, dict) or type(data.get("v")) is not int or data["v"] != 1:
         return None
     return data
 
@@ -93,7 +101,7 @@ def welcome(request: Request, database: Database, profile: CurrentProfile) -> Re
 
 @router.post("/welcome")
 def take_answers(
-    request: Request, database: Database, profile: CurrentProfile, form: Form
+    request: Request, database: Database, profile: CurrentProfile, form: SmallForm
 ) -> Response:
     raw = text(form, "answers")
     data = read_answers(raw)
@@ -113,6 +121,8 @@ def take_answers(
     name = clean_name(entered)
     if not name:
         return failed("error_name")
+    if not may_add_profile(request):
+        return failed("error_too_many_profiles")
     try:
         with database:
             # A guest profile, as when joining a lobby: kept for 30 days unless the guest keeps it

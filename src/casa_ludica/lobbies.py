@@ -19,7 +19,16 @@ from starlette.datastructures import FormData
 
 from casa_ludica import db, games, history, profiles, ranking, voting
 from casa_ludica.suggest import DEFAULT_COUNT, MAX_COUNT, load_players, suggestion_context
-from casa_ludica.web import CurrentProfile, Database, Form, query_number, redirect, render, text
+from casa_ludica.web import (
+    CurrentProfile,
+    Database,
+    Form,
+    may_add_profile,
+    query_number,
+    redirect,
+    render,
+    text,
+)
 
 router = APIRouter()
 
@@ -377,6 +386,8 @@ def join_as_guest(
 
     if not name:
         return failed("error_name")
+    if not may_add_profile(request):
+        return failed("error_too_many_profiles")
     try:
         with database:
             database.execute("BEGIN IMMEDIATE")
