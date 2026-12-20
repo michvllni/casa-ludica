@@ -23,6 +23,7 @@ from casa_ludica import (
     profiles,
 )
 from casa_ludica.covers import CoverError, delete_cover, save_cover
+from casa_ludica.hidden_text import strip_hidden
 from casa_ludica.security import hash_secret, hash_token, new_token, verify_secret
 from casa_ludica.web import (
     ADMIN_COOKIE,
@@ -474,7 +475,8 @@ def _save_game(
         )
 
     problems: dict[str, str] = {}
-    title = " ".join(values["title"].split())
+    # Hidden characters go before the check, so a title of only those counts as empty (D116)
+    title = " ".join(strip_hidden(values["title"]).split())
     if not 1 <= len(title) <= 120 or not title.isprintable():
         problems["title"] = "error_title"
     numbers = {}

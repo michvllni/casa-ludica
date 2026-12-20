@@ -21,6 +21,8 @@ from xml.etree.ElementTree import Element
 
 from defusedxml import ElementTree
 
+from casa_ludica.hidden_text import strip_hidden
+
 API = "https://boardgamegeek.com/xmlapi2"
 SITE = "https://boardgamegeek.com"
 # Covers come from BGG's picture server; nothing else is fetched from outside the API
@@ -353,7 +355,7 @@ def read_game(text: str) -> Game | None:
         expansion=item.get("type") == "boardgameexpansion",
         # BGG escapes its descriptions twice (&amp;quot;); decoding the second layer for display
         # changes nothing in the text, which stays stored as received
-        description=html.unescape((item.findtext("description") or "").strip()),
+        description=strip_hidden(html.unescape((item.findtext("description") or "").strip())),
         image=image,
         thumbnail=thumbnail,
         min_players=_positive(_int(_value(item.find("minplayers")))),

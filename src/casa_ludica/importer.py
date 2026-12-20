@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from casa_ludica import games
+from casa_ludica.hidden_text import strip_hidden
 
 # Games are imported with their German names and texts; English goes into the second description
 LANGUAGE = "de"
@@ -37,7 +38,7 @@ def _list(value: Any) -> list[Any]:
 
 
 def _text(value: Any) -> str:
-    return value if isinstance(value, str) else ""
+    return strip_hidden(value) if isinstance(value, str) else ""  # D116
 
 
 def _usable_name(name: Any) -> bool:
@@ -87,7 +88,10 @@ def from_bgdb(database: sqlite3.Connection, game: dict[str, Any]) -> Imported:
         title = name
     else:
         title = (local or names or [""])[0]
-    choices = list(dict.fromkeys(name for name in [title, *local, *names] if len(name) <= 120))
+    # No hidden characters in the titles offered (D116)
+    title = " ".join(strip_hidden(title).split())
+    cleaned = (" ".join(strip_hidden(name).split()) for name in [title, *local, *names])
+    choices = list(dict.fromkeys(name for name in cleaned if name and len(name) <= 120))
 
     players = _dict(game.get("players"))
     playtime = _dict(game.get("playtime"))

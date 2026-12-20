@@ -24,7 +24,8 @@ CASTLE = {
     "playtime": {"min": 45, "max": 90},
     "minAge": 10,
     "translated": True,
-    "description": "Baut gemeinsam eine Burg.",
+    # BGDB hides runs of variation selectors after first words; the import drops them (D116)
+    "description": "Baut\ufe0d\ufe02\ufe0d\ufe04\ufe0f\ufe08\ufe0e\ufe09 gemeinsam eine Burg.",
     "original": {"description": "Build a castle together."},
     "names": [
         {"name": "Burgbauer – Jubiläumsausgabe", "language": "de", "primary": True},

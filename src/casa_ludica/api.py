@@ -35,6 +35,7 @@ from casa_ludica import (
     traits_admin,
 )
 from casa_ludica.covers import CoverError, delete_cover, save_cover
+from casa_ludica.hidden_text import strip_hidden
 from casa_ludica.security import RateLimiter, hash_token
 from casa_ludica.web import MAX_UPLOAD, Database
 
@@ -467,7 +468,7 @@ def _save(
 ) -> dict[str, Any]:
     given = body.model_dump(exclude_unset=True, exclude={"levels", "tags", "bgdb_id", "location"})
     values = start | given
-    title = " ".join(str(values.get("title") or "").split())
+    title = " ".join(strip_hidden(str(values.get("title") or "")).split())  # D116
     if not title or not title.isprintable():
         raise HTTPException(422, "title is missing or has characters that can't be shown")
     numbers = {}
