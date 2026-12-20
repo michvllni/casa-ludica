@@ -637,3 +637,22 @@ def test_the_migration_clears_tags_left_behind(tmp_path):
     with closing(db.connect(path)) as database:
         names = {row[0] for row in database.execute("SELECT name FROM tags")}
     assert "Left Behind" not in names and "Thematic" in names
+
+
+def test_a_tag_removed_meanwhile_is_made_again(app, api, monkeypatch):
+    """D113 review: names are looked up before the lock; a parallel save may remove the tag."""
+    from casa_ludica import games
+
+    holder = api.post("/api/v1/games", json={**GAME, "tags": ["Foo"]}).json()
+    game = api.post("/api/v1/games", json={**GAME, "title": "Other"}).json()
+    real = games.save_game
+
+    def parallel_save_first(database, *args, **kwargs):
+        # The other game drops Foo just before this save gets the lock
+        database.execute("DELETE FROM game_tags WHERE game_id = ?", (holder["id"],))
+        games.drop_unused_tags(database)
+        return real(database, *args, **kwargs)
+
+    monkeypatch.setattr(games, "save_game", parallel_save_first)
+    saved = api.patch(f"/api/v1/games/{game['id']}", json={"tags": ["Foo"]}).json()
+    assert saved["tags"] == ["Foo"]

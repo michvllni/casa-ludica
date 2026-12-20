@@ -453,6 +453,11 @@ def _save(
             "bgdb_id": values.get("bgdb_id") or None,
             "bgdb_slug": values.get("bgdb_slug") or None,
         }
+    # By name, not id: a save in parallel may remove a tag nobody else has (D113) before this
+    # one takes the lock; save_game then makes it again instead of leaving it off
+    by_id = {tag["id"]: tag["name"] for tag in games.all_tags(database)}
+    new_tags = (*dict.fromkeys(by_id[i] for i in tag_ids if i in by_id), *new_tags)
+    tag_ids = set()
     with database:
         database.execute("BEGIN IMMEDIATE")
         if game_id is not None and not games.find_game(database, game_id):
