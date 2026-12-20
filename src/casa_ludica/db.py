@@ -8,6 +8,8 @@ import fcntl
 import sqlite3
 from pathlib import Path
 
+from casa_ludica.hidden_text import strip_hidden
+
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
 
@@ -42,6 +44,8 @@ def migrate(path: Path, migrations_dir: Path = MIGRATIONS_DIR) -> int:
         # autocommit=True: transactions are controlled only by the statements below.
         # Foreign keys stay off, so rebuilding a table doesn't delete rows that refer to it.
         connection = sqlite3.connect(path, timeout=10, autocommit=True)
+        # For migrations that clean texts the way the app does (0029, D116)
+        connection.create_function("strip_hidden", 1, strip_hidden, deterministic=True)
         try:
             current = schema_version(connection)
             newest = max(migrations, default=0)

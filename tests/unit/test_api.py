@@ -708,3 +708,26 @@ def test_places_need_the_key(device, key):
     stranger = device()
     assert stranger.get("/api/v1/locations").status_code == 401
     assert stranger.post("/api/v1/locations", json={"name": "Shelf"}).status_code == 401
+
+
+# Hidden characters (D116)
+HIDDEN_RUN = "\ufe0d\ufe02\ufe0d\ufe04\ufe0f\ufe08\ufe0e\ufe09"
+
+
+def test_saving_a_game_drops_them(api):
+    game = api.post(
+        "/api/v1/games",
+        json={
+            "title": f"Dice{HIDDEN_RUN} Tower",
+            "min_players": 2,
+            "max_players": 4,
+            "min_minutes": 20,
+            "max_minutes": 30,
+            "description_de": f"Würfel{HIDDEN_RUN} fallen.",
+        },
+    ).json()
+    assert (game["title"], game["description_de"]) == ("Dice Tower", "Würfel fallen.")
+    changed = api.patch(
+        f"/api/v1/games/{game['id']}", json={"description_en": f"Dice{HIDDEN_RUN}."}
+    )
+    assert changed.json()["description_en"] == "Dice."

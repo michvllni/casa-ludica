@@ -10,6 +10,7 @@ from fastapi import APIRouter, Path, Query, Request, Response
 from starlette.datastructures import QueryParams
 
 from casa_ludica import bgg_data, history, loans, locations, ranking
+from casa_ludica.hidden_text import strip_hidden
 from casa_ludica.web import Database, IsAdmin, query_number, redirect, render, set_cookie
 
 router = APIRouter()
@@ -90,6 +91,9 @@ def drop_unused_tags(database: sqlite3.Connection) -> None:
     database.execute(UNUSED_TAGS)
 
 
+HIDDEN_CHECKED = {"title", "description_de", "description_en"}
+
+
 def save_game(
     database: sqlite3.Connection,
     game_id: int | None,
@@ -100,6 +104,11 @@ def save_game(
     category_tags: set[str] = frozenset(),
 ) -> int:
     """Insert or update a game, its levels and its tags. The caller commits."""
+    # No hidden characters in what people read (D116)
+    values = {
+        key: strip_hidden(value) if key in HIDDEN_CHECKED else value
+        for key, value in values.items()
+    }
     if game_id is None:
         columns = ", ".join(values)
         marks = ", ".join(f":{column}" for column in values)
