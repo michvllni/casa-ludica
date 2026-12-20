@@ -35,7 +35,7 @@ def test_set_preferences_and_find_them_again(page: Page, unique):
     dice.get_by_role("radio", name="I like it").check()
     cards.get_by_role("radio", name="No thanks").check()
     expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
-    length = page.get_by_role("slider", name="Preferred game length")
+    length = page.get_by_role("slider", name="Games up to about")
     expect(length).to_have_attribute("aria-valuetext", "Any")
     length.press("ArrowRight")
     expect(page.get_by_text("15 min", exact=True)).to_be_visible()
