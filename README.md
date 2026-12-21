@@ -143,3 +143,14 @@ folder made outside the app (for example by a server backup) still hold BGG data
 
 To restore: stop the container, copy a backup over `casa-ludica.db`, delete `casa-ludica.db-wal`
 and `casa-ludica.db-shm` if they exist, and start the container again.
+
+## License
+
+Casa Ludica is released under the [MIT License](LICENSE). These bundled files keep their own terms:
+
+- `static/powered-by-bgg.png`: BoardGameGeek's "Powered by BGG" logo, used as BGG's terms ask for
+  when its data is shown. It belongs to BoardGameGeek and is not covered by the MIT License.
+- `static/vendor/zxing/`: the barcode reader zxing-wasm (MIT), with zxing-cpp (Apache 2.0) and
+  libzueci (BSD 3-Clause) inside; their license texts are next to the files.
+- Data from BoardGameGeek, BGDB and GameUPC that the app fetches and stores is theirs, under
+  their terms (see PROJECT.md, "BGG rules").
