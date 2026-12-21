@@ -45,6 +45,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     page.get_by_role("group", name="Bluffing").get_by_role("radio", name="No thanks").check()
     page.get_by_role("slider", name="Complexity").fill("3")
     page.get_by_role("slider", name="Luck").fill("1")  # very little; no "no thanks" (D115)
+    page.get_by_label("Date of birth").fill("2015-12-18")  # (D124)
     page.get_by_role("button", name="Make my link").click()
     heading = page.get_by_role("heading", name="Your link")
     expect(heading).to_be_focused()
@@ -59,6 +60,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(page.get_by_text("open this page again on the same device")).to_be_visible()
     page.reload()
     expect(page.get_by_label("Name")).to_have_value(name)
+    expect(page.get_by_label("Date of birth")).to_have_value("2015-12-18")
     expect(link).to_have_attribute("href", address)  # the link is there again too
     expect(
         page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it")
@@ -75,6 +77,9 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(answers).to_contain_text("Bluffing: No thanks")
     expect(answers).to_contain_text("Complexity: 3 / 5")
     expect(answers).to_contain_text("Luck: 1 / 5")
+    expect(answers).to_contain_text(
+        re.compile(r"Date of birth: (December 18, 2015|18 December 2015)")
+    )
     expect(page.get_by_label("Name")).to_have_value(name)
     assert "#" not in page.url  # the answers leave the address bar
     page.check_accessibility()
@@ -85,6 +90,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
     expect(page.get_by_role("slider", name="Complexity")).to_have_value("3")
     expect(page.get_by_role("slider", name="Luck")).to_have_value("1")
+    expect(page.get_by_label("Date of birth")).to_have_value("2015-12-18")
     page.get_by_role("slider", name="Luck").scroll_into_view_if_needed()
     page.screenshot(path=f"test-results/levels-{page.context.browser.browser_type.name}.png")
 
@@ -110,7 +116,13 @@ def test_without_a_link_the_welcome_page_offers_a_new_profile(page: Page):
 
 def test_the_welcome_page_shows_only_answers_that_are_kept(page: Page):
     """D109: a made-up link can't show answers the server would drop."""
-    answers = {"v": 1, "f": {"constructor": 1, "toString": -1}, "l": {"__proto__": 3}, "m": 7}
+    answers = {
+        "v": 1,
+        "f": {"constructor": 1, "toString": -1},
+        "l": {"__proto__": 3},
+        "m": 7,
+        "b": "2999-01-01",  # not born yet
+    }
     fragment = base64.urlsafe_b64encode(json.dumps(answers).encode()).decode().rstrip("=")
     page.goto("/welcome#" + fragment)
     expect(page.get_by_role("button", name="Create profile")).to_be_visible()

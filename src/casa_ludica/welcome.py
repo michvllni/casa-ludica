@@ -15,8 +15,10 @@ from casa_ludica.profiles import (
     MAX_MINUTES,
     MINUTES,
     apply_preferences,
+    clean_birth_date,
     clean_name,
     name_key,
+    save_birth_date,
     start_session,
 )
 from casa_ludica.web import (
@@ -64,7 +66,21 @@ def answer_fields(database: sqlite3.Connection, data: dict[str, Any]) -> dict[st
     minutes = data.get("m")
     if isinstance(minutes, int) and not isinstance(minutes, bool) and str(minutes) in MINUTES:
         fields["minutes"] = str(minutes)
+    # Date of birth (D124); one the app wouldn't take is left out, like other answers
+    born = data.get("b")
+    if isinstance(born, str):
+        try:
+            if clean_birth_date(born):
+                fields["birth_date"] = born
+        except ValueError:
+            pass
     return fields
+
+
+def _save(database: sqlite3.Connection, profile_id: int, fields: dict[str, str]) -> None:
+    apply_preferences(database, profile_id, lambda field: fields.get(field, ""))
+    if "birth_date" in fields:
+        save_birth_date(database, profile_id, fields["birth_date"])
 
 
 def _names(database: sqlite3.Connection, language: str) -> dict[str, dict[str, str]]:
@@ -117,7 +133,7 @@ def take_answers(
     fields = answer_fields(database, data)
     if text(form, "into") == "mine" and profile:
         with database:
-            apply_preferences(database, profile["id"], lambda field: fields.get(field, ""))
+            _save(database, profile["id"], fields)
         return redirect("/me?saved=1")
     name = clean_name(entered)
     if not name:
@@ -131,7 +147,7 @@ def take_answers(
                 "INSERT INTO profiles (name, name_key, is_guest) VALUES (?, ?, 1)",
                 (name, name_key(name)),
             ).lastrowid
-            apply_preferences(database, profile_id, lambda field: fields.get(field, ""))
+            _save(database, profile_id, fields)
             return start_session(request, database, profile_id, None, "/me?saved=1")
     except sqlite3.IntegrityError:
         return failed("error_name_taken")

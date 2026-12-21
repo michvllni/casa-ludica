@@ -21,10 +21,12 @@
 {% endif %}
 
 {% if lobby.state == 'open' %}
-{% if lobby.max_minutes or lobby.youngest is not none or lobby.max_complexity is not none %}
+{% if lobby.max_minutes or limits.youngest is not none or lobby.max_complexity is not none %}
 <p class="facts lobby-limits">
   {% if lobby.max_minutes %}<span>{{ t('limit_up_to_minutes', minutes=lobby.max_minutes) }}</span>{% endif %}
-  {% if lobby.youngest is not none %}<span>{{ t('limit_from_age', age=lobby.youngest) }}</span>{% endif %}
+  {# A set age, or the youngest member's from their date of birth (D124) #}
+  {% if lobby.youngest is not none %}<span>{{ t('limit_from_age', age=lobby.youngest) }}</span>
+  {% elif limits.youngest is not none %}<span>{{ t('limit_from_age_auto', age=limits.youngest) }}</span>{% endif %}
   {% if lobby.max_complexity is not none %}<span>{{ t('limit_up_to_complexity', value=number(lobby.max_complexity)) }}</span>{% endif %}
 </p>
 {% endif %}

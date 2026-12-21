@@ -150,12 +150,14 @@ def games_deleted(database: sqlite3.Connection, lobby_ids: list[int]) -> None:
         _changed(database, lobby_id)
 
 
-def limits_of(lobby: sqlite3.Row, member_count: int) -> ranking.Limits:
+def limits_of(lobby: sqlite3.Row, players: list[ranking.Player]) -> ranking.Limits:
+    """The lobby's limits for its members (players)."""
     return ranking.Limits(
         # Without a set number, the members count, but a game night has at least two players
-        players=lobby["players"] or max(member_count, 2),
+        players=lobby["players"] or max(len(players), 2),
         max_minutes=lobby["max_minutes"],
-        youngest=lobby["youngest"],
+        # Without a set age, the youngest member's (D124)
+        youngest=ranking.youngest(players, lobby["youngest"]),
         max_complexity=lobby["max_complexity"],
     )
 
@@ -177,7 +179,7 @@ def _ranker(database: sqlite3.Connection, lobby: sqlite3.Row) -> voting.Ranker:
     def rank(*, only_playable: bool = True) -> list[ranking.Suggestion]:
         members = _members(database, lobby["id"])
         players = load_players(database, [member["id"] for member in members])
-        limits = limits_of(lobby, len(members))
+        limits = limits_of(lobby, players)
         return ranking.rank(
             players, games.ranking_games(database), limits, only_playable=only_playable
         )
@@ -238,7 +240,7 @@ def _live_context(
 ) -> dict[str, object]:
     members = _members(database, lobby["id"])
     players = load_players(database, [member["id"] for member in members])
-    limits = limits_of(lobby, len(members))
+    limits = limits_of(lobby, players)
     context: dict[str, object] = {
         "lobby": lobby,
         "members": members,
@@ -650,7 +652,7 @@ def lobby_games(
     query = request.query_params
     members = _members(database, lobby["id"])
     players = load_players(database, [member["id"] for member in members])
-    limits = limits_of(lobby, len(members))
+    limits = limits_of(lobby, players)
     every = games.ranking_games(database)
     found = games.search(database, query, every)
     wanted = {row["id"] for row in found["games"]}

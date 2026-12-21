@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -195,3 +197,24 @@ def test_scrolling_over_a_slider_does_not_change_it(page: Page, unique, browser_
     swipe(x, y, x, y - 200)
     page.wait_for_function(f"window.scrollY > {start} + 50")
     expect(group.get_by_role("slider")).to_have_value("0")
+
+
+def test_date_of_birth_fills_the_age_limit(page: Page, unique):
+    """D124: the youngest player's age limits the suggestions when no age is typed in."""
+    page.goto("/profiles/new")
+    page.get_by_label("Name").fill(unique)
+    page.get_by_role("button", name="Create profile").click()
+    born = page.get_by_label("Date of birth")
+    born.fill(f"{date.today().year - 7}-01-01")
+    born.scroll_into_view_if_needed()
+    page.check_width()
+    page.check_accessibility()
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("status")).to_have_text("Saved.")
+    expect(born).to_have_value(f"{date.today().year - 7}-01-01")
+
+    page.goto("/")
+    page.get_by_role("link", name="What shall we play?").click()
+    expect(page.get_by_label(unique)).to_be_checked()
+    expect(page.get_by_label("Youngest player (age)")).to_have_attribute("placeholder", "7")
+    page.check_accessibility()

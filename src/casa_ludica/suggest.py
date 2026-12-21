@@ -46,7 +46,8 @@ def suggest(request: Request, database: Database, profile: CurrentProfile) -> Re
         # Game nights have at least two players, even when only one profile is chosen
         players=int(count) if count else max(len(players), 2),
         max_minutes=int(minutes) if minutes else None,
-        youngest=int(youngest) if youngest is not None else None,
+        # Without an age typed in, the youngest chosen player's (D124)
+        youngest=ranking.youngest(players, int(youngest) if youngest is not None else None),
         max_complexity=complexity,
     )
     return render(

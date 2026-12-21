@@ -1,5 +1,6 @@
 {# The answers for features, levels and length; shared by the Me page and the guest page (D104).
-   Needs traits, levels, max_minutes and preferred_minutes. #}
+   Needs traits, levels, max_minutes, preferred_minutes and birth_date ('' for none); today if
+   known, as the latest date. #}
   {# Features: like, don't care or no thanks; a game has a feature or not (D105) #}
   {% for trait in traits %}
   {% set description = trait['description_' + language] %}
@@ -38,3 +39,11 @@
       <span class="value" aria-hidden="true">{{ value }}</span>
     </div>
   </fieldset>
+  {# Optional; fills the age limit where none is typed in (D124) #}
+  <div class="stack spaced birth-date">
+    {% if error == 'error_birth_date' %}<p class="field-error" role="alert" id="birth-error">{{ t('error_birth_date') }}</p>{% endif %}
+    <label>{{ t('birth_date') }}
+      <input name="birth_date" type="date" min="1900-01-01"{% if today is defined %} max="{{ today }}"{% endif %} value="{{ birth_date }}" autocomplete="bday" aria-describedby="about-birth-date{{ ' birth-error' if error == 'error_birth_date' }}">
+    </label>
+    <p class="hint" id="about-birth-date">{{ t('birth_date_hint') }}</p>
+  </div>

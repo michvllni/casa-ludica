@@ -3,6 +3,7 @@
 import hmac
 import re
 import sqlite3
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
@@ -20,6 +21,7 @@ from casa_ludica import (
     lobbies,
     matches,
     pairing,
+    players,
     profiles,
 )
 from casa_ludica.covers import CoverError, delete_cover, save_cover
@@ -649,6 +651,9 @@ def manage_profile(request: Request, database: Database, profile_id: RowId) -> R
         target=target,
         borrowed=loans.borrowed_by(database, profile_id),
         guest_days=profiles.GUEST_DAYS,
+        age=players.age(target["birth_date"]),
+        today=date.today().isoformat(),
+        error="error_birth_date" if request.query_params.get("error") == "birth_date" else None,
     )
 
 
@@ -659,6 +664,13 @@ def change_profile(request: Request, database: Database, form: Form, profile_id:
         if action == "remove_pin":
             database.execute("UPDATE profiles SET pin_hash = NULL WHERE id = ?", (profile_id,))
             request.app.state.pin_limiter.reset(profile_id)
+        elif action == "birth_date":  # (D124)
+            try:
+                born = profiles.clean_birth_date(text(form, "birth_date"))
+            except ValueError:
+                return redirect(f"/admin/profiles/{profile_id}?error=birth_date")
+            profiles.save_birth_date(database, profile_id, born)
+            return redirect(f"/admin/profiles/{profile_id}")
         elif action == "keep":
             # As when the guest keeps it: no longer deleted after 30 days (D110)
             database.execute("UPDATE profiles SET is_guest = 0 WHERE id = ?", (profile_id,))
