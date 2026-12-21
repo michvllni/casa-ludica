@@ -145,6 +145,11 @@ A label you don't know: describe it and ask which level it fits, instead of gues
 - Time pressure (against the clock or racing each other, quick reactions): "Real-Time",
   "Speed Matching".
 - Scary (horror, monsters): "Horror".
+- Building (building up a city, territory, network, display or tile picture): "City Building",
+  "Territory Building", "Tableau Building", "Network and Route Building", "Tile Placement".
+- Investigating & deduction (working out from clues): "Deduction".
+- Party & humor (light, funny, big groups): "Party Game", "Humor".
+- Teams (teams against each other): "Team-Based Game".
 - Theme (getting drawn into a world or story): "Thematic" when the theme carries the game;
   "Storytelling", "Narrative Choice / Paragraph" or "Adventure" when they fit.
 - The game's main BGG mechanics and categories for the other features (dice, cards,
