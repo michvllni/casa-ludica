@@ -1,3 +1,5 @@
+import re
+
 from playwright.sync_api import Page, expect
 
 
@@ -23,3 +25,39 @@ def test_static_files_load(page: Page):
     page.goto("/")
     assert statuses["style.css"] == 200
     assert statuses["icon.svg"] == 200
+
+
+def test_menu_opens_navigates_and_closes(page: Page):
+    page.goto("/")
+    menu = page.locator(".menu summary")
+    expect(menu).to_have_accessible_name("Menu")
+    lobbies = page.get_by_role("navigation", name="Menu").get_by_role("link", name="Lobbies")
+    expect(lobbies).to_be_hidden()
+
+    menu.click()
+    expect(lobbies).to_be_visible()
+    expect(page.get_by_role("link", name="Home", exact=True)).to_have_attribute(
+        "aria-current", "page"
+    )
+    page.check_width()
+    page.check_accessibility()
+
+    # Escape closes it and gives the focus back to the button
+    page.keyboard.press("Escape")
+    expect(lobbies).to_be_hidden()
+    expect(menu).to_be_focused()
+
+    # So does a tap anywhere else
+    menu.click()
+    page.locator("main").click(position={"x": 2, "y": 2})
+    expect(lobbies).to_be_hidden()
+
+    # The keyboard opens it too, and its links lead to their pages
+    menu.focus()
+    page.keyboard.press("Enter")
+    lobbies.click()
+    expect(page).to_have_url(re.compile(r"/lobbies$"))
+    expect(page.get_by_role("heading", name="Lobbies", exact=True)).to_be_visible()
+    expect(lobbies).to_be_hidden()
+    menu.click()
+    expect(lobbies).to_have_attribute("aria-current", "page")

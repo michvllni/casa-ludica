@@ -81,6 +81,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "set_pin": ("PIN speichern", "Save PIN"),
     "remove_pin": ("PIN entfernen", "Remove PIN"),
     "language": ("Sprache", "Language"),
+    "menu": ("Menü", "Menu"),
     "games": ("Spiele", "Games"),
     "no_games": ("Noch keine Spiele vorhanden.", "No games yet."),
     "add_game": ("Spiel hinzufügen", "Add game"),
