@@ -51,6 +51,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     link = page.locator("[data-link]")
     expect(link).to_have_text(re.compile(r"^https://app\.invalid/welcome#[\w-]+$"))
     page.check_width()
+    page.check_accessibility()
     page.screenshot(path=f"test-results/guest-page-{page.context.browser.browser_type.name}.png")
     address = link.get_attribute("href")
 
@@ -76,6 +77,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(answers).to_contain_text("Luck: 1 / 5")
     expect(page.get_by_label("Name")).to_have_value(name)
     assert "#" not in page.url  # the answers leave the address bar
+    page.check_accessibility()
     page.screenshot(path=f"test-results/welcome-{page.context.browser.browser_type.name}.png")
     page.get_by_role("button", name="Create profile").click()
     expect(page.get_by_role("heading", name="My preferences")).to_be_visible()

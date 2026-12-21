@@ -37,6 +37,7 @@ def test_ranked_suggestions_with_reasons(page: Page, unique):
     expect(items.first).to_contain_text(f"{unique} dice")
     expect(items.first).to_contain_text("Good fit for: Dice")
     page.check_width()
+    page.check_accessibility()
 
     page.get_by_role("button", name="Deutsch").click()
     expect(page.get_by_role("heading", name="Vorschläge für 2 Personen")).to_be_visible()

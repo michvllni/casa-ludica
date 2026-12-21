@@ -6,6 +6,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from pathlib import Path
 
 import pytest
 from fake_bgdb import serve_fake_bgdb
@@ -142,6 +143,8 @@ def no_page_problems(page):
 
     page.on("requestfailed", failed)
     page.check_width = check_width
+    # Another phone's page (a second context) can be checked through this one as well
+    page.check_accessibility = lambda other=None: check_accessibility(other or page)
     yield
     check_width()
     assert problems == []
@@ -159,3 +162,26 @@ def browser_type_launch_args(browser_type_launch_args, browser_name):
     if browser_name == "chromium":
         return {**browser_type_launch_args, "args": ["--disable-gpu"]}
     return browser_type_launch_args
+
+
+AXE = Path(__file__).parent / "vendor" / "axe-core" / "axe.min.js"
+# WCAG 2.2 A and AA; best-practice rules only inform, they don't fail a test
+AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]
+SERIOUS = {"serious", "critical"}
+
+
+def check_accessibility(page):
+    """Fails on serious or critical WCAG findings by axe-core on the page as it is now (D122)."""
+    if not page.evaluate("typeof window.axe !== 'undefined'"):
+        page.add_script_tag(path=AXE)
+    found = page.evaluate(
+        """tags => axe.run(document, {runOnly: {type: "tag", values: tags},
+            resultTypes: ["violations"]}).then(r => r.violations.map(v => ({
+            id: v.id, impact: v.impact, help: v.help,
+            nodes: v.nodes.map(n => n.target.join(" ")).slice(0, 5)})))""",
+        AXE_TAGS,
+    )
+    serious = [v for v in found if v["impact"] in SERIOUS]
+    assert serious == [], f"{page.url}: " + "; ".join(
+        f"{v['id']} ({v['impact']}): {v['help']} at {', '.join(v['nodes'])}" for v in serious
+    )

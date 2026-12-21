@@ -92,8 +92,10 @@ def test_two_phones_vote(page: Page, browser: Browser, base_url, unique):
         other.goto(f"/lobbies/{code}")
         other.get_by_role("button", name=f"Join as {unique}B").click()
         expect(other.get_by_text("Whoever runs the lobby starts the vote.")).to_be_visible()
+        page.check_accessibility(other)
 
         page.reload()
+        page.check_accessibility()
         page.get_by_role("button", name="Start the vote").click()
         expect(page.get_by_role("heading", name="Round 1 of 3")).to_be_visible()
         expect(other.get_by_role("heading", name="Round 1 of 3")).to_be_visible(timeout=8000)
@@ -104,12 +106,15 @@ def test_two_phones_vote(page: Page, browser: Browser, base_url, unique):
         expect(page.get_by_role("button", name="Your choice ✓")).to_be_visible()
         expect(other.locator("p.hint", has_text="1 of 2 have voted.")).to_be_visible(timeout=8000)
         expect(other.get_by_role("status")).to_contain_text("Round 1 of 3: 1 of 2 have voted.")
+        page.check_accessibility()
+        page.check_accessibility(other)
         other.get_by_role("button", name=f"Vote for {first}").click()
 
         for phone in (page, other):
             expect(phone.get_by_role("heading", name=first)).to_be_visible(timeout=8000)
             expect(phone.locator(".winner")).to_contain_text("You're playing:")
         page.check_width()
+        page.check_accessibility()
 
         # The host logs the play; the other phone can rate it right away
         page.get_by_role("button", name="We're playing it").click()
@@ -119,6 +124,7 @@ def test_two_phones_vote(page: Page, browser: Browser, base_url, unique):
             "aria-pressed", "true"
         )
         page.check_width()
+        page.check_accessibility(other)
 
         # A new vote brings every phone back to the start
         page.get_by_role("button", name="Vote again").click()

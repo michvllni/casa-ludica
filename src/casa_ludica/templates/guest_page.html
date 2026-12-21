@@ -15,8 +15,8 @@
   <header>
     <span class="brand"><img src="{{ root }}static/icon.svg" alt="" width="28" height="28">Casa Ludica</span>
     <form class="languages" method="get" aria-label="{{ t('language') }}">
-      <button formaction="{{ root }}" lang="de" aria-label="Deutsch" aria-pressed="{{ 'true' if language == 'de' else 'false' }}">DE</button>
-      <button formaction="{{ root }}en/" lang="en" aria-label="English" aria-pressed="{{ 'true' if language == 'en' else 'false' }}">EN</button>
+      <button formaction="{{ root }}" lang="de" aria-pressed="{{ 'true' if language == 'de' else 'false' }}">DE<span class="visually-hidden"> Deutsch</span></button>
+      <button formaction="{{ root }}en/" lang="en" aria-pressed="{{ 'true' if language == 'en' else 'false' }}">EN<span class="visually-hidden"> English</span></button>
     </form>
   </header>
   <main>
