@@ -18,10 +18,10 @@ INSERT INTO new_features VALUES
         'Working out from clues who, what or where it is.', 2),
     ('party', 'Party & Humor', 'Party & humor',
         'Lockere, lustige Runden zum Lachen, gern auch in großer Gruppe.',
-        'Light, funny rounds to laugh at, big groups welcome.', 3),
+        'Light, funny games full of laughs, great for big groups.', 3),
     ('teams', 'Teams', 'Teams',
-        'In Teams gegeneinander spielen, gemeinsam mit festen Partnern.',
-        'Playing in teams against each other, together with set partners.', 4);
+        'In Teams gegeneinander spielen: gemeinsam gegen die anderen.',
+        'Playing in teams against each other.', 4);
 
 -- Only the ones that are free to add
 DELETE FROM new_features WHERE EXISTS (

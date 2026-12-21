@@ -572,7 +572,7 @@ def test_an_ausscheiden_the_admin_made_stays(tmp_path):
     assert kept[0] == 1
 
 
-def test_new_databases_start_with_the_three_features(tmp_path):
+def test_new_databases_start_with_the_three_features(tmp_path):  # and D128's four
     path = tmp_path / "casa.db"
     db.migrate(path)
     connection = db.connect(path)
@@ -591,13 +591,17 @@ def test_building_deduction_party_and_teams_join_the_features(tmp_path):
     before = tmp_path / "before"
     before.mkdir()
     for file in db.MIGRATIONS_DIR.glob("00*.sql"):
-        if int(file.name[:4]) <= 32:
+        if int(file.name[:4]) <= 30:  # production goes from 30 straight to 33
             (before / file.name).write_text(file.read_text())
     path = tmp_path / "casa.db"
     db.migrate(path, before)
     connection = db.connect(path)
     with connection:
-        add_trait(connection, "mannschaft", "Mannschaft", "Teams")
+        # Clashes by English name (other case) and by slug; their tags are still made
+        add_trait(connection, "mannschaft", "Mannschaft", "TEAMS")
+        add_trait(connection, "party", "Feiern", "Celebrate")
+        connection.execute("UPDATE traits SET position = 98 WHERE slug = 'party'")
+        connection.execute("DELETE FROM tags WHERE name = 'Humor'")
     connection.close()
 
     db.migrate(path)
@@ -610,6 +614,8 @@ def test_building_deduction_party_and_teams_join_the_features(tmp_path):
         )
     )
     names = dict(connection.execute("SELECT slug, name_de FROM traits"))
+    kinds = dict(connection.execute("SELECT slug, kind FROM traits"))
+    humor = connection.execute("SELECT count(*) FROM tags WHERE name = 'Humor'").fetchone()[0]
     positions = [row[0] for row in connection.execute("SELECT position FROM traits")]
     connection.close()
     assert features["building"] == [
@@ -620,11 +626,24 @@ def test_building_deduction_party_and_teams_join_the_features(tmp_path):
         "Tile Placement",
     ]
     assert features["deduction"] == ["Deduction"]
-    assert features["party"] == ["Humor", "Party Game"]
     assert "teams" not in features and features["mannschaft"] == []
-    assert main["building"] == "City Building" and main["party"] == "Party Game"
+    assert names["party"] == "Feiern" and features["party"] == []
+    assert humor == 1
+    assert main["building"] == "City Building" and main["deduction"] == "Deduction"
+    assert kinds["building"] == kinds["deduction"] == "feature"
     assert names["deduction"] == "Ermitteln & Schlussfolgern"
     # Deck building stays with cards, and "Family" counts for nothing (complexity says it)
     assert "Deck, Bag, and Pool Building" in features["cards"]
     assert not any("Family" in tags for tags in features.values())
     assert len(positions) == len(set(positions))
+
+
+def test_new_databases_have_party_and_teams(tmp_path):
+    path = tmp_path / "casa.db"
+    db.migrate(path)
+    connection = db.connect(path)
+    features = feature_tags(connection)
+    connection.close()
+    assert features["party"] == ["Humor", "Party Game"]
+    assert features["teams"] == ["Team-Based Game"]
+    assert "Tile Placement" in features["building"]
