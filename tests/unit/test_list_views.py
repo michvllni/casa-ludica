@@ -70,9 +70,10 @@ def my_matches(page):
 
 def test_logged_in_players_see_their_match(admin, device):
     """How well each game suits the logged-in player, as on the suggestions page (D123)."""
-    add(admin, title="Card game", tag="2")
+    # The card game can be played alone: that mustn't put it first when sorting by match
+    add(admin, title="Card game", tag="2", min_players="1")
     add(admin, title="Dice game", tag="1")
-    add(admin, title="Dice expansion", tag="1", base_game_id="2")
+    add(admin, title="Card expansion", tag="2", base_game_id="2")
     # Nobody logged in, or nothing said yet: no match, which would be 50 % everywhere
     assert my_matches(device().get("/games").text) == []
     newcomer = device()
@@ -95,7 +96,7 @@ def test_logged_in_players_see_their_match(admin, device):
     # The game page, and its expansions there
     game = anna.get("/games/2").text
     assert f'<p class="match">Your match: {dice}</p>' in game
-    assert my_matches(game) == [dice]
+    assert my_matches(game) == [card]  # the expansion's own match
 
     # A refused feature shows instead of a number, like on the suggestions page
     bo = device()

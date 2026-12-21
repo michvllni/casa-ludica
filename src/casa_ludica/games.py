@@ -288,11 +288,16 @@ def level_values(database: sqlite3.Connection) -> dict[int, dict[int, float]]:
 
 
 def personal_matches(
-    database: sqlite3.Connection, profile: sqlite3.Row | None
+    database: sqlite3.Connection,
+    profile: sqlite3.Row | None,
+    every: list[ranking.Game] | None = None,
+    only: set[int] | None = None,
 ) -> dict[int, ranking.Suggestion]:
     """How well each game, expansions too, suits the logged-in player, worked out as on the
-    suggestions page (D123), best first. Empty without a profile, or when the player hasn't
-    said anything yet that a match could come from: everything would be 50 %."""
+    suggestions page (D123): best match first, games with something refused or far too much
+    last. Empty without a profile, or when the player hasn't said anything yet that a match
+    could come from: everything would be 50 %. every: ranking_games(with_lent=True), if the
+    caller has it; only: just these game ids."""
     if profile is None:
         return {}
     (player,) = players.load_players(database, [profile["id"]])
@@ -304,10 +309,22 @@ def personal_matches(
         or player.preferred_minutes is not None
     ):
         return {}
-    every = ranking_games(database, with_lent=True)
+    if every is None:
+        every = ranking_games(database, with_lent=True)
     each = [game for base in every for game in (base, *base.expansions)]
-    # Limits don't matter here: no game is left out, whatever the player count
+    if only is not None:
+        each = [game for game in each if game.id in only]
+    # Only the player's match is used, never whether a game fits limits or the order of the
+    # suggestions (which also weighs recent plays and BGG's best player count)
     ranked = ranking.rank([player], each, ranking.Limits(players=1), only_playable=False)
+    ranked.sort(
+        key=lambda s: (
+            bool(s.disliked or s.too_much),
+            -s.details["average"],
+            s.game.title.casefold(),
+            s.game.id,
+        )
+    )
     return {s.game.id: s for s in ranked}
 
 
@@ -350,9 +367,10 @@ def list_games(
     # Each game shows its levels as small bars, always in the levels' own order (D95)
     levels = [trait for trait in all_traits(database) if trait["kind"] == "level"]
     values = level_values(database)
-    found = search(database, request.query_params)
+    every = ranking_games(database, with_lent=True)
+    found = search(database, request.query_params, every)
     # Logged in, each game shows how well it suits the player, who can sort by that (D123)
-    matches = personal_matches(database, profile)
+    matches = personal_matches(database, profile, every)
     # By title, the match or any level (D103), up or down (D108)
     fields = ["title", *(["match"] if matches else []), *(t["slug"] for t in levels)]
     sort, descending = sort_choice(request.query_params, fields)
@@ -424,6 +442,7 @@ def show_game(
         " JOIN game_tags USING (tag_id) WHERE game_id = ? ORDER BY position",
         (game_id,),
     ).fetchall()
+    shown = expansions(database, game_id)
     return render(
         request,
         "game.html",
@@ -433,10 +452,10 @@ def show_game(
         tags=tags,
         features=features,
         levels=levels,  # always in the levels' own order, like everywhere else (D94)
-        expansions=expansions(database, game_id),
+        expansions=shown,
         base=find_game(database, game["base_game_id"]) if game["base_game_id"] else None,
         stats=history.game_stats(database, game_id),
-        matches=personal_matches(database, profile),
+        matches=personal_matches(database, profile, only={game_id, *(e["id"] for e in shown)}),
         lent=(away := loans.lent_games(database)),
         loan=away.get(game_id),
         location=locations.find(database, game["location_id"]) if game["location_id"] else None,
