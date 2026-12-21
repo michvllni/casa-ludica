@@ -23,7 +23,7 @@
       <nav aria-label="{{ t('menu') }}">
         <ul>
           {% for href, key in [('/', 'home'), ('/me', 'my_preferences'), ('/lobbies', 'lobbies'), ('/games', 'games'), ('/admin', 'admin')] %}
-          <li><a href="{{ href }}"{% if request.url.path == href or (href != '/' and request.url.path.startswith(href ~ '/')) %} aria-current="page"{% endif %}>{{ t(key) }}</a></li>
+          <li><a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% elif href != '/' and request.url.path.startswith(href ~ '/') %} aria-current="true"{% endif %}>{{ t(key) }}</a></li>
           {% endfor %}
         </ul>
       </nav>

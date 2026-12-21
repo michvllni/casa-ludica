@@ -33,7 +33,9 @@ def log_in(page: Page):
 def test_admin_logs_in_and_out(page: Page):
     log_in_with_the_form(page)
     page.get_by_role("button", name="Log out").click()
-    expect(page.locator(".menu summary")).to_be_visible()
+    expect(page.get_by_role("button", name="Log out")).to_have_count(0)
+    page.locator(".menu summary").click()
+    expect(page.get_by_role("link", name="Admin")).to_be_visible()
     page.goto("/admin/games/new")
     expect(page.get_by_label("Password")).to_be_visible()
 

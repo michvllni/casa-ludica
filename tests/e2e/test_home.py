@@ -1,6 +1,7 @@
 import re
 
 from playwright.sync_api import Page, expect
+from test_catalog import log_in
 
 
 def test_home_and_language_switch(page: Page):
@@ -61,3 +62,21 @@ def test_menu_opens_navigates_and_closes(page: Page):
     expect(lobbies).to_be_hidden()
     menu.click()
     expect(lobbies).to_have_attribute("aria-current", "page")
+
+
+def test_menu_stays_on_screen_with_large_text_on_a_small_phone(page: Page):
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.goto("/")
+    page.add_style_tag(content="html { font-size: 140%; }")
+    page.locator(".menu summary").click()
+    box = page.get_by_role("navigation", name="Menu").bounding_box()
+    assert box["x"] >= 0
+    assert box["x"] + box["width"] <= 320
+    page.check_width()
+
+
+def test_section_pages_mark_their_menu_entry(page: Page):
+    log_in(page)
+    page.goto("/admin/games/new")
+    page.locator(".menu summary").click()
+    expect(page.get_by_role("link", name="Admin")).to_have_attribute("aria-current", "true")

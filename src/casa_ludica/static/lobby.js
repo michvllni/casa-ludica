@@ -51,7 +51,14 @@ async function refresh() {
   // reload unless someone is typing
   const moved =
     summary?.dataset.host !== old?.dataset.host || summary?.dataset.state !== old?.dataset.state;
-  if (moved && !document.activeElement?.matches("input, textarea, select")) {
+  // An open menu (D125) would vanish under the reader's finger: reload once it closes
+  const menu = document.querySelector("details.menu");
+  if (moved && menu?.open) {
+    if (!menu.dataset.reload) {
+      menu.dataset.reload = "1";
+      menu.addEventListener("toggle", () => location.reload(), { once: true });
+    }
+  } else if (moved && !document.activeElement?.matches("input, textarea, select")) {
     location.reload();
     return;
   }

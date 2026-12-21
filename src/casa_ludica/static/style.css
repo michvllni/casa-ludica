@@ -92,7 +92,8 @@ button, .button, .choice {
   outline-offset: 2px;
 }
 
-.header-tools { display: flex; align-items: center; gap: 0.25rem; }
+/* margin-left keeps the tools on the right when they wrap below the brand (large text) */
+.header-tools { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }
 .languages { display: flex; }
 
 /* The menu (D125): a details element, so it opens without script too */
@@ -116,6 +117,7 @@ button, .button, .choice {
   top: calc(100% + 0.25rem);
   z-index: 10;
   min-width: 13rem;
+  max-width: calc(100vw - 2rem);
   padding: 0.25rem;
   border: 1px solid var(--border);
   border-radius: 0.6rem;
@@ -133,7 +135,11 @@ button, .button, .choice {
   text-decoration: none;
 }
 .menu a:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.menu a[aria-current="page"] { color: var(--accent); font-weight: 700; }
+.menu a[aria-current] { color: var(--accent); font-weight: 700; }
+@media (forced-colors: active) {
+  .menu[open] summary { outline: 1px solid CanvasText; }
+  .menu a[aria-current] { text-decoration: underline; }
+}
 
 .languages button {
   min-width: 2.75rem;
