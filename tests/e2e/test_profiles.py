@@ -18,7 +18,7 @@ def test_set_preferences_and_find_them_again(page: Page, unique):
     page.check_width()
     dice = page.get_by_role("group", name="Dice")
     cards = page.get_by_role("group", name="Cards")
-    luck = page.get_by_role("group", name="Luck")
+    luck = page.get_by_role("group", name="Luck", exact=True)
     expect(dice.get_by_role("radio", name="Don't care")).to_be_checked()
     # One slider per level: it starts at "Don't care", its far left; no "No thanks" (D115)
     slider = luck.get_by_role("slider")

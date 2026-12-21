@@ -249,7 +249,7 @@ def test_levels_start_unrated_and_moving_a_slider_rates_them(page: Page, unique)
         page.get_by_label(label).fill(value)
     for label, value in (("Minutes, at least", "20"), ("Minutes, at most", "30")):
         page.get_by_label(label).fill(value)
-    luck = page.get_by_role("group", name="Luck")
+    luck = page.get_by_role("group", name="Luck", exact=True)
     expect(luck.get_by_label("Not rated")).to_be_checked()
     expect(luck.get_by_role("slider")).to_have_attribute("aria-valuetext", "Not rated")
     page.check_width()
