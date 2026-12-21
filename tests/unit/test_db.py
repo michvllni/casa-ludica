@@ -419,3 +419,65 @@ def test_player_levels_become_whole_steps(tmp_path):
     connection.close()
     assert ("luck", 1, "integer") in [tuple(row) for row in rows]
     assert len(rows) == 4
+
+
+def test_risk_elimination_time_pressure_and_scary_join_the_features(tmp_path):
+    """0031 (D126): four features with their tags; a feature the admin made keeps its own."""
+    before = tmp_path / "before"
+    before.mkdir()
+    for file in db.MIGRATIONS_DIR.glob("00*.sql"):
+        if int(file.name[:4]) <= 30:
+            (before / file.name).write_text(file.read_text())
+    path = tmp_path / "casa.db"
+    db.migrate(path, before)
+    connection = db.connect(path)
+    with connection:
+        # The admin already made "Zeitdruck" by hand, with a slug of its own
+        connection.execute(
+            "INSERT INTO traits (slug, name_de, name_en, position, kind, description_de,"
+            " description_en) VALUES ('zeitdruck', 'Zeitdruck', 'Hurry', 99, 'feature', 'x', 'y')"
+        )
+        connection.execute("INSERT INTO tags (name, kind) VALUES ('Russian roulette', 'mechanic')")
+    connection.close()
+
+    db.migrate(path)
+    connection = db.connect(path)
+    features = {
+        slug: sorted(tags.split("|")) if tags else []
+        for slug, tags in connection.execute(
+            "SELECT slug, group_concat(tags.name, '|') FROM traits"
+            " LEFT JOIN feature_tags ON feature_tags.trait_id = traits.id"
+            " LEFT JOIN tags ON tags.id = feature_tags.tag_id"
+            " WHERE traits.kind = 'feature' GROUP BY slug"
+        )
+    }
+    main = dict(
+        connection.execute(
+            "SELECT slug, tags.name FROM feature_tags JOIN traits ON traits.id = trait_id"
+            " JOIN tags ON tags.id = tag_id WHERE is_primary = 1"
+        )
+    )
+    positions = [row[0] for row in connection.execute("SELECT position FROM traits")]
+    connection.close()
+    assert features["risk"] == ["Push Your Luck", "Russian roulette"]
+    assert features["elimination"] == ["Player Elimination"]
+    assert features["scary"] == ["Horror"]
+    assert "time-pressure" not in features and features["zeitdruck"] == []
+    # Being knocked out counts once, no longer also as direct conflict
+    assert features["conflict"] == ["Fighting", "Take That"]
+    assert main["risk"] == "Push Your Luck" and main["elimination"] == "Player Elimination"
+    assert len(positions) == len(set(positions))
+
+
+def test_new_databases_start_with_the_four_features(tmp_path):
+    path = tmp_path / "casa.db"
+    db.migrate(path)
+    connection = db.connect(path)
+    slugs = {row[0] for row in connection.execute("SELECT slug FROM traits")}
+    real_time = connection.execute(
+        "SELECT tags.name FROM feature_tags JOIN traits ON traits.id = trait_id"
+        " JOIN tags ON tags.id = tag_id WHERE slug = 'time-pressure' ORDER BY is_primary DESC"
+    ).fetchall()
+    connection.close()
+    assert {"risk", "elimination", "time-pressure", "scary"} <= slugs
+    assert [row[0] for row in real_time] == ["Real-Time", "Speed Matching"]

@@ -213,7 +213,8 @@ def test_a_level_of_zero_is_kept(api):
 def test_features_and_tags_list_what_a_game_can_be_tagged_with(api):
     features = {row["slug"]: row for row in api.get("/api/v1/features").json()}
     assert features["conflict"]["main_tag"] == "Take That"
-    assert "Player Elimination" in features["conflict"]["tags"]
+    assert "Player Elimination" not in features["conflict"]["tags"]  # its own feature (D126)
+    assert features["elimination"]["main_tag"] == "Player Elimination"
     assert features["theme"]["main_tag"] == "Thematic"
     assert "board" not in features  # dropped: almost every game has a board (D105)
     assert "complexity" not in features  # levels are not features
