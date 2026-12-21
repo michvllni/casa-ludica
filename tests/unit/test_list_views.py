@@ -62,3 +62,46 @@ def test_tiles_are_remembered_on_the_device(admin, device):
     assert '<ul class="games">' in phone.get("/games?view=list").text
     assert '<ul class="games">' in phone.get("/games").text
     assert '<ul class="games">' in phone.get("/games?view=nonsense").text
+
+
+def my_matches(page):
+    return re.findall(r'<small class="match[^"]*">Your match: (.*?)</small>', page)
+
+
+def test_logged_in_players_see_their_match(admin, device):
+    """How well each game suits the logged-in player, as on the suggestions page (D123)."""
+    add(admin, title="Card game", tag="2")
+    add(admin, title="Dice game", tag="1")
+    add(admin, title="Dice expansion", tag="1", base_game_id="2")
+    # Nobody logged in, or nothing said yet: no match, which would be 50 % everywhere
+    assert my_matches(device().get("/games").text) == []
+    newcomer = device()
+    newcomer.post("/profiles", data={"name": "Cleo"})
+    page = newcomer.get("/games").text
+    assert my_matches(page) == []
+    assert '<option value="match"' not in page
+    assert newcomer.get("/games?sort=match").text.count('<option value="title" selected>') == 1
+
+    anna = device()
+    anna.post("/profiles", data={"name": "Anna"})
+    anna.post("/me", data={"trait-3": "1"})  # likes dice
+    page = anna.get("/games").text
+    assert titles(page) == ["Card game", "Dice game"]
+    card, dice = my_matches(page)
+    assert int(dice.rstrip("%")) > int(card.rstrip("%"))
+    assert '<option value="match">Best match</option>' in page
+    assert titles(anna.get("/games?sort=match").text) == ["Dice game", "Card game"]
+    assert titles(anna.get("/games?sort=match&order=asc").text) == ["Card game", "Dice game"]
+    # The game page, and its expansions there
+    game = anna.get("/games/2").text
+    assert f'<p class="match">Your match: {dice}</p>' in game
+    assert my_matches(game) == [dice]
+
+    # A refused feature shows instead of a number, like on the suggestions page
+    bo = device()
+    bo.post("/profiles", data={"name": "Bo"})
+    bo.post("/me", data={"trait-3": "-1"})
+    page = bo.get("/games").text
+    assert '<small class="match off">Your match: No thanks</small>' in page
+    assert '<p class="match off">Your match: No thanks</p>' in bo.get("/games/2").text
+    assert titles(bo.get("/games?sort=match").text) == ["Card game", "Dice game"]

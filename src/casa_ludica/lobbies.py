@@ -18,7 +18,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import FormData
 
 from casa_ludica import db, games, history, profiles, ranking, voting
-from casa_ludica.suggest import DEFAULT_COUNT, MAX_COUNT, load_players, suggestion_context
+from casa_ludica.players import load_players
+from casa_ludica.suggest import DEFAULT_COUNT, MAX_COUNT, suggestion_context
 from casa_ludica.web import (
     CurrentProfile,
     Database,

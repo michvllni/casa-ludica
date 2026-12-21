@@ -15,13 +15,18 @@
 </span>
 {% endmacro %}
 
-{% macro game_list(games, t, expansions={}, level_traits=[], level_values={}, lent={}, view='list', sorted_level=None) %}
+{# How well a game suits the logged-in player (D123); s is its suggestion from games.personal_matches #}
+{% macro my_match(s, t) -%}
+{{ t('your_match', value=t('no_thanks') if s.disliked else t('too_much_short') if s.too_much else t('percent', value=(s.details.average * 100)|round|int)) }}
+{%- endmacro %}
+
+{% macro game_list(games, t, expansions={}, level_traits=[], level_values={}, lent={}, view='list', sorted_level=None, matches={}) %}
 <ul class="games{{ ' tiles' if view == 'tiles' }}">
   {% for game in games %}
   <li><a class="choice" href="/games/{{ game.id }}">
     {% set cover = game.cover or bgg_covers.get(game.id) %}
     {% if cover %}<img src="/covers/{{ cover }}" alt="" loading="lazy">{% else %}<img src="/static/icon.svg" alt="" class="placeholder">{% endif %}
-    <span><strong>{{ game.title }}</strong><small class="facts">{{ facts(game, t) }}</small>{% if game.id in expansions %}<small>{{ t('with_expansion', title=expansions[game.id].title) }}</small>{% endif %}{% if game.id in lent %}<small class="lent">{{ t('lent_to', name=lent[game.id].name) }}</small>{% endif %}</span>
+    <span><strong>{{ game.title }}</strong><small class="facts">{{ facts(game, t) }}</small>{% if game.id in matches %}{% set s = matches[game.id] %}<small class="match{{ ' off' if s.disliked or s.too_much }}">{{ my_match(s, t) }}</small>{% endif %}{% if game.id in expansions %}<small>{{ t('with_expansion', title=expansions[game.id].title) }}</small>{% endif %}{% if game.id in lent %}<small class="lent">{{ t('lent_to', name=lent[game.id].name) }}</small>{% endif %}</span>
     {% if level_traits %}{{ level_bars(level_values.get(game.id, {}), level_traits, t, sorted_level) }}{% endif %}
   </a></li>
   {% endfor %}

@@ -1,3 +1,5 @@
+import re
+
 from playwright.sync_api import Page, expect
 from test_catalog import log_in
 
@@ -42,3 +44,40 @@ def test_ranked_suggestions_with_reasons(page: Page, unique):
     page.get_by_role("button", name="Deutsch").click()
     expect(page.get_by_role("heading", name="Vorschläge für 2 Personen")).to_be_visible()
     expect(page.get_by_label("Personen", exact=True)).to_have_value("2")
+
+
+def test_own_match_in_the_catalog(page: Page, unique):
+    """A logged-in player sees how well each game suits them, and can sort by it (D123)."""
+    log_in(page)
+    # For more players than other tests ask for, so these games don't crowd their suggestions
+    add_game(page, f"{unique} cards", (11, 12), "Card Game")
+    add_game(page, f"{unique} dice", (11, 12), "Dice Rolling")
+    page.goto("/profiles/new")
+    page.get_by_label("Name").fill(unique)
+    page.get_by_role("button", name="Create profile").click()
+    page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it").check()
+    page.get_by_role("group", name="Cards").get_by_role("radio", name="No thanks").check()
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("status")).to_have_text("Saved.")
+
+    page.goto(f"/games?q={unique}")
+    page.get_by_label("Sort by").select_option("Best match")
+    expect(page).to_have_url(re.compile(r"sort=match"))
+    games = page.locator("ul.games > li")
+    expect(games).to_have_count(2)
+    expect(games.first).to_contain_text(f"{unique} dice")
+    expect(games.first.locator(".match")).to_have_text(re.compile(r"^Your match: \d+%$"))
+    expect(games.last.locator(".match")).to_have_text("Your match: No thanks")
+    page.check_width()
+    page.check_accessibility()
+    page.get_by_role("link", name="Tiles").click()
+    expect(games.first.locator(".match")).to_be_visible()
+    page.check_width()
+    page.check_accessibility()
+
+    games.first.get_by_role("link").click()
+    expect(page.locator("p.match")).to_have_text(re.compile(r"^Your match: \d+%$"))
+    page.check_width()
+    page.check_accessibility()
+    page.get_by_role("button", name="Deutsch").click()
+    expect(page.locator("p.match")).to_have_text(re.compile(r"^Passt zu dir: \d+ %$"))
