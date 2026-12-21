@@ -139,9 +139,8 @@ A label you don't know: describe it and ask which level it fits, instead of gues
 **Tags:** propose the features the game clearly has, using tag names from `/api/v1/tags` and
 `/api/v1/features` spelled exactly as listed:
 
-- Conflict (attacking others or taking their things): "Take That", or "Fighting" when it fits.
-- Elimination (you can be knocked out before the end): "Player Elimination". Its own feature,
-  not conflict.
+- Conflict (attacking others or taking their things, knocking them out): "Take That", or
+  "Player Elimination" / "Fighting" when they fit.
 - Risk (deciding to push on or keep what you have): "Push Your Luck".
 - Time pressure (against the clock or racing each other, quick reactions): "Real-Time",
   "Speed Matching".

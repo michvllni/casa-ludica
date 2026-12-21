@@ -298,7 +298,6 @@ def test_conflict_and_theme_become_features(tmp_path):
         (1, "conflict", 1),
         (1, "theme", 1),
         (2, "conflict", -1),
-        (2, "elimination", -1),  # 0031 carries the refusal over (D126)
     ]
     levels = connection.execute(
         "SELECT profile_id, slug FROM level_preferences JOIN traits ON traits.id = trait_id"
@@ -453,18 +452,17 @@ def add_trait(connection, slug, name_de, name_en):
     )
 
 
-def test_risk_elimination_time_pressure_and_scary_join_the_features(tmp_path):
-    """0031 (D126): four features with their tags; refusing conflict refuses elimination too."""
+def test_risk_time_pressure_and_scary_join_the_features(tmp_path):
+    """0031 (D126) and 0032 (D127): three features with their tags; being knocked out stays
+    direct conflict."""
     path = before_0031(tmp_path)
     connection = db.connect(path)
     with connection:
         connection.execute("INSERT INTO tags (name, kind) VALUES ('Russian roulette', 'mechanic')")
         connection.execute("INSERT INTO profiles (id, name, name_key) VALUES (1, 'Bo', 'bo')")
-        connection.execute("INSERT INTO profiles (id, name, name_key) VALUES (2, 'Cy', 'cy')")
-        connection.executemany(
+        connection.execute(
             "INSERT INTO preferences (profile_id, trait_id, choice)"
-            " SELECT ?, id, ? FROM traits WHERE slug = 'conflict'",
-            [(1, -1), (2, 1)],
+            " SELECT 1, id, -1 FROM traits WHERE slug = 'conflict'"
         )
     connection.close()
 
@@ -477,9 +475,8 @@ def test_risk_elimination_time_pressure_and_scary_join_the_features(tmp_path):
             " JOIN tags ON tags.id = tag_id WHERE is_primary = 1"
         )
     )
-    refusals = connection.execute(
-        "SELECT profile_id, slug, choice FROM preferences JOIN traits ON traits.id = trait_id"
-        " WHERE slug = 'elimination'"
+    preferences = connection.execute(
+        "SELECT slug, choice FROM preferences JOIN traits ON traits.id = trait_id"
     ).fetchall()
     positions = [row[0] for row in connection.execute("SELECT position FROM traits")]
     dexterity = connection.execute(
@@ -487,14 +484,12 @@ def test_risk_elimination_time_pressure_and_scary_join_the_features(tmp_path):
     ).fetchone()[0]
     connection.close()
     assert features["risk"] == ["Push Your Luck", "Russian roulette"]
-    assert features["elimination"] == ["Player Elimination"]
     assert features["time-pressure"] == ["Real-Time", "Speed Matching"]
     assert features["scary"] == ["Horror"]
-    # Being knocked out counts once, no longer also as direct conflict
-    assert features["conflict"] == ["Fighting", "Take That"]
-    assert main["risk"] == "Push Your Luck" and main["elimination"] == "Player Elimination"
-    # Only the refusal carries over: liking conflict says nothing about being knocked out
-    assert [tuple(row) for row in refusals] == [(1, "elimination", -1)]
+    assert "elimination" not in features
+    assert features["conflict"] == ["Fighting", "Player Elimination", "Take That"]
+    assert main["risk"] == "Push Your Luck" and main["conflict"] == "Take That"
+    assert [tuple(row) for row in preferences] == [("conflict", -1)]
     assert len(positions) == len(set(positions))
     assert "quick" not in dexterity
 
@@ -503,22 +498,14 @@ def test_traits_the_admin_made_stay_as_they_are(tmp_path):
     path = before_0031(tmp_path)
     connection = db.connect(path)
     with connection:
-        # Same German name, same English name, same slug with a main tag of its own, and an
-        # elimination feature under another name that already counts Player Elimination
+        # Same German name, same English name, and the same slug with a main tag of its own
         add_trait(connection, "zeitdruck", "Zeitdruck", "Hurry")
         add_trait(connection, "spooky", "Unheimlich", "Scary")
         add_trait(connection, "risk", "Wagnis", "Gamble")
-        add_trait(connection, "raus", "Rausfliegen", "Knocked out")
         connection.execute(
             "INSERT INTO feature_tags (trait_id, tag_id, is_primary)"
             " SELECT traits.id, tags.id, 1 FROM traits, tags"
-            " WHERE (traits.slug = 'risk' AND tags.name = 'Dice Rolling')"
-            "    OR (traits.slug = 'raus' AND tags.name = 'Player Elimination')"
-        )
-        connection.execute("INSERT INTO profiles (id, name, name_key) VALUES (1, 'Bo', 'bo')")
-        connection.execute(
-            "INSERT INTO preferences (profile_id, trait_id, choice)"
-            " SELECT 1, id, -1 FROM traits WHERE slug = 'conflict'"
+            " WHERE traits.slug = 'risk' AND tags.name = 'Dice Rolling'"
         )
     connection.close()
 
@@ -526,32 +513,66 @@ def test_traits_the_admin_made_stay_as_they_are(tmp_path):
     connection = db.connect(path)
     features = feature_tags(connection)
     slugs = {row[0] for row in connection.execute("SELECT slug FROM traits")}
-    preferences = connection.execute("SELECT count(*) FROM preferences").fetchone()[0]
     connection.close()
     assert "time-pressure" not in slugs and "scary" not in slugs
     assert features["zeitdruck"] == features["spooky"] == []
     assert features["risk"] == ["Dice Rolling"]
-    assert "elimination" in slugs  # its names are free; the admin's "raus" is another feature
-    assert preferences == 2  # the conflict refusal, now also one for elimination
-    # Another feature counts Player Elimination, so conflict lets go of it
-    assert "Player Elimination" not in features["conflict"]
 
 
-def test_conflict_keeps_elimination_when_no_other_feature_has_it(tmp_path):
+def test_an_elimination_feature_the_admin_made_keeps_player_elimination(tmp_path):
     path = before_0031(tmp_path)
     connection = db.connect(path)
     with connection:
-        add_trait(connection, "out", "Ausscheiden", "Out")
+        add_trait(connection, "raus", "Rausfliegen", "Knocked out")
+        connection.execute(
+            "INSERT INTO feature_tags (trait_id, tag_id, is_primary)"
+            " SELECT traits.id, tags.id, 1 FROM traits, tags"
+            " WHERE traits.slug = 'raus' AND tags.name = 'Player Elimination'"
+        )
     connection.close()
     db.migrate(path)
     connection = db.connect(path)
     features = feature_tags(connection)
     connection.close()
-    assert features["out"] == []
-    assert "Player Elimination" in features["conflict"]
+    assert features["raus"] == ["Player Elimination"]
+    assert "Player Elimination" not in features["conflict"]  # counted once
 
 
-def test_new_databases_start_with_the_four_features(tmp_path):
+def test_conflict_gets_its_main_tag_back(tmp_path):
+    """An admin who made Player Elimination conflict's main tag finds it main again."""
+    path = before_0031(tmp_path)
+    connection = db.connect(path)
+    with connection:
+        connection.execute(
+            "UPDATE feature_tags SET is_primary = (tag_id ="
+            " (SELECT id FROM tags WHERE name = 'Player Elimination'))"
+            " WHERE trait_id = (SELECT id FROM traits WHERE slug = 'conflict')"
+        )
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    main = connection.execute(
+        "SELECT tags.name FROM feature_tags JOIN traits ON traits.id = trait_id"
+        " JOIN tags ON tags.id = tag_id WHERE slug = 'conflict' AND is_primary = 1"
+    ).fetchall()
+    connection.close()
+    assert [row[0] for row in main] == ["Player Elimination"]
+
+
+def test_an_ausscheiden_the_admin_made_stays(tmp_path):
+    path = before_0031(tmp_path)
+    connection = db.connect(path)
+    with connection:
+        add_trait(connection, "elimination", "Ausscheiden", "Elimination")
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    kept = connection.execute("SELECT count(*) FROM traits WHERE slug = 'elimination'").fetchone()
+    connection.close()
+    assert kept[0] == 1
+
+
+def test_new_databases_start_with_the_three_features(tmp_path):
     path = tmp_path / "casa.db"
     db.migrate(path)
     connection = db.connect(path)
@@ -561,5 +582,5 @@ def test_new_databases_start_with_the_four_features(tmp_path):
         " JOIN tags ON tags.id = tag_id WHERE slug = 'time-pressure' ORDER BY is_primary DESC"
     ).fetchall()
     connection.close()
-    assert {"risk", "elimination", "time-pressure", "scary"} <= slugs
+    assert {"risk", "time-pressure", "scary"} <= slugs and "elimination" not in slugs
     assert [row[0] for row in real_time] == ["Real-Time", "Speed Matching"]
