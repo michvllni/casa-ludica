@@ -47,6 +47,18 @@ def test_player_pages(page: Page, unique):
     page.check_accessibility()  # with the status message shown
     for path in ["/me/pin", "/me/plays", "/suggest", "/lobbies"]:
         visit(page, path)
+    page.goto("/me/pin")
+    page.get_by_label("New PIN").fill("2468")
+    page.get_by_role("button", name="Save PIN").click()
+    expect(page.get_by_role("status")).to_be_visible()
+    page.context.clear_cookies()  # back to choosing a profile
+    page.goto("/")
+    page.locator('a[href*="/enter"]', has_text=unique).click()
+    expect(page.get_by_label("PIN")).to_be_visible()
+    page.check_accessibility()  # asks for the PIN
+    page.get_by_label("PIN").fill("2468")
+    page.get_by_role("button", name="Continue").click()
+    expect(page.get_by_role("link", name="What shall we play?")).to_be_visible()
     page.goto("/suggest")
     page.get_by_label("Players").fill("2")
     page.get_by_role("button", name="Show suggestions").click()
@@ -54,6 +66,10 @@ def test_player_pages(page: Page, unique):
     page.goto("/lobbies")
     page.get_by_role("button", name="Open a lobby").click()
     expect(page).to_have_url(re.compile(r"/lobbies/[A-Z]{4}$"))
+    page.check_accessibility()
+    visit(page, page.url + "/games")
+    response = page.goto("/lobbies/QQQQ")  # no such lobby
+    assert response.status == 404
     page.check_accessibility()
 
 
@@ -75,6 +91,25 @@ def test_admin_pages(page: Page, unique):
         "/admin/profiles",
         "/admin/tokens",
         "/admin/password",
+        f"/admin/games/{game_id}/bgg",
     ]
     for path in paths:
+        visit(page, path)
+
+    page.goto("/admin/locations")
+    page.get_by_label("New location").fill(unique)
+    page.get_by_role("button", name="Add").click()
+    expect(page.get_by_role("status")).to_be_visible()
+    page.check_accessibility()
+    page.goto("/admin/traits")
+    trait = page.locator('a[href^="/admin/traits/"]:not([href*="new"])').first.get_attribute("href")
+    page.goto("/admin/tags")
+    tag = page.locator('a[href^="/admin/tags/"][href$="/delete"]').first.get_attribute("href")
+    page.goto("/admin/profiles")
+    profile = page.locator('a[href^="/admin/profiles/"]').first.get_attribute("href")
+    page.goto("/admin/locations")
+    location = page.locator('a[href^="/admin/locations/"][href$="/delete"]').first.get_attribute(
+        "href"
+    )
+    for path in [trait, trait + "/delete", tag, profile, location]:
         visit(page, path)

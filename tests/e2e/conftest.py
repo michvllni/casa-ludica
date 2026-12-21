@@ -1,3 +1,5 @@
+import functools
+import hashlib
 import os
 import socket
 import subprocess
@@ -13,6 +15,7 @@ from fake_bgdb import serve_fake_bgdb
 from fake_bgg import serve_fake_bgg
 from fake_gameupc import KEY as GAMEUPC_KEY
 from fake_gameupc import serve_fake_gameupc
+from playwright.sync_api import Error as PlaywrightError
 
 
 @pytest.fixture(scope="session")
@@ -165,22 +168,37 @@ def browser_type_launch_args(browser_type_launch_args, browser_name):
 
 
 AXE = Path(__file__).parent / "vendor" / "axe-core" / "axe.min.js"
-# WCAG 2.2 A and AA; best-practice rules only inform, they don't fail a test
-AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"]
+# axe-core 4.14.1 as published on npm (see the vendor README); a changed file fails every check
+AXE_SHA256 = "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c"
+# WCAG 2.0, 2.1 and 2.2 A and AA (axe has no rules tagged wcag22a); best practices don't count
+AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 SERIOUS = {"serious", "critical"}
+AXE_RUN = """tags => axe.run(document, {runOnly: {type: "tag", values: tags},
+    resultTypes: ["violations"]}).then(r => r.violations.map(v => ({
+    id: v.id, impact: v.impact, help: v.help,
+    nodes: v.nodes.map(n => n.target.join(" ")).slice(0, 5)})))"""
+
+
+@functools.cache
+def axe_source() -> str:
+    data = AXE.read_bytes()
+    assert hashlib.sha256(data).hexdigest() == AXE_SHA256, f"{AXE} is not the checked axe-core"
+    return data.decode()
 
 
 def check_accessibility(page):
     """Fails on serious or critical WCAG findings by axe-core on the page as it is now (D122)."""
-    if not page.evaluate("typeof window.axe !== 'undefined'"):
-        page.add_script_tag(path=AXE)
-    found = page.evaluate(
-        """tags => axe.run(document, {runOnly: {type: "tag", values: tags},
-            resultTypes: ["violations"]}).then(r => r.violations.map(v => ({
-            id: v.id, impact: v.impact, help: v.help,
-            nodes: v.nodes.map(n => n.target.join(" ")).slice(0, 5)})))""",
-        AXE_TAGS,
-    )
+    for attempt in (1, 2):
+        # A live update may still be reloading the page; axe needs one settled document
+        page.wait_for_load_state()
+        try:
+            if not page.evaluate("typeof window.axe !== 'undefined'"):
+                page.add_script_tag(content=axe_source())
+            found = page.evaluate(AXE_RUN, AXE_TAGS)
+            break
+        except PlaywrightError as error:
+            if attempt == 2 or "context was destroyed" not in str(error):
+                raise
     serious = [v for v in found if v["impact"] in SERIOUS]
     assert serious == [], f"{page.url}: " + "; ".join(
         f"{v['id']} ({v['impact']}): {v['help']} at {', '.join(v['nodes'])}" for v in serious

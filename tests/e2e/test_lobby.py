@@ -125,6 +125,10 @@ def test_two_phones_vote(page: Page, browser: Browser, base_url, unique):
         )
         page.check_width()
         page.check_accessibility(other)
+        other.goto("/me/plays")  # with the play just logged
+        expect(other.locator("ul.plays > li").first).to_be_visible()
+        page.check_accessibility(other)
+        other.goto(f"/lobbies/{code}")
 
         # A new vote brings every phone back to the start
         page.get_by_role("button", name="Vote again").click()
