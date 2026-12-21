@@ -1105,6 +1105,7 @@ TEXTS: dict[str, tuple[str, str]] = {
         "No game fits these limits.",
     ),
     "percent": ("{value} %", "{value}%"),
+    "your_match": ("Passt zu dir: {value}", "Your match: {value}"),
     "because": ("Passt wegen: {traits}", "Good fit for: {traits}"),
     "dislikes": ("{name} mag „{trait}“ nicht.", "{name} doesn't like “{trait}”."),
     "with_expansion": ("Mit der Erweiterung „{title}“", "With the expansion “{title}”"),

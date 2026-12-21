@@ -439,6 +439,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* Lending (D102) */
 .lent { color: var(--accent); font-weight: 600; }
 .location { font-weight: 600; }
+/* How well a game suits the logged-in player (D123) */
+.match, .games small.match { color: var(--accent); font-weight: 700; }
+.match.off, .games small.match.off { color: var(--muted); }
 .lending { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 1rem; margin: 1.5rem 0; }
 .lending label { margin: 0; }
 .lending .hint { flex-basis: 100%; margin: 0; }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import facts, game_list with context %}
+{% from "macros.html" import facts, game_list, my_match with context %}
 {% block title %}{{ game.title }} – Casa Ludica{% endblock %}
 {% block content %}
 {% set cover = game.cover or (bgg_link.cover if bgg_link else None) %}
@@ -7,6 +7,7 @@
 <h1>{{ game.title }}</h1>
 {% if base %}<p><a href="/games/{{ base.id }}">{{ t('expansion_for', title=base.title) }}</a></p>{% endif %}
 <p class="facts">{{ facts(game, t) }}</p>
+{% if game.id in matches %}{% set s = matches[game.id] %}<p class="match{{ ' off' if s.disliked or s.too_much }}">{{ my_match(s, t) }}</p>{% endif %}
 {% if location %}<p class="location">{{ t('location_is', name=location.name) }}</p>{% endif %}
 {% if loan %}<p class="lent">{{ t('lent_to_since', name=loan.name, date=loan.lent_on|day) }}</p>{% endif %}
 {% set from_bgg = bgg_link.game if bgg_link else None %}
@@ -42,7 +43,7 @@
 {% endif %}
 {% if expansions %}
 <h2>{{ t('expansions') }}</h2>
-{{ game_list(expansions, t, lent=lent) }}
+{{ game_list(expansions, t, lent=lent, matches=matches) }}
 {% endif %}
 {% set slug = game.bgdb_slug %}{% if slug or game.bgdb_id %}{% include "_bgdb_credit.html" %}{% endif %}
 {% if bgg_link %}{% set bgg_id = bgg_link.bgg_id %}{% include "_bgg_credit.html" %}{% endif %}
