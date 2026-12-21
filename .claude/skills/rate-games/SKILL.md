@@ -115,7 +115,7 @@ labels map like this:
 | Kreativität, Kreativer, Fantasie | creativity |
 | Komplexität, Regelaufwand, Anspruch | complexity |
 | Sofort-Losspieler, Einstieg | low complexity (a high bar means low complexity); confirm with BGG weight |
-| Riskierer, Risiko | no level: suggests the tag "Push Your Luck" and some luck |
+| Riskierer, Risiko | no level: the feature Risiko, tag "Push Your Luck" (some luck too, if chance decides) |
 
 A label you don't know: describe it and ask which level it fits, instead of guessing.
 
@@ -139,8 +139,13 @@ A label you don't know: describe it and ask which level it fits, instead of gues
 **Tags:** propose the features the game clearly has, using tag names from `/api/v1/tags` and
 `/api/v1/features` spelled exactly as listed:
 
-- Conflict (attacking others or taking their things): "Take That", or "Player Elimination" /
-  "Fighting" when they fit.
+- Conflict (attacking others or taking their things): "Take That", or "Fighting" when it fits.
+- Elimination (you can be knocked out before the end): "Player Elimination". Its own feature,
+  not conflict.
+- Risk (deciding to push on or keep what you have): "Push Your Luck".
+- Time pressure (against the clock or racing each other, quick reactions): "Real-Time",
+  "Speed Matching".
+- Scary (horror, monsters): "Horror".
 - Theme (getting drawn into a world or story): "Thematic" when the theme carries the game;
   "Storytelling", "Narrative Choice / Paragraph" or "Adventure" when they fit.
 - The game's main BGG mechanics and categories for the other features (dice, cards,
