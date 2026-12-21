@@ -93,7 +93,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 
 - [x] Title search and import from BGDB, in German and English (D69, D70)
 - [x] BGG import for covers and missing data, following the [BGG rules](#bgg-rules) (D79, D80;
-  built and tested against made-up answers, waits for the token to be tried for real)
+  tried for real with the token: all games linked, BGG covers shown, D92/D93)
 - [x] Delete all BGG data with one command, in case BGG ends the license (README, "BGG data")
 - [x] Barcode scanning in the browser, with typed entry as a fallback: a photo of the barcode,
   read on the server (D75)
@@ -110,7 +110,8 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 - [x] Respect request limits; show a clear message when one is reached (D74)
 
 **Done when:** a game can be added by scanning its box with the admin's phone (D76), and the BGG
-import works. Scanning: done on 2026-12-18 with an Android phone.
+import works. Scanning: done on 2026-12-18 with an Android phone. BGG import: done on 2026-12-19,
+when every game was linked to BGG (D93).
 
 ### Phase 4: history and ratings
 
@@ -418,7 +419,8 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D117 | 2026-12-20 | The game length preference is an upper limit, "Spiele bis etwa"/"Games up to about": a game up to that length gets the full 20%, a longer one the liked length divided by its typical length (60 minutes liked, 120 minutes game: half); the slider's end, 180+, sets no limit. Before, shorter games lost as much as longer ones, though short games are often played several rounds. Saved values keep their number and now mean the limit; the evening's maximum length still rules games out. | Short games get replayed; only "too long" is a personal taste, the evening's time is the lobby's limit | No migration: the stored minutes keep their meaning as the new limit |
 | D118 | 2026-12-20 | Little waiting (fast) is one-sided: a game with more than the player's level counts fully, less costs as before, and more never moves a game below the line. Before, someone with fast at 1 pushed every game where everyone plays at once below the line for the whole group. | Nobody minds waiting less than they would accept | Other levels stay two-sided: too simple or too much talking can be as wrong as too much |
 | D119 | 2026-12-20 | The feature part counts what a game has of a player's liked features, not what it lacks: the best gives 0.8, the second 0.1 more, the third another 0.1, divided by what the player's likes can reach (one like: 0.8, two: 0.9, three or more: 1), so a game with all of someone's likes (up to three) is full. Before it was the share of all liked features, so a game with only liked features lost points for the ones it didn't have, and liking more features lowered every game and the player's say in the group. | A like means "I enjoy this", not "I want all of these at once" | Only the best feature counting (no bonus for more); share of liked features (the old rule) |
-| D120 | 2026-12-21 | BGG's weight stays a reference next to the complexity in the admin form and is not copied into it; complexity comes from BGDB on import and from the admin or the API after that. The project is released under the MIT License; bundled third-party files keep their terms (README, License). | Copying would overwrite values already checked; the weight is visible for comparison. MIT is short and matches the stack; MPL 2.0's copyleft wouldn't cover hosting a changed copy, AGPL was not wanted | Copying the BGG weight on linking; MPL 2.0; AGPL-3.0 |
+| D120 | 2026-12-21 | BGG's weight stays a reference next to the complexity in the admin form and is not copied into it; complexity comes from BGDB on import and from the admin or the API after that | Copying would overwrite values already checked, and the weight is visible for comparison anyway; copying on linking was the alternative | Michael |
+| D121 | 2026-12-21 | The project is released under the MIT License; bundled third-party files and fetched data keep their own terms (README, "License") | Short and permissive, like the libraries it uses. MPL 2.0's copyleft wouldn't cover hosting a changed copy, and AGPL-3.0 was not wanted | Michael |
 
 ## Open questions
 
@@ -490,7 +492,7 @@ Newest first.
 - 2026-12-20: Levels lose "no thanks": the slider starts at "don't care", and a saved "no thanks" becomes 1 (D115). Version 0.17.0.
 - 2026-12-20: Invisible characters leave titles and descriptions on every save and in the collection (D116). Version 0.18.0.
 - 2026-12-20: The game length preference is an upper limit: shorter games no longer lose points (D117); more than the preferred little waiting never costs (D118); a game's liked features count without a cost for the ones it lacks (D119). Version 0.19.0.
-- 2026-12-21: Phase 3 done: BGG's weight stays a reference (D120). MIT License added. GameUPC client checked against the test service while the production key is pending.
+- 2026-12-21: Phase 3 done: BGG's weight stays a reference (D120). MIT License added (D121), also in the image. GameUPC client checked against the test service while the production key is pending.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable
