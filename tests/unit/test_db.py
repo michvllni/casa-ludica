@@ -584,3 +584,47 @@ def test_new_databases_start_with_the_three_features(tmp_path):
     connection.close()
     assert {"risk", "time-pressure", "scary"} <= slugs and "elimination" not in slugs
     assert [row[0] for row in real_time] == ["Real-Time", "Speed Matching"]
+
+
+def test_building_deduction_party_and_teams_join_the_features(tmp_path):
+    """0033 (D128): four features with their tags; one the admin made keeps its own."""
+    before = tmp_path / "before"
+    before.mkdir()
+    for file in db.MIGRATIONS_DIR.glob("00*.sql"):
+        if int(file.name[:4]) <= 32:
+            (before / file.name).write_text(file.read_text())
+    path = tmp_path / "casa.db"
+    db.migrate(path, before)
+    connection = db.connect(path)
+    with connection:
+        add_trait(connection, "mannschaft", "Mannschaft", "Teams")
+    connection.close()
+
+    db.migrate(path)
+    connection = db.connect(path)
+    features = feature_tags(connection)
+    main = dict(
+        connection.execute(
+            "SELECT slug, tags.name FROM feature_tags JOIN traits ON traits.id = trait_id"
+            " JOIN tags ON tags.id = tag_id WHERE is_primary = 1"
+        )
+    )
+    names = dict(connection.execute("SELECT slug, name_de FROM traits"))
+    positions = [row[0] for row in connection.execute("SELECT position FROM traits")]
+    connection.close()
+    assert features["building"] == [
+        "City Building",
+        "Network and Route Building",
+        "Tableau Building",
+        "Territory Building",
+        "Tile Placement",
+    ]
+    assert features["deduction"] == ["Deduction"]
+    assert features["party"] == ["Humor", "Party Game"]
+    assert "teams" not in features and features["mannschaft"] == []
+    assert main["building"] == "City Building" and main["party"] == "Party Game"
+    assert names["deduction"] == "Ermitteln & Schlussfolgern"
+    # Deck building stays with cards, and "Family" counts for nothing (complexity says it)
+    assert "Deck, Bag, and Pool Building" in features["cards"]
+    assert not any("Family" in tags for tags in features.values())
+    assert len(positions) == len(set(positions))
