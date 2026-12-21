@@ -13,8 +13,8 @@
     <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="28" height="28">Casa Ludica</a>
     <form class="languages" method="post" action="/language" aria-label="{{ t('language') }}">
       <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query and request.method == 'GET' %}?{{ request.url.query }}{% endif %}">
-      <button name="language" value="de" lang="de" aria-label="Deutsch" aria-pressed="{{ 'true' if language == 'de' else 'false' }}">DE</button>
-      <button name="language" value="en" lang="en" aria-label="English" aria-pressed="{{ 'true' if language == 'en' else 'false' }}">EN</button>
+      <button name="language" value="de" lang="de" aria-pressed="{{ 'true' if language == 'de' else 'false' }}">DE<span class="visually-hidden"> Deutsch</span></button>
+      <button name="language" value="en" lang="en" aria-pressed="{{ 'true' if language == 'en' else 'false' }}">EN<span class="visually-hidden"> English</span></button>
     </form>
   </header>
   <main>

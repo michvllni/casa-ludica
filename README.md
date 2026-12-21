@@ -153,5 +153,6 @@ Casa Ludica is released under the [MIT License](LICENSE). These bundled files ke
 - `src/casa_ludica/static/vendor/zxing/`: the barcode reader zxing-wasm (MIT), with zxing-cpp
   (Apache 2.0) and libzueci (BSD 3-Clause, with a small MIT-licensed part) inside; their license
   texts are next to the files.
+- `tests/e2e/vendor/axe-core/`: axe-core (MPL 2.0), only used by the browser tests.
 - Data the app fetches and stores stays under its source's terms: BoardGameGeek's (see
   PROJECT.md, "BGG rules"), BGDB's (CC BY-NC 4.0, credited in the footer) and GameUPC's.
