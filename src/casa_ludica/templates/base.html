@@ -11,22 +11,36 @@
 <body>
   <header>
     <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="28" height="28">Casa Ludica</a>
+    <div class="header-tools">
     <form class="languages" method="post" action="/language" aria-label="{{ t('language') }}">
       <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query and request.method == 'GET' %}?{{ request.url.query }}{% endif %}">
       <button name="language" value="de" lang="de" aria-pressed="{{ 'true' if language == 'de' else 'false' }}">DE<span class="visually-hidden"> Deutsch</span></button>
       <button name="language" value="en" lang="en" aria-pressed="{{ 'true' if language == 'en' else 'false' }}">EN<span class="visually-hidden"> English</span></button>
     </form>
+    {# The pages every visitor needs, folded behind one button (D125); works without script #}
+    <details class="menu">
+      <summary><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><path d="M3 5h16M3 11h16M3 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="visually-hidden">{{ t('menu') }}</span></summary>
+      <nav aria-label="{{ t('menu') }}">
+        <ul>
+          {% for href, key in [('/', 'home'), ('/me', 'my_preferences'), ('/lobbies', 'lobbies'), ('/games', 'games'), ('/admin', 'admin')] %}
+          <li><a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% elif href != '/' and request.url.path.startswith(href ~ '/') %} aria-current="true"{% endif %}>{{ t(key) }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </details>
+    </div>
   </header>
   <main>
     {% if error %}<p class="message error" role="alert">{{ t(error) }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer><a href="/">{{ t('home') }}</a> <a href="/me">{{ t('my_preferences') }}</a> <a href="/lobbies">{{ t('lobbies') }}</a> <a href="/games">{{ t('games') }}</a> <a href="/admin">{{ t('admin') }}</a>
+  <footer>
     <div class="credits">
       <p class="hint credit">{{ t('credit_bgdb') }} <a href="https://theboardgamedb.com" rel="noopener" target="_blank">theboardgamedb.com</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noopener license" target="_blank">CC BY-NC 4.0</a>)</p>
       {% if gameupc_used %}<p class="hint credit">{{ t('credit_gameupc') }} <a href="https://gameupc.com" rel="noopener" target="_blank">GameUPC</a></p>{% endif %}
       {% if bgg_used %}<p class="hint credit">{{ t('bgg_some_data') }} <a class="powered" href="{{ bgg_site }}" rel="noopener" target="_blank"><img src="/static/powered-by-bgg.png" alt="Powered by BGG" width="200" height="59"></a></p>{% endif %}
     </div>
   </footer>
+  <script src="/static/menu.js" type="module"></script>
 </body>
 </html>

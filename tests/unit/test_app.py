@@ -23,11 +23,15 @@ def test_unknown_page_is_404(tmp_path):
     assert TestClient(create_app(tmp_path)).get("/nope").status_code == 404
 
 
-def test_footer_links_home_profile_lobbies_games_and_admin(device):
-    footer = device().get("/games").text.split("<footer")[1]
-    assert '<a href="/">Home</a>' in footer
+def test_menu_links_home_profile_lobbies_games_and_admin(device):
+    page = device().get("/games").text
+    menu = page.split('<details class="menu">')[1].split("</details>")[0]
+    assert '<a href="/">Home</a>' in menu
     for href in ("/me", "/lobbies", "/games", "/admin"):
-        assert f'href="{href}"' in footer
+        assert f'href="{href}"' in menu
+    # The page you are on is marked; the footer keeps only the credits (D125)
+    assert '<a href="/games" aria-current="page">Games</a>' in menu
+    assert 'href="/me"' not in page.split("<footer")[1]
 
 
 def test_no_other_site_frames_the_pages_or_learns_their_addresses(device):
