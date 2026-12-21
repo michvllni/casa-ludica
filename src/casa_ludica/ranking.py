@@ -73,6 +73,7 @@ class Player:
     levels: dict[str, int] = field(default_factory=dict)  # slug -> 1 to 5 (D115)
     ratings: dict[int, float] = field(default_factory=dict)  # game id -> average stars, 1 to 5
     recent: frozenset[int] = frozenset()  # ids of games played lately
+    age: int | None = None  # from the profile's date of birth, if given (D124)
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,19 @@ class Suggestion:
     details: dict[str, float] = field(default_factory=dict)
     fits: bool = True  # within the limits; only False when rank() was asked to keep such games
     best_count: bool = False  # BGG's community voted it best for this many players
+
+
+ADULT = 18  # from this age on, a player's age sets no limit: box ages stop below it (D124)
+
+
+def youngest(players: list[Player], typed: int | None) -> int | None:
+    """The age limit: the one typed in, else the youngest player's age from their date of
+    birth (D124). Players without one don't count; no limit when nobody has one or everybody
+    is an adult."""
+    if typed is not None:
+        return typed
+    ages = [player.age for player in players if player.age is not None]
+    return min(ages) if ages and min(ages) < ADULT else None
 
 
 def _length_fit(longest: int, game: Game) -> float:

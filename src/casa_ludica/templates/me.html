@@ -18,8 +18,9 @@
 {% endif %}
 <h2>{{ t('features') }}</h2>
 <p>{{ t('preferences_help') }}</p>
-<form data-sliders{% if error %} data-changed{% endif %} data-unsaved="{{ t('unsaved') }}" method="post" action="/me" data-no-thanks="{{ t('no_thanks') }}">
+<form data-sliders data-unsaved="{{ t('unsaved') }}" method="post" action="/me" data-no-thanks="{{ t('no_thanks') }}">
   {% set preferred_minutes = profile.preferred_minutes %}
+  {% set birth_date = profile.birth_date or '' %}
   {% include "_preferences.html" %}
   <div class="actions save-bar">
     <button>{{ t('save') }}</button>

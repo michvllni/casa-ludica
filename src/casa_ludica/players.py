@@ -1,10 +1,20 @@
 """Players for the ranking, loaded from their profiles."""
 
 import sqlite3
+from datetime import date
 
 from casa_ludica import ranking
 
 RECENT_DAYS = 14  # plays this recent make a game give way to others (D61)
+
+
+def age(birth_date: str | None, today: date | None = None) -> int | None:
+    """Full years since the date of birth (an ISO date), or None without one (D124)."""
+    if not birth_date:
+        return None
+    born = date.fromisoformat(birth_date)
+    today = today or date.today()
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
 
 
 def load_players(database: sqlite3.Connection, ids: list[int]) -> list[ranking.Player]:
@@ -54,6 +64,7 @@ def load_players(database: sqlite3.Connection, ids: list[int]) -> list[ranking.P
                 levels={p["slug"]: p["level"] for p in levels if p["profile_id"] == row["id"]},
                 ratings=ratings.get(row["id"], {}),
                 recent=frozenset(recent.get(row["id"], ())),
+                age=age(row["birth_date"]),
             )
         )
     return players

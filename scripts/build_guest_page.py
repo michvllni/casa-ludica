@@ -46,6 +46,8 @@ def build(out: Path, app_url: str = DEFAULT_APP) -> None:
             levels=levels,
             max_minutes=MAX_MINUTES,
             preferred_minutes=None,
+            birth_date="",
+            error=None,
             root="../" if folder else "",
             app_url=app_url.rstrip("/"),
         )

@@ -4,6 +4,7 @@ import re
 import sqlite3
 import unicodedata
 from collections.abc import Callable
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Request, Response
@@ -27,6 +28,27 @@ router = APIRouter()
 
 MAX_MINUTES = NO_LENGTH_LIMIT  # the slider's end, meaning this long or longer
 MINUTES = {str(value): value for value in range(15, MAX_MINUTES + 1, 15)}
+EARLIEST_BIRTH = date(1900, 1, 1)
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
+
+
+def clean_birth_date(value: str) -> str | None:
+    """A date of birth as stored (D124): None for an empty field, else the ISO date. Raises
+    ValueError for anything but a real date from 1900 to today."""
+    if not value:
+        return None
+    if not ISO_DATE.fullmatch(value):
+        raise ValueError(value)
+    born = date.fromisoformat(value)
+    if not EARLIEST_BIRTH <= born <= date.today():
+        raise ValueError(value)
+    return born.isoformat()
+
+
+def save_birth_date(database: sqlite3.Connection, profile_id: int, value: str | None) -> None:
+    database.execute("UPDATE profiles SET birth_date = ? WHERE id = ?", (value, profile_id))
+
+
 EMOJI_JOINER = re.compile(r"(?<=[^\w\s])\u200d(?=[^\w\s])")
 BLANK_LETTERS = re.compile("[\u115f\u1160\u3164\uffa0]")  # letters that show nothing
 
@@ -210,7 +232,12 @@ def leave_profile(request: Request, database: Database) -> Response:
 
 @router.get("/me")
 def me(
-    request: Request, database: Database, profile: CurrentProfile, saved: str = "", kept: str = ""
+    request: Request,
+    database: Database,
+    profile: CurrentProfile,
+    saved: str = "",
+    kept: str = "",
+    error: str = "",
 ) -> Response:
     if not profile:
         return redirect("/")
@@ -237,6 +264,8 @@ def me(
         kept=bool(kept),
         guest_days=GUEST_DAYS,
         borrowed=loans.borrowed_by(database, profile["id"]),
+        today=date.today().isoformat(),
+        error="error_birth_date" if error == "birth_date" else None,
     )
 
 
@@ -246,9 +275,16 @@ def save_preferences(
 ) -> Response:
     if not profile:
         return redirect("/")
+    try:
+        birth_date, wrong = clean_birth_date(text(form, "birth_date")), False
+    except ValueError:
+        # Only a browser without a date picker lets this through: the rest is saved
+        birth_date, wrong = None, True
     with database:
         apply_preferences(database, profile["id"], lambda field: text(form, field))
-    return redirect("/me?saved=1")
+        if "birth_date" in form and not wrong:  # the Me page always sends it, empty removes it
+            save_birth_date(database, profile["id"], birth_date)
+    return redirect("/me?error=birth_date" if wrong else "/me?saved=1")
 
 
 FEATURE_CHOICES = {"1": 1, "0": 0, "-1": -1}  # like, don't care, no thanks (D105)

@@ -43,6 +43,21 @@ const show = (data) => {
   if (Number.isInteger(m) && m >= 15 && m <= texts.max_minutes && m % 15 === 0) {
     add(texts.length, `${data.m}${data.m >= texts.max_minutes ? "+" : ""} ${texts.minutes}`);
   }
+  // Date of birth (D124) in the page's language; the server checks it once more
+  if (typeof data.b === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.b)) {
+    const [year, month, day] = data.b.split("-").map(Number);
+    const born = new Date(Date.UTC(year, month - 1, day));
+    // Only a real date the server takes: Date.UTC turns 30 February into 2 March, and years
+    // below 100 into 19xx (D109: the page shows only answers that are kept)
+    const real =
+      born.getUTCFullYear() === year &&
+      born.getUTCMonth() === month - 1 &&
+      born.getUTCDate() === day;
+    if (real && year >= 1900 && born <= Date.now()) {
+      const options = { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" };
+      add(texts.birth_date, born.toLocaleDateString(document.documentElement.lang, options));
+    }
+  }
   list.hidden = !list.children.length;
 };
 

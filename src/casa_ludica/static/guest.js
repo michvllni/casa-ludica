@@ -22,6 +22,9 @@ const answers = () => {
   }
   const minutes = Number(form.elements.minutes.value);
   if (minutes) data.m = minutes;
+  // Date of birth (D124), as the date field gives it: 2015-12-18
+  const born = form.elements.birth_date.value;
+  if (born) data.b = born;
   return data;
 };
 
@@ -49,6 +52,7 @@ const restore = (data) => {
     slider.value = Number.isInteger(level) && level >= 0 && level <= 5 ? level : 0;
   }
   form.elements.minutes.value = data.m ?? 0;
+  form.elements.birth_date.value = typeof data.b === "string" ? data.b : "";
 };
 
 const show = (data) => {

@@ -19,8 +19,10 @@ def add_game(page: Page, title: str, players: tuple[int, int], *tags: str):
 
 def test_ranked_suggestions_with_reasons(page: Page, unique):
     log_in(page)
-    add_game(page, f"{unique} dice", (1, 2), "Dice Rolling")
-    add_game(page, f"{unique} cards", (1, 2), "Card Game")
+    # A player count no other test asks for: the browser tests share one collection, and other
+    # tests' 2-player games would crowd these out of the list
+    add_game(page, f"{unique} dice", (13, 13), "Dice Rolling")
+    add_game(page, f"{unique} cards", (13, 13), "Card Game")
     page.goto("/profiles/new")
     page.get_by_label("Name").fill(unique)
     page.get_by_role("button", name="Create profile").click()
@@ -31,7 +33,7 @@ def test_ranked_suggestions_with_reasons(page: Page, unique):
     page.goto("/")
     page.get_by_role("link", name="What shall we play?").click()
     expect(page.get_by_label(unique)).to_be_checked()
-    page.get_by_label("Players").fill("2")
+    page.get_by_label("Players").fill("13")
     # Other browser tests add games too, so look past the top three
     page.get_by_label("Number of suggestions").fill("20")
     page.get_by_role("button", name="Show suggestions").click()
@@ -42,8 +44,8 @@ def test_ranked_suggestions_with_reasons(page: Page, unique):
     page.check_accessibility()
 
     page.get_by_role("button", name="Deutsch").click()
-    expect(page.get_by_role("heading", name="Vorschläge für 2 Personen")).to_be_visible()
-    expect(page.get_by_label("Personen", exact=True)).to_have_value("2")
+    expect(page.get_by_role("heading", name="Vorschläge für 13 Personen")).to_be_visible()
+    expect(page.get_by_label("Personen", exact=True)).to_have_value("13")
 
 
 def test_own_match_in_the_catalog(page: Page, unique):

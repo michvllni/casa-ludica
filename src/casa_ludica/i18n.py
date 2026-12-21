@@ -736,9 +736,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     "players_auto": ("alle in der Lobby", "everyone in the lobby"),
     "lobby_limits_hint": (
         "Leer lassen, wenn es egal ist. Ohne Personenzahl zählen alle in der Lobby, mindestens"
-        " zwei.",
+        " zwei; ohne Alter das der jüngsten Person unter 18 laut Profil, ein eingetragenes gilt"
+        " stattdessen.",
         "Leave empty if it doesn't matter. Without a number of players, everyone in the lobby"
-        " counts, at least two.",
+        " counts, at least two; without an age, that of the youngest player under 18 by their"
+        " profile; one typed in counts instead.",
     ),
     "lobby_title": ("Lobby {code}", "Lobby {code}"),
     "lobby_share": (
@@ -759,6 +761,31 @@ TEXTS: dict[str, tuple[str, str]] = {
     "join_as": ("Als {name} beitreten", "Join as {name}"),
     "limit_up_to_minutes": ("bis {minutes} Min.", "up to {minutes} min"),
     "limit_from_age": ("ab {age} Jahren", "age {age}+"),
+    "limit_from_age_auto": (
+        "ab {age} Jahren (jüngste Person)",
+        "age {age}+ (youngest player)",
+    ),
+    "birth_date": ("Geburtsdatum", "Date of birth"),
+    "birth_date_hint": (
+        "Freiwillig. Steht bei Vorschlägen oder in einer Lobby kein Alter, zählt das Alter der"
+        " jüngsten Person unter 18, damit nur Spiele für ihr Alter kommen. Andere sehen nur"
+        " dieses Alter, nie das Datum.",
+        "Optional. When suggestions or a lobby have no age set, the age of the youngest player"
+        " under 18 counts, so only games for their age come up. Others only see that age, never"
+        " the date.",
+    ),
+    "error_birth_date": (
+        "Das Geburtsdatum wurde nicht gespeichert, alles andere schon. Bitte ein Datum zwischen"
+        " 1900 und heute angeben, oder das Feld leer lassen.",
+        "The date of birth wasn't saved, everything else was. Please give a date between 1900"
+        " and today, or leave the field empty.",
+    ),
+    "error_birth_date_admin": (
+        "Bitte ein Geburtsdatum zwischen 1900 und heute angeben, oder das Feld leer lassen.",
+        "Please give a date of birth between 1900 and today, or leave the field empty.",
+    ),
+    "age_years": ("{age} Jahre", "{age} years"),
+    "save_birth_date": ("Geburtsdatum speichern", "Save date of birth"),
     "limit_up_to_complexity": ("Komplexität bis {value}", "complexity up to {value}"),
     "has_voted": ("hat abgestimmt", "has voted"),
     "vote_stale": (
@@ -1075,9 +1102,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     "limit_complexity": ("Höchste Komplexität (0–5)", "Maximum complexity (0–5)"),
     "limits_hint": (
         "Leer lassen, wenn es egal ist. Ohne Personenzahl zählen die ausgewählten Personen,"
-        " mindestens zwei.",
+        " mindestens zwei; ohne Alter das der jüngsten unter 18 laut Profil, ein eingetragenes"
+        " gilt stattdessen.",
         "Leave empty if it doesn't matter. Without a number of players, the chosen people"
-        " count, at least two.",
+        " count, at least two; without an age, that of the youngest under 18 by their"
+        " profile; one typed in counts instead.",
     ),
     "suggestion_count": ("Anzahl Vorschläge", "Number of suggestions"),
     "show_suggestions": ("Vorschläge zeigen", "Show suggestions"),

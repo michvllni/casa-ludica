@@ -31,6 +31,7 @@ from casa_ludica import (
     importer,
     loans,
     locations,
+    players,
     profiles,
     traits_admin,
 )
@@ -615,6 +616,48 @@ def _profile_by_name(database: sqlite3.Connection, name: str) -> int:
     if not row:
         raise HTTPException(422, f"No profile is called {name!r}")
     return row["id"]
+
+
+# Profiles (D124)
+
+
+def _profile_json(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "name": row["name"],
+        "guest": bool(row["is_guest"]),
+        "birth_date": row["birth_date"],
+        "age": players.age(row["birth_date"]),
+    }
+
+
+@router.get("/profiles")
+def list_profiles(database: Database) -> list[dict[str, Any]]:
+    """Every profile with its date of birth and age, if given."""
+    rows = database.execute("SELECT * FROM profiles ORDER BY name_key").fetchall()
+    return [_profile_json(row) for row in rows]
+
+
+class ProfileChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    birth_date: str | None = Field(default=None, max_length=10)  # 2015-12-18, null removes it
+
+
+@router.patch("/profiles/{name}")
+def change_profile(database: Database, name: str, change: ProfileChange) -> dict[str, Any]:
+    """Changes only the fields given; the profile is named as in the app."""
+    profile_id = _profile_by_name(database, name)
+    if "birth_date" in change.model_fields_set:
+        try:
+            born = profiles.clean_birth_date(change.birth_date or "")
+        except ValueError:
+            raise HTTPException(
+                422, "birth_date: a date from 1900 to today, like 2015-12-18"
+            ) from None
+        with database:
+            profiles.save_birth_date(database, profile_id, born)
+    row = database.execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+    return _profile_json(row)
 
 
 def _existing_game(database: sqlite3.Connection, game_id: int) -> None:
