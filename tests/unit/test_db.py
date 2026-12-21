@@ -538,6 +538,40 @@ def test_an_elimination_feature_the_admin_made_keeps_player_elimination(tmp_path
     assert "Player Elimination" not in features["conflict"]  # counted once
 
 
+def test_conflict_gets_its_main_tag_back(tmp_path):
+    """An admin who made Player Elimination conflict's main tag finds it main again."""
+    path = before_0031(tmp_path)
+    connection = db.connect(path)
+    with connection:
+        connection.execute(
+            "UPDATE feature_tags SET is_primary = (tag_id ="
+            " (SELECT id FROM tags WHERE name = 'Player Elimination'))"
+            " WHERE trait_id = (SELECT id FROM traits WHERE slug = 'conflict')"
+        )
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    main = connection.execute(
+        "SELECT tags.name FROM feature_tags JOIN traits ON traits.id = trait_id"
+        " JOIN tags ON tags.id = tag_id WHERE slug = 'conflict' AND is_primary = 1"
+    ).fetchall()
+    connection.close()
+    assert [row[0] for row in main] == ["Player Elimination"]
+
+
+def test_an_ausscheiden_the_admin_made_stays(tmp_path):
+    path = before_0031(tmp_path)
+    connection = db.connect(path)
+    with connection:
+        add_trait(connection, "elimination", "Ausscheiden", "Elimination")
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    kept = connection.execute("SELECT count(*) FROM traits WHERE slug = 'elimination'").fetchone()
+    connection.close()
+    assert kept[0] == 1
+
+
 def test_new_databases_start_with_the_three_features(tmp_path):
     path = tmp_path / "casa.db"
     db.migrate(path)
