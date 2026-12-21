@@ -276,15 +276,15 @@ def save_preferences(
     if not profile:
         return redirect("/")
     try:
-        birth_date = clean_birth_date(text(form, "birth_date"))
+        birth_date, wrong = clean_birth_date(text(form, "birth_date")), False
     except ValueError:
-        # Only a browser without a date picker lets this through; nothing is saved
-        return redirect("/me?error=birth_date")
+        # Only a browser without a date picker lets this through: the rest is saved
+        birth_date, wrong = None, True
     with database:
         apply_preferences(database, profile["id"], lambda field: text(form, field))
-        if "birth_date" in form:  # the Me page always sends it, empty to remove it
+        if "birth_date" in form and not wrong:  # the Me page always sends it, empty removes it
             save_birth_date(database, profile["id"], birth_date)
-    return redirect("/me?saved=1")
+    return redirect("/me?error=birth_date" if wrong else "/me?saved=1")
 
 
 FEATURE_CHOICES = {"1": 1, "0": 0, "-1": -1}  # like, don't care, no thanks (D105)

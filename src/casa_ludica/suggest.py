@@ -53,6 +53,8 @@ def suggest(request: Request, database: Database, profile: CurrentProfile) -> Re
     return render(
         request,
         "suggest.html",
+        # Shown in the empty age field; also when what was typed isn't an age
+        auto_age=limits.youngest if youngest is None else None,
         profiles=profiles,
         chosen=chosen,
         given={key: query.get(key, "") for key in ("players", "minutes", "age", "complexity")},

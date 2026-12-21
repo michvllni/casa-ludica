@@ -736,10 +736,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     "players_auto": ("alle in der Lobby", "everyone in the lobby"),
     "lobby_limits_hint": (
         "Leer lassen, wenn es egal ist. Ohne Personenzahl zählen alle in der Lobby, mindestens"
-        " zwei; ohne Alter das der jüngsten Person unter 18 laut Profil.",
+        " zwei; ohne Alter das der jüngsten Person unter 18 laut Profil, ein eingetragenes gilt"
+        " stattdessen.",
         "Leave empty if it doesn't matter. Without a number of players, everyone in the lobby"
         " counts, at least two; without an age, that of the youngest player under 18 by their"
-        " profile.",
+        " profile; one typed in counts instead.",
     ),
     "lobby_title": ("Lobby {code}", "Lobby {code}"),
     "lobby_share": (
@@ -774,10 +775,14 @@ TEXTS: dict[str, tuple[str, str]] = {
         " the date.",
     ),
     "error_birth_date": (
-        "Bitte ein Geburtsdatum zwischen 1900 und heute angeben, oder das Feld leer lassen."
-        " Nichts wurde gespeichert.",
-        "Please give a date of birth between 1900 and today, or leave the field empty."
-        " Nothing was saved.",
+        "Das Geburtsdatum wurde nicht gespeichert, alles andere schon. Bitte ein Datum zwischen"
+        " 1900 und heute angeben, oder das Feld leer lassen.",
+        "The date of birth wasn't saved, everything else was. Please give a date between 1900"
+        " and today, or leave the field empty.",
+    ),
+    "error_birth_date_admin": (
+        "Bitte ein Geburtsdatum zwischen 1900 und heute angeben, oder das Feld leer lassen.",
+        "Please give a date of birth between 1900 and today, or leave the field empty.",
     ),
     "age_years": ("{age} Jahre", "{age} years"),
     "save_birth_date": ("Geburtsdatum speichern", "Save date of birth"),
@@ -1097,10 +1102,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     "limit_complexity": ("Höchste Komplexität (0–5)", "Maximum complexity (0–5)"),
     "limits_hint": (
         "Leer lassen, wenn es egal ist. Ohne Personenzahl zählen die ausgewählten Personen,"
-        " mindestens zwei; ohne Alter das der jüngsten unter 18 laut Profil.",
+        " mindestens zwei; ohne Alter das der jüngsten unter 18 laut Profil, ein eingetragenes"
+        " gilt stattdessen.",
         "Leave empty if it doesn't matter. Without a number of players, the chosen people"
         " count, at least two; without an age, that of the youngest under 18 by their"
-        " profile.",
+        " profile; one typed in counts instead.",
     ),
     "suggestion_count": ("Anzahl Vorschläge", "Number of suggestions"),
     "show_suggestions": ("Vorschläge zeigen", "Show suggestions"),

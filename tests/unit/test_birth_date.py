@@ -44,7 +44,7 @@ def test_saved_on_the_me_page(app, device):
     phone.post("/me", data={"birth_date": "2015-12-18", "trait-3": "1"})
     assert birth_date(app, "Anna") == "2015-12-18"
     assert 'value="2015-12-18"' in phone.get("/me").text
-    # Other forms that save preferences (the welcome link) don't send it: kept
+    # A post without the field keeps it
     phone.post("/me", data={"trait-3": "-1"})
     assert birth_date(app, "Anna") == "2015-12-18"
     # Empty removes it
@@ -55,14 +55,16 @@ def test_saved_on_the_me_page(app, device):
 @pytest.mark.parametrize(
     "wrong", ["1899-12-31", "2999-01-01", "2015-02-30", "18.12.2015", "20151218", "x"]
 )
-def test_wrong_dates_save_nothing(app, device, wrong):
+def test_a_wrong_date_is_the_only_thing_not_saved(app, device, wrong):
     phone = person(device, "Anna")
-    response = phone.post("/me", data={"birth_date": wrong, "trait-3": "1"})
+    phone.post("/me", data={"birth_date": "2015-12-18"})
+    response = phone.post("/me", data={"birth_date": wrong, "trait-3": "1", "minutes": "60"})
     assert response.url.path == "/me"
-    assert "Please give a date of birth between 1900 and today" in response.text
+    assert "The date of birth wasn&#39;t saved, everything else was." in response.text
     assert 'role="alert" id="birth-error"' in response.text
-    assert birth_date(app, "Anna") is None
-    assert "Saved" not in response.text
+    assert birth_date(app, "Anna") == "2015-12-18"  # the one before stays
+    assert 'name="trait-3" value="1" checked' in response.text
+    assert 'name="minutes" min="0" max="180" step="15" value="60"' in response.text
 
 
 def test_the_youngest_players_age_limits_suggestions(admin, device):
@@ -88,6 +90,10 @@ def test_the_youngest_players_age_limits_suggestions(admin, device):
     typed = grown.get("/suggest?p=1&p=2&players=3&count=20&age=14").text
     assert set(suggested(typed)) == {"Kids game", "Grown-up game", "No age game"}
     assert 'value="14" placeholder' not in typed
+    # Something that isn't an age: the youngest player's counts, and the field says so
+    nonsense = grown.get("/suggest?p=1&p=2&players=3&count=20&age=abc").text
+    assert set(suggested(nonsense)) == {"Kids game", "No age game"}
+    assert re.search(r'name="age"[^>]*value="abc"[^>]*placeholder="7"', nonsense)
 
 
 def test_the_youngest_members_age_limits_the_lobby(admin, device):
@@ -167,3 +173,25 @@ def test_through_the_api(app, api, device):  # noqa: F811
     assert api.patch("/api/v1/profiles/Kid", json={"nope": 1}).status_code == 422
     assert api.patch("/api/v1/profiles/Kid", json={"birth_date": None}).json()["age"] is None
     assert device().get("/api/v1/profiles").status_code == 401
+
+
+def test_others_never_see_the_date(admin, device):
+    """Only the age shows, as the limit; the date only on one's own Me page and for the admin."""
+    add(admin, title="Kids game", min_age="6")
+    kid = person(device, "Kid")
+    kid.post("/me", data={"birth_date": "2016-03-14"})
+    host = person(device, "Host")
+    code = open_lobby(host, players="3")
+    kid.post(f"/lobbies/{code}/join")
+    visitor = device()
+    for client, path in [
+        (visitor, "/"),
+        (visitor, "/profiles"),
+        (host, f"/lobbies/{code}"),
+        (host, f"/lobbies/{code}/live"),
+        (host, f"/lobbies/{code}/games"),
+        (host, "/suggest?p=1&p=2"),
+        (host, "/games"),
+    ]:
+        page = client.get(path).text
+        assert "2016-03-14" not in page and "14.3.2016" not in page, path

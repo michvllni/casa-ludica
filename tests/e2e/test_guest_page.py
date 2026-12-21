@@ -121,7 +121,7 @@ def test_the_welcome_page_shows_only_answers_that_are_kept(page: Page):
         "f": {"constructor": 1, "toString": -1},
         "l": {"__proto__": 3},
         "m": 7,
-        "b": "2999-01-01",  # not born yet
+        "b": "2015-02-30",  # no such day: the server drops it, so the page mustn't show it
     }
     fragment = base64.urlsafe_b64encode(json.dumps(answers).encode()).decode().rstrip("=")
     page.goto("/welcome#" + fragment)

@@ -653,7 +653,9 @@ def manage_profile(request: Request, database: Database, profile_id: RowId) -> R
         guest_days=profiles.GUEST_DAYS,
         age=players.age(target["birth_date"]),
         today=date.today().isoformat(),
-        error="error_birth_date" if request.query_params.get("error") == "birth_date" else None,
+        error="error_birth_date_admin"
+        if request.query_params.get("error") == "birth_date"
+        else None,
     )
 
 

@@ -23,7 +23,7 @@
       <input name="minutes" type="number" inputmode="numeric" min="5" max="1440" step="5" value="{{ given.minutes }}">
     </label>
     <label>{{ t('limit_age') }}
-      <input name="age" type="number" inputmode="numeric" min="0" max="99" value="{{ given.age }}"{% if not given.age and limits.youngest is not none %} placeholder="{{ limits.youngest }}"{% endif %}>
+      <input name="age" type="number" inputmode="numeric" min="0" max="99" value="{{ given.age }}"{% if auto_age is not none %} placeholder="{{ auto_age }}"{% endif %}>
     </label>
     <label>{{ t('limit_complexity') }}
       <input name="complexity" type="number" inputmode="decimal" min="0" max="5" step="0.5" value="{{ given.complexity }}">
