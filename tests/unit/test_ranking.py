@@ -53,6 +53,42 @@ def test_liked_features_add_up_to_three():
     assert match(many, game(dice=5, cards=5, bluffing=5, dexterity=5)) == pytest.approx(base + 0.3)
 
 
+def test_a_full_match_needs_three_likes_and_a_perfect_rest():
+    fan = Player(
+        1,
+        "P1",
+        frozenset({"dice", "cards", "bluffing"}),
+        preferred_minutes=60,
+        levels={"luck": 3},
+        ratings={7: 5},
+    )
+    best = Game(7, "Best", 2, 4, 30, 60, 0, {"dice": 5, "cards": 5, "bluffing": 5, "luck": 3})
+    assert match(fan, best) == pytest.approx(1)
+    worst = Game(7, "Worst", 2, 4, 600, 600, 0, {"luck": 0})
+    unrated = Player(1, "P1", frozenset({"dice"}), preferred_minutes=60, levels={"luck": 5})
+    assert 0 <= match(unrated, worst) < 0.1
+
+
+def test_likes_scale_length_and_ratings_too():
+    """For a player with likes, length and own ratings are part of the 0.7 (D129)."""
+    rated = Player(1, "P1", frozenset({"dice"}), levels={"luck": 3}, ratings={7: 1})
+    game_ = Game(7, "G", 2, 4, 30, 60, 0, {"dice": 5, "luck": 3})
+    assert match(rated, game_) == pytest.approx(0.7 * 0.7 + 0.1)
+
+
+def test_a_mixed_group_adds_likes_on_average_and_refusals_in_full():
+    fan = Player(1, "Fan", frozenset({"cards"}), levels={"luck": 3})
+    quiet = Player(2, "Quiet", frozenset(), levels={"luck": 3})
+    result = rank([fan, quiet], [game("Plain", luck=3), game("Cards", cards=5, luck=3)], Limits(2))
+    assert titles(result) == ["Cards", "Plain"]
+    assert result[0].matches == {1: pytest.approx(0.8), 2: pytest.approx(1)}
+    assert result[0].score - result[1].score == pytest.approx(0.1 / 2)
+    picky = Player(2, "Picky", frozenset(), frozenset({"cards"}), levels={"luck": 3})
+    refused = rank([fan, picky], [game("Cards", cards=5, luck=3)], Limits(2))[0]
+    assert refused.details["penalty"] == pytest.approx(0.2)
+    assert refused.strongly_disliked
+
+
 def test_the_owners_example_likes_a_and_b_refuses_c():
     """+1 per liked feature, -2 per refused one; a refused feature still means below the line."""
     me = Player(1, "Me", frozenset({"dice", "cards"}), frozenset({"conflict"}), levels={"luck": 3})

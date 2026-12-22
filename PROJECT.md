@@ -236,12 +236,12 @@ Weights, as built in `ranking.py`:
   match (levels, length, own ratings) is scaled to 0.7, so the match stays 0 to 1.
 - Level part: each preferred level counts once, 1 when the game is at that level, 0 when it is 5 away. For little
   waiting (fast) only less than preferred costs (D118).
-- Without any scores or levels, the match is 0.5.
+- Without any levels, length or ratings, that part of the match is 0.5 (for a player with likes, 0.35 before the likes).
 - A longest length counts for 20% of the match: full up to that length, then the liked length divided by the
   game's typical length (D117). Shorter games never lose points.
 - A game with a "no thanks" feature, or 4 or more above anyone's preferred level (D50; not for little waiting, D118), comes after every other
   game, however much the others like it. It stays on the list, below a line.
-- Each such feature costs the group 0.2 (twice a like, D129), each such level 0.75, so games below the line are ordered too. Each counts once, however
+- Each such feature costs the group 0.2 (twice what a like gains one player; likes are averaged over the group, refusals are not; D129), each such level 0.75, so games below the line are ordered too. Each counts once, however
   many players are unhappy with it; different ones add up.
 - The page shows the group's average match in percent. Players who dislike something in a game show "no thanks"
   instead of their match.

@@ -12,12 +12,13 @@ A player's match with a game (0 to 1):
 - Levels: each preferred level counts once, fully when the game is at that level and nothing
   when it is 5 away. Levels the game wasn't rated for are skipped (D86). Little waiting only
   counts when the game has less than preferred (D118): nobody minds waiting even less.
-  A player without preferred levels matches every game by half here.
+  A player without preferred levels matches every game by half here (before the likes).
 - Length: if the player has a longest liked length, it counts for a fifth of the match; shorter
   games count fully (D117). The slider's end (180+) means no limit.
 - Features (D129): each liked feature the game has adds the same 0.1, up to three of them; a liked
   feature the game lacks costs nothing, so liking dice never lowers a card game. For a player
-  who likes features, the rest of the match is scaled to 0.7, so the match stays 0 to 1.
+  who likes features, the rest of the match (levels, length and own ratings below) is scaled to
+  0.7, so the match stays 0 to 1 and reaches 1 only with three liked features.
 
 Like a refused feature, a game with 4 or more above anyone's preferred level moves below the line
 for the whole group (owner's decision D50), except for little waiting (D118).
@@ -26,8 +27,9 @@ Too little only lowers that player's own match.
 "No thanks" (the owner's rule: such games move down for the whole group):
 - A game that is clearly built around a disliked trait (strength 3 or more) comes after every
   game without such a trait, however much the others like it. It stays on the list.
-- Every disliked feature costs the group score twice what a liked one gains: 0.2 at strength 5
-  (D129), so games below the line are ordered by how much is disliked and liked as well.
+- Every disliked feature costs the group score 0.2 at strength 5 (D129): twice what a liked one
+  gains one player, and more next to a like in a group, since likes are averaged over the
+  players. So games below the line are ordered by how much is disliked and liked as well.
   Each disliked feature counts once, however many players dislike it; different ones add up.
   A level far too high costs 0.75.
 
