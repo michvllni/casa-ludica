@@ -9,15 +9,15 @@ Traits come in two kinds:
   out nearly every game for someone who wanted, say, little complexity; 1 says that instead.
 
 A player's match with a game (0 to 1):
-- Features: what the game has of the player's liked features, not what it lacks (D119): the
-  best one counts 0.8, the second 0.1 more and the third another 0.1, scaled so that a game with
-  all of them (up to three) is full. Liking many features never lowers a game. Counts twice.
 - Levels: each preferred level counts once, fully when the game is at that level and nothing
   when it is 5 away. Levels the game wasn't rated for are skipped (D86). Little waiting only
   counts when the game has less than preferred (D118): nobody minds waiting even less.
-- A player without any of these matches every game by half.
+  A player without preferred levels matches every game by half here.
 - Length: if the player has a longest liked length, it counts for a fifth of the match; shorter
   games count fully (D117). The slider's end (180+) means no limit.
+- Features (D129): each liked feature the game has adds the same 0.1, up to three of them; a liked
+  feature the game lacks costs nothing, so liking dice never lowers a card game. For a player
+  who likes features, the rest of the match is scaled to 0.7, so the match stays 0 to 1.
 
 Like a refused feature, a game with 4 or more above anyone's preferred level moves below the line
 for the whole group (owner's decision D50), except for little waiting (D118).
@@ -26,9 +26,10 @@ Too little only lowers that player's own match.
 "No thanks" (the owner's rule: such games move down for the whole group):
 - A game that is clearly built around a disliked trait (strength 3 or more) comes after every
   game without such a trait, however much the others like it. It stays on the list.
-- Every disliked trait costs the group score three quarters of its strength (2 costs 0.3, 5
-  costs 0.75), so games below the line are ordered by how much is disliked as well.
-  Each disliked trait counts once, however many players dislike it; different traits add up.
+- Every disliked feature costs the group score twice what a liked one gains: 0.2 at strength 5
+  (D129), so games below the line are ordered by how much is disliked and liked as well.
+  Each disliked feature counts once, however many players dislike it; different ones add up.
+  A level far too high costs 0.75.
 
 History (D61):
 - A player's own ratings of a game (1 to 5 stars, averaged) make up 30% of their match with it.
@@ -48,13 +49,14 @@ from dataclasses import dataclass, field
 
 LENGTH_SHARE = 0.2
 NO_LENGTH_LIMIT = 180  # the length slider's end, meaning this long or longer: no limit (D117)
-NO_THANKS_PENALTY = 0.75
+TOO_MUCH_PENALTY = 0.75  # cost of each level far above someone's preferred one
 STRONG = 3  # from this strength on, a disliked trait moves the game behind all others
 COMPLEXITY = "complexity"
 
 
-FEATURES_WEIGHT = 2
-FEATURE_STEPS = (0.8, 0.1, 0.1)  # the best liked feature a game has, the second, the third (D119)
+LIKE = 0.1  # gain of each liked feature a game has (D129)
+MOST_LIKES = 3  # liked features beyond this many add nothing more
+NO_THANKS = 2 * LIKE  # cost of each refused feature a game has: twice a like (D129)
 MORE_IS_FINE = frozenset({"fast"})  # levels where more than preferred never costs (D118)
 FEATURE = 5.0  # strength of a feature a game has (through one of its tags)
 LEVEL_GAP = 4  # this much more than someone's preferred level moves a game below the line
@@ -146,30 +148,20 @@ def _level_gap(slug: str, preferred: float, strength: float) -> float:
     return abs(strength - preferred)
 
 
-def _features_fit(likes: frozenset[str], game: Game) -> float:
-    """What the game has of the liked features; what it lacks costs nothing (D119)."""
+def _likes_bonus(likes: frozenset[str], game: Game) -> float:
+    """LIKE for each liked feature the game has, up to MOST_LIKES; what it lacks costs nothing."""
     strengths = sorted((game.strengths.get(slug, 0) / FEATURE for slug in likes), reverse=True)
-    steps = FEATURE_STEPS[: len(strengths)]
-    # Scaled so that someone with one or two likes can reach a full fit as well
-    return sum(step * strength for step, strength in zip(steps, strengths, strict=False)) / sum(
-        steps
-    )
+    return LIKE * sum(strengths[:MOST_LIKES])
 
 
 def match(player: Player, game: Game) -> float:
     # A level the game wasn't rated for says nothing either way (D86)
     parts = [
-        (1 - _level_gap(slug, level, game.strengths[slug]) / 5, 1)
+        1 - _level_gap(slug, level, game.strengths[slug]) / 5
         for slug, level in player.levels.items()
         if slug in game.strengths
     ]
-    if player.likes:
-        parts.append((_features_fit(player.likes, game), FEATURES_WEIGHT))
-    traits = (
-        sum(value * weight for value, weight in parts) / sum(weight for _, weight in parts)
-        if parts
-        else 0.5
-    )
+    traits = sum(parts) / len(parts) if parts else 0.5
     fit = traits
     if player.preferred_minutes is not None:
         fit = (1 - LENGTH_SHARE) * traits + LENGTH_SHARE * _length_fit(
@@ -178,6 +170,8 @@ def match(player: Player, game: Game) -> float:
     if game.id in player.ratings:
         stars = player.ratings[game.id]
         fit = (1 - RATING_SHARE) * fit + RATING_SHARE * (stars - 1) / 4
+    if player.likes:
+        fit = (1 - LIKE * MOST_LIKES) * fit + _likes_bonus(player.likes, game)
     return fit
 
 
@@ -234,8 +228,8 @@ def rank(
         ]
         strong = bool(too_much) or any(s >= STRONG for s in disliked_traits.values())
         # Each refused feature and each level that is far too much counts once
-        penalty = sum(NO_THANKS_PENALTY * strength / 5 for strength in disliked_traits.values())
-        penalty += NO_THANKS_PENALTY * len({slug for _, slug in too_much})
+        penalty = sum(NO_THANKS * strength / FEATURE for strength in disliked_traits.values())
+        penalty += TOO_MUCH_PENALTY * len({slug for _, slug in too_much})
         played = [player.id for player in players if game.id in player.recent]
         if played:
             penalty += RECENT_PENALTY * len(played) / len(players)
