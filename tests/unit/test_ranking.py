@@ -26,22 +26,87 @@ def titles(suggestions):
     return [s.game.title for s in suggestions]
 
 
-def test_every_liked_feature_counts_the_same():
+def test_every_liked_feature_adds_the_same():
     fan = player(dice=1, cards=1)  # likes both (D105)
-    assert match(fan, game(dice=5)) == pytest.approx(0.8 / 0.9)
-    assert match(fan, game(cards=5)) == pytest.approx(0.8 / 0.9)
-    assert match(fan, game(dice=5, cards=5)) == pytest.approx(1)
-    assert match(fan, game(luck=5)) == 0
+    neutral = 0.7 * 0.5  # no preferred levels: half, scaled to make room for the likes
+    assert match(fan, game(luck=5)) == pytest.approx(neutral)
+    assert match(fan, game(dice=5)) == pytest.approx(neutral + 0.1)
+    assert match(fan, game(cards=5)) == pytest.approx(neutral + 0.1)
+    assert match(fan, game(dice=5, cards=5)) == pytest.approx(neutral + 0.2)
 
 
-def test_liked_features_a_game_lacks_cost_nothing():
-    """A like means "I enjoy this", not "I want all of these at once" (D119)."""
-    one, many = player(dice=1), player(dice=1, cards=1, bluffing=1, dexterity=1, cooperative=1)
-    assert match(one, game(dice=5)) == pytest.approx(1)  # all they like
-    assert match(many, game(dice=5)) == pytest.approx(0.8)
-    assert match(many, game(dice=5, cards=5)) == pytest.approx(0.9)
-    assert match(many, game(dice=5, cards=5, bluffing=5)) == pytest.approx(1)
-    assert match(many, game(dice=5, cards=5, bluffing=5, dexterity=5)) == pytest.approx(1)
+def test_liking_another_feature_never_lowers_a_game():
+    """Liking dice as well doesn't cost card games anything (D129)."""
+    cards_only = Player(1, "P1", frozenset({"cards"}), levels={"planning": 3})
+    both = Player(2, "P2", frozenset({"cards", "dice"}), levels={"planning": 3})
+    card_game = game(cards=5, planning=3)
+    assert match(both, card_game) == pytest.approx(match(cards_only, card_game))
+    assert match(both, card_game) == pytest.approx(0.8)
+
+
+def test_liked_features_add_up_to_three():
+    many = player(dice=1, cards=1, bluffing=1, dexterity=1, cooperative=1)
+    base = 0.7 * 0.5
+    assert match(many, game(dice=5)) == pytest.approx(base + 0.1)
+    assert match(many, game(dice=5, cards=5)) == pytest.approx(base + 0.2)
+    assert match(many, game(dice=5, cards=5, bluffing=5)) == pytest.approx(base + 0.3)
+    assert match(many, game(dice=5, cards=5, bluffing=5, dexterity=5)) == pytest.approx(base + 0.3)
+
+
+def test_a_full_match_needs_three_likes_and_a_perfect_rest():
+    fan = Player(
+        1,
+        "P1",
+        frozenset({"dice", "cards", "bluffing"}),
+        preferred_minutes=60,
+        levels={"luck": 3},
+        ratings={7: 5},
+    )
+    best = Game(7, "Best", 2, 4, 30, 60, 0, {"dice": 5, "cards": 5, "bluffing": 5, "luck": 3})
+    assert match(fan, best) == pytest.approx(1)
+    worst = Game(7, "Worst", 2, 4, 600, 600, 0, {"luck": 0})
+    unrated = Player(1, "P1", frozenset({"dice"}), preferred_minutes=60, levels={"luck": 5})
+    assert 0 <= match(unrated, worst) < 0.1
+
+
+def test_likes_scale_length_and_ratings_too():
+    """For a player with likes, length and own ratings are part of the 0.7 (D129)."""
+    rated = Player(1, "P1", frozenset({"dice"}), levels={"luck": 3}, ratings={7: 1})
+    game_ = Game(7, "G", 2, 4, 30, 60, 0, {"dice": 5, "luck": 3})
+    assert match(rated, game_) == pytest.approx(0.7 * 0.7 + 0.1)
+
+
+def test_a_mixed_group_adds_likes_on_average_and_refusals_in_full():
+    fan = Player(1, "Fan", frozenset({"cards"}), levels={"luck": 3})
+    quiet = Player(2, "Quiet", frozenset(), levels={"luck": 3})
+    result = rank([fan, quiet], [game("Plain", luck=3), game("Cards", cards=5, luck=3)], Limits(2))
+    assert titles(result) == ["Cards", "Plain"]
+    assert result[0].matches == {1: pytest.approx(0.8), 2: pytest.approx(1)}
+    assert result[0].score - result[1].score == pytest.approx(0.1 / 2)
+    picky = Player(2, "Picky", frozenset(), frozenset({"cards"}), levels={"luck": 3})
+    refused = rank([fan, picky], [game("Cards", cards=5, luck=3)], Limits(2))[0]
+    assert refused.details["penalty"] == pytest.approx(0.2)
+    assert refused.strongly_disliked
+
+
+def test_the_owners_example_likes_a_and_b_refuses_c():
+    """+1 per liked feature, -2 per refused one; a refused feature still means below the line."""
+    me = Player(1, "Me", frozenset({"dice", "cards"}), frozenset({"conflict"}), levels={"luck": 3})
+    games = [
+        game("ABC", dice=5, cards=5, conflict=5, luck=3),
+        game("A", dice=5, luck=3),
+        game("AB", dice=5, cards=5, luck=3),
+        game("C", conflict=5, luck=3),
+        game("AC", dice=5, conflict=5, luck=3),
+        game("None", luck=3),
+    ]
+    result = rank([me], games, Limits(2))
+    assert titles(result) == ["AB", "A", "None", "ABC", "AC", "C"]
+    scores = {s.game.title: s.score for s in result}
+    assert scores["ABC"] == pytest.approx(scores["None"])
+    assert scores["A"] - scores["None"] == pytest.approx(0.1)
+    assert scores["C"] - scores["None"] == pytest.approx(-0.2)
+    assert [s.strongly_disliked for s in result] == [False] * 3 + [True] * 3
 
 
 def test_more_than_the_preferred_little_waiting_costs_nothing():
@@ -61,24 +126,24 @@ def test_player_without_opinions_matches_everything_by_half():
 
 
 def test_longest_length_counts_for_a_fifth():
-    likes_short = player(minutes=30, dice=5)
-    assert match(likes_short, game(minutes=(30, 30), dice=5)) == pytest.approx(1)
-    assert match(likes_short, game(minutes=(60, 60), dice=5)) == pytest.approx(0.9)
-    assert match(likes_short, game(minutes=(300, 300), dice=5)) == pytest.approx(0.8 + 0.02)
+    likes_short = Player(1, "P1", frozenset(), preferred_minutes=30, levels={"luck": 3})
+    assert match(likes_short, game(minutes=(30, 30), luck=3)) == pytest.approx(1)
+    assert match(likes_short, game(minutes=(60, 60), luck=3)) == pytest.approx(0.9)
+    assert match(likes_short, game(minutes=(300, 300), luck=3)) == pytest.approx(0.8 + 0.02)
 
 
 def test_shorter_games_keep_the_full_length_share():
     """Short games are often played several rounds (D117)."""
-    likes_long = player(minutes=120, dice=5)
+    likes_long = Player(1, "P1", frozenset(), preferred_minutes=120, levels={"luck": 3})
     for minutes in [(10, 20), (30, 45), (120, 120)]:
-        assert match(likes_long, game(minutes=minutes, dice=5)) == pytest.approx(1)
-    assert match(likes_long, game(minutes=(180, 300), dice=5)) == pytest.approx(0.8 + 0.1)
+        assert match(likes_long, game(minutes=minutes, luck=3)) == pytest.approx(1)
+    assert match(likes_long, game(minutes=(180, 300), luck=3)) == pytest.approx(0.8 + 0.1)
 
 
 def test_the_slider_end_means_no_length_limit():
     """180+ reads "this long or longer" (D117)."""
-    anything = player(minutes=180, dice=5)
-    assert match(anything, game(minutes=(240, 360), dice=5)) == pytest.approx(1)
+    anything = Player(1, "P1", frozenset(), preferred_minutes=180, levels={"luck": 3})
+    assert match(anything, game(minutes=(240, 360), luck=3)) == pytest.approx(1)
 
 
 def test_group_ranking_prefers_what_most_like():
@@ -107,16 +172,16 @@ def test_weak_disliked_trait_costs_points():
     result = rank(group, [game("A", cards=4, dice=2), game("B", cards=3)], Limits(2))
     assert titles(result) == ["B", "A"]
     assert not result[1].strongly_disliked
-    assert result[1].details["penalty"] == pytest.approx(0.3)
+    assert result[1].details["penalty"] == pytest.approx(0.08)
 
 
 def test_each_disliked_trait_counts_once_and_different_ones_add_up():
     same = [player(1, no_thanks={"dice"}), player(2, no_thanks={"dice"})]
     different = [player(1, no_thanks={"dice"}), player(2, no_thanks={"conflict"})]
     weak = game(dice=2, conflict=2)
-    assert rank(same[:1], [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.3)
-    assert rank(same, [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.3)
-    assert rank(different, [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.6)
+    assert rank(same[:1], [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.08)
+    assert rank(same, [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.08)
+    assert rank(different, [weak], Limits(2))[0].details["penalty"] == pytest.approx(0.16)
 
 
 @pytest.mark.parametrize(
@@ -176,7 +241,7 @@ def test_below_the_line_more_dislikes_come_last():
     ]
     result = rank(group, games, Limits(2))
     assert titles(result) == ["Calm", "Dice only", "Both"]
-    assert result[2].details["penalty"] == pytest.approx(1.5)
+    assert result[2].details["penalty"] == pytest.approx(0.4)
 
 
 def test_far_from_a_preferred_level_goes_below_the_line():
