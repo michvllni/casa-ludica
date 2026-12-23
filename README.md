@@ -83,6 +83,7 @@ the catalog:
 | `POST /api/v1/games` | Adds a game: from `bgdb_id`, or from title, players and minutes. Fields given win over BGDB's |
 | `PATCH /api/v1/games/{id}` | Changes only the fields given. `levels` merges (`null` removes one); `tags` replaces |
 | `GET /api/v1/profiles`, `PATCH /api/v1/profiles/{name}` | Profiles with date of birth and age; `{"birth_date": "2015-12-18"}` sets it, `null` removes it |
+| `GET /api/v1/profiles/{name}` | One profile with its preferences: each feature `must`, `like`, `dont_care` or `no_thanks`, each level wanted (`null`: don't care) and `minutes` (`null`: any length). Read only; an unknown name gives 404 |
 
 Levels are 0 to 5 in steps of 0.5. Wrong values are refused with 422 and change nothing. Leaving
 out `tags` (or sending `null`) keeps a game's tags; `[]` removes them all. Tag names are matched

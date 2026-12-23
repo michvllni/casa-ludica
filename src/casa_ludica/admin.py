@@ -645,10 +645,18 @@ def manage_profile(request: Request, database: Database, profile_id: RowId) -> R
     target = database.execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
     if not target:
         return redirect("/admin/profiles")
+    traits, levels = profiles.answers(database, profile_id)
     return render(
         request,
         "admin/profile.html",
         target=target,
+        # Read only (D131): only the person changes their answers
+        chosen={
+            choice: [trait for trait in traits if trait["choice"] == choice]
+            for choice in (2, 1, -1)
+        },
+        levels=[level for level in levels if level["level"]],
+        max_minutes=profiles.MAX_MINUTES,
         borrowed=loans.borrowed_by(database, profile_id),
         guest_days=profiles.GUEST_DAYS,
         age=players.age(target["birth_date"]),

@@ -11,6 +11,22 @@
   <p class="hint" id="about-birth-date">{% if age is not none %}{{ t('age_years', age=age) }}. {% endif %}{{ t('birth_date_hint') }}</p>
   <div class="actions"><button class="secondary" name="action" value="birth_date">{{ t('save_birth_date') }}</button></div>
 </form>
+{# Their answers, read only (D131): only the person changes them, on their Me page #}
+<section aria-labelledby="answers-heading">
+  <h2 id="answers-heading">{{ t('admin_answers') }}</h2>
+  <p class="hint">{{ t('admin_answers_help') }}</p>
+  <dl class="profile-answers">
+    {% for choice, label in ((2, 'feel_must'), (1, 'feel_like'), (-1, 'no_thanks')) %}
+    <dt>{{ t(label) }}</dt>
+    <dd>{{ chosen[choice] | map(attribute='name_' + language) | join(', ') if chosen[choice] else t('admin_none') }}</dd>
+    {% endfor %}
+    <dt>{{ t('levels') }}</dt>
+    <dd>{% for level in levels %}{{ level['name_' + language] }} {{ number(level.level) }}/5{{ ', ' if not loop.last }}{% else %}{{ t('dont_care') }}{% endfor %}</dd>
+    <dt>{{ t('length') }}</dt>
+    {% set minutes = target.preferred_minutes %}
+    <dd>{{ number(minutes) ~ ('+' if minutes == max_minutes else '') ~ ' ' ~ t('minutes') if minutes else t('length_any') }}</dd>
+  </dl>
+</section>
 <form method="post" action="/admin/profiles/{{ target.id }}">
   {% if target.pin_hash %}
   <p>{{ t('remove_pin_help') }}</p>

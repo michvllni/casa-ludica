@@ -230,6 +230,26 @@ def leave_profile(request: Request, database: Database) -> Response:
     return response
 
 
+def answers(
+    database: sqlite3.Connection, profile_id: int
+) -> tuple[list[sqlite3.Row], list[sqlite3.Row]]:
+    """Every feature with the profile's choice (0 for don't care) and every level with the
+    level wanted (None for don't care), in the order of the Me page."""
+    traits = database.execute(
+        "SELECT traits.*, coalesce(choice, 0) AS choice"
+        " FROM traits LEFT JOIN preferences ON trait_id = traits.id AND profile_id = ?"
+        " WHERE kind = 'feature' ORDER BY position, traits.id",
+        (profile_id,),
+    ).fetchall()
+    levels = database.execute(
+        "SELECT traits.*, level FROM traits"
+        " LEFT JOIN level_preferences ON trait_id = traits.id AND profile_id = ?"
+        " WHERE kind = 'level' ORDER BY position, traits.id",
+        (profile_id,),
+    ).fetchall()
+    return traits, levels
+
+
 @router.get("/me")
 def me(
     request: Request,
@@ -241,18 +261,7 @@ def me(
 ) -> Response:
     if not profile:
         return redirect("/")
-    traits = database.execute(
-        "SELECT traits.*, coalesce(choice, 0) AS choice"
-        " FROM traits LEFT JOIN preferences ON trait_id = traits.id AND profile_id = ?"
-        " WHERE kind = 'feature' ORDER BY position, traits.id",
-        (profile["id"],),
-    ).fetchall()
-    levels = database.execute(
-        "SELECT traits.*, level FROM traits"
-        " LEFT JOIN level_preferences ON trait_id = traits.id AND profile_id = ?"
-        " WHERE kind = 'level' ORDER BY position, traits.id",
-        (profile["id"],),
-    ).fetchall()
+    traits, levels = answers(database, profile["id"])
     return render(
         request,
         "me.html",

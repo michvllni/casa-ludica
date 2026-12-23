@@ -240,6 +240,16 @@ let the user agree first, as with ratings:
   A tag that a feature counts (its `features` is not empty) is refused with 409: features are
   set up in Admin → Features.
 
+## Preferences
+
+What someone likes, when the user asks which game fits them or what to get next:
+
+- `API get /api/v1/profiles`: the profiles. `API get /api/v1/profiles/<name>`: one with its
+  `preferences`: each feature `must`, `like`, `dont_care` or `no_thanks`, each level wanted
+  (`null` for don't care) and `minutes` (`null` for any length). Read only: only the person
+  changes them in the app.
+- Compare them with the collection's levels and tags to find what fits and what is missing.
+
 ## Don't
 
 - Don't send anything the user hasn't agreed to.
