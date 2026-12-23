@@ -43,6 +43,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     page.get_by_label("Name").fill(name)
     page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it").check()
     page.get_by_role("group", name="Bluffing").get_by_role("radio", name="No thanks").check()
+    page.get_by_role("group", name="Cards").get_by_role("radio", name="Must have").check()
     page.get_by_role("slider", name="Complexity").fill("3")
     page.get_by_role("slider", name="Luck").fill("1")  # very little; no "no thanks" (D115)
     page.get_by_label("Date of birth").fill("2015-12-18")  # (D124)
@@ -68,6 +69,9 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(
         page.get_by_role("group", name="Bluffing").get_by_role("radio", name="No thanks")
     ).to_be_checked()
+    expect(
+        page.get_by_role("group", name="Cards").get_by_role("radio", name="Must have")
+    ).to_be_checked()
 
     # At the visit: the link opens on the app
     page.goto(base_url + "/welcome#" + address.split("#", 1)[1])
@@ -75,6 +79,7 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     answers = page.get_by_role("list", name="Your answers")
     expect(answers).to_contain_text("Dice: I like it")
     expect(answers).to_contain_text("Bluffing: No thanks")
+    expect(answers).to_contain_text("Cards: Must have")  # (D130)
     expect(answers).to_contain_text("Complexity: 3 / 5")
     expect(answers).to_contain_text("Luck: 1 / 5")
     expect(answers).to_contain_text(
@@ -88,6 +93,8 @@ def test_a_guest_prepares_a_profile_before_the_visit(page: Page, guest_page, bas
     expect(page.get_by_role("heading", name="My preferences")).to_be_visible()
     dice = page.get_by_role("group", name="Dice")
     expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
+    cards = page.get_by_role("group", name="Cards")
+    expect(cards.get_by_role("radio", name="Must have")).to_be_checked()
     expect(page.get_by_role("slider", name="Complexity")).to_have_value("3")
     expect(page.get_by_role("slider", name="Luck")).to_have_value("1")
     expect(page.get_by_label("Date of birth")).to_have_value("2015-12-18")

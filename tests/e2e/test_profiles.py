@@ -59,11 +59,12 @@ def test_set_preferences_and_find_them_again(page: Page, unique):
     expect(page.get_by_text("90 min")).to_be_visible()
 
 
-def test_features_are_three_choices_moved_with_arrow_keys(page: Page, unique):
-    """A feature is liked, don't care or no thanks, chosen like any radio group (D105)."""
+def test_features_are_four_choices_moved_with_arrow_keys(page: Page, unique):
+    """No thanks, don't care, liked or must have, chosen like any radio group (D105, D130)."""
     create_profile(page, unique)
     dice = page.get_by_role("group", name="Dice")
-    expect(dice.get_by_role("radio")).to_have_count(3)
+    expect(dice.get_by_role("radio")).to_have_count(4)
+    expect(dice.get_by_role("radio").last).to_have_accessible_name("Must have")
     expect(dice.get_by_role("slider")).to_have_count(0)
     expect(page.get_by_role("group", name="Board")).to_have_count(0)  # dropped (D105)
     # Same order as the level sliders (D107): no thanks on the left, like on the right
@@ -75,11 +76,25 @@ def test_features_are_three_choices_moved_with_arrow_keys(page: Page, unique):
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
     expect(dice.get_by_role("radio", name="I like it")).to_be_checked()
+    page.keyboard.press("ArrowRight")
+    expect(dice.get_by_role("radio", name="Must have")).to_be_checked()
     page.get_by_role("group", name="Cards").get_by_role("radio", name="No thanks").check()
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("status")).to_have_text("Saved.")
+    page.reload()
+    expect(dice.get_by_role("radio", name="Must have")).to_be_checked()
+    page.check_accessibility()
     page.check_width()
     browser = page.context.browser.browser_type.name
     dice.scroll_into_view_if_needed()
     page.screenshot(path=f"test-results/feature-choices-{browser}.png")
+    # A usual phone: two by two, never three and one (D130)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.check_width()
+    boxes = [r.bounding_box() for r in dice.locator("label").all()]
+    assert boxes[0]["y"] == boxes[1]["y"] < boxes[2]["y"] == boxes[3]["y"]
+    dice.scroll_into_view_if_needed()
+    page.screenshot(path=f"test-results/feature-choices-phone-{browser}.png")
     page.set_viewport_size({"width": 320, "height": 568})
     page.add_style_tag(content="html { font-size: 200% }")
     page.check_width()

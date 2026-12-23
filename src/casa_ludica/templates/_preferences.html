@@ -1,7 +1,7 @@
 {# The answers for features, levels and length; shared by the Me page and the guest page (D104).
    Needs traits, levels, max_minutes, preferred_minutes and birth_date ('' for none); today if
    known, as the latest date. #}
-  {# Features: like, don't care or no thanks; a game has a feature or not (D105) #}
+  {# Features: no thanks, don't care, like or must have; a game has a feature or not (D105, D130) #}
   {% for trait in traits %}
   {% set description = trait['description_' + language] %}
   <fieldset class="feature" data-slug="{{ trait.slug }}"{% if description %} aria-describedby="about-{{ trait.id }}"{% endif %}>
@@ -11,6 +11,7 @@
       <label><input type="radio" name="trait-{{ trait.id }}" value="-1"{% if trait.choice == -1 %} checked{% endif %}><span>{{ t('no_thanks') }}</span></label>
       <label><input type="radio" name="trait-{{ trait.id }}" value="0"{% if trait.choice == 0 %} checked{% endif %}><span>{{ t('dont_care') }}</span></label>
       <label><input type="radio" name="trait-{{ trait.id }}" value="1"{% if trait.choice == 1 %} checked{% endif %}><span>{{ t('feel_like') }}</span></label>
+      <label><input type="radio" name="trait-{{ trait.id }}" value="2"{% if trait.choice == 2 %} checked{% endif %}><span>{{ t('feel_must') }}</span></label>
     </div>
   </fieldset>
   {% endfor %}

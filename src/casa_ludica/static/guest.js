@@ -9,7 +9,7 @@ const KEPT = "casa-ludica-guest";
 const answers = () => {
   const data = { v: 1, n: form.elements.name.value.trim(), f: {}, l: {} };
   for (const fieldset of form.querySelectorAll("fieldset.feature")) {
-    // 1 like, -1 no thanks; "don't care" is left out (D105)
+    // 2 must have (D130), 1 like, -1 no thanks; "don't care" is left out (D105)
     const choice = Number(fieldset.querySelector("input:checked")?.value ?? 0);
     if (choice) data.f[fieldset.dataset.slug] = choice;
   }
@@ -41,7 +41,7 @@ const restore = (data) => {
   form.elements.name.value = typeof data.n === "string" ? data.n : "";
   for (const fieldset of form.querySelectorAll("fieldset.feature")) {
     const value = data.f?.[fieldset.dataset.slug];
-    const choice = value === -1 || value === 1 ? String(value) : "0";
+    const choice = [-1, 1, 2].includes(value) ? String(value) : "0";
     fieldset.querySelector(`input[value="${choice}"]`).checked = true;
   }
   for (const fieldset of form.querySelectorAll("fieldset[data-slug]:not(.feature)")) {

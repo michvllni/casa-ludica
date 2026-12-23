@@ -360,7 +360,8 @@ def _lobby_page(
     )
 
 
-GUEST_CHOICES = {"1": 1, "-1": -1}  # form value: choice; "0" (don't care) saves nothing (D105)
+# form value: choice; "0" (don't care) saves nothing (D105); "2" must have (D130)
+GUEST_CHOICES = {"2": 2, "1": 1, "-1": -1}
 
 
 @router.post("/lobbies/{code}/guest")

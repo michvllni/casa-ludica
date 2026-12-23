@@ -522,8 +522,10 @@ button:disabled { opacity: 0.4; cursor: default; }
    button; the span after it shows the state, so this works without :has() */
 .feature-choices { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 0.4rem; background: var(--border); border: 1px solid var(--border); border-radius: 0.6rem; overflow: hidden; }
 /* Side by side when they fit, wrapping with large text; the 1px gaps draw the dividers */
-.feature-choices label { position: relative; flex: 1 1 6.5em; display: flex; margin: 0; background: var(--surface); font-weight: 400; cursor: pointer; }
+/* Two by two on phones, never 3+1; all four in a row with room (D130) */
+.feature-choices label { position: relative; flex: 1 1 max(40%, 6.5em); display: flex; margin: 0; background: var(--surface); font-weight: 400; cursor: pointer; }
 .feature-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+@media (min-width: 40em) { .feature-choices label { flex-basis: max(21%, 6.5em); } }
 .feature-choices span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0.25rem 0.4rem; text-align: center; }
 .feature-choices input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .feature-choices input[value="-1"]:checked + span { background: var(--text); color: var(--background); }

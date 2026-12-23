@@ -30,6 +30,7 @@ const show = (data) => {
     if (!name) continue;
     if (value === -1) add(name, texts.no_thanks);
     else if (value === 1) add(name, texts.like);
+    else if (value === 2) add(name, texts.must);
   }
   for (const [slug, value] of Object.entries(data.l ?? {})) {
     const name = Object.hasOwn(texts.names.level, slug) && texts.names.level[slug];

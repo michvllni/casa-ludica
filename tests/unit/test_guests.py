@@ -14,7 +14,8 @@ def test_guest_joins_with_quick_answers(app, device):
     page = phone.get(f"/lobbies/{code}").text
     assert "Join as a guest" in page and f'href="/?next=/lobbies/{code}"' in page
     response = phone.post(
-        f"/lobbies/{code}/guest", data={"name": "  Gus ", "feel-3": "1", "feel-4": "-1"}
+        f"/lobbies/{code}/guest",
+        data={"name": "  Gus ", "feel-3": "1", "feel-4": "-1", "feel-6": "2"},
     )
     assert response.url.path == f"/lobbies/{code}"
     assert members(response.text) == ["Anna", "Gus"]
@@ -23,6 +24,7 @@ def test_guest_joins_with_quick_answers(app, device):
     assert "here as a guest" in me
     assert 'name="trait-3" value="1" checked' in me
     assert 'name="trait-4" value="-1" checked' in me
+    assert 'name="trait-6" value="2" checked' in me  # must have (D130)
     assert 'name="no-thanks-3" value="1" checked' not in me
     choose = device().get("/").text
     assert re.search(r"Gus</span> <small>guest</small>", choose)
@@ -31,11 +33,15 @@ def test_guest_joins_with_quick_answers(app, device):
 def test_guest_name_taken_keeps_answers(device):
     code, _ = lobby_with_host(device)
     phone = device()
-    response = phone.post(f"/lobbies/{code}/guest", data={"name": "anna", "feel-3": "1"})
+    response = phone.post(
+        f"/lobbies/{code}/guest", data={"name": "anna", "feel-3": "1", "feel-4": "2"}
+    )
     assert response.status_code == 422
     assert "This name is taken" in response.text
     assert 'value="anna"' in response.text
     assert re.search(r'name="feel-3" value="1" checked', response.text)
+    assert re.search(r'name="feel-4" value="2" checked', response.text)  # must have (D130)
+    assert "Must have" in response.text
     assert phone.post(f"/lobbies/{code}/guest", data={"name": " "}).status_code == 422
 
 

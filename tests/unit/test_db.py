@@ -647,3 +647,55 @@ def test_new_databases_have_party_and_teams(tmp_path):
     assert features["party"] == ["Humor", "Party Game"]
     assert features["teams"] == ["Team-Based Game"]
     assert "Tile Placement" in features["building"]
+
+
+def test_must_have_is_a_fourth_answer_and_old_answers_stay(tmp_path):
+    """D130: preferences take 2; the answers given before 0034 are kept as they were."""
+    before = tmp_path / "before"
+    before.mkdir()
+    for file in db.MIGRATIONS_DIR.glob("00*.sql"):
+        if int(file.name[:4]) <= 33:
+            (before / file.name).write_text(file.read_text())
+    path = tmp_path / "casa.db"
+    db.migrate(path, before)
+    connection = db.connect(path)
+    with connection:
+        profile = connection.execute(
+            "INSERT INTO profiles (name, name_key) VALUES ('Anna', 'anna')"
+        ).lastrowid
+        connection.executemany(
+            "INSERT INTO preferences (profile_id, trait_id, choice)"
+            " SELECT ?, id, ? FROM traits WHERE slug = ?",
+            [(profile, 1, "dice"), (profile, -1, "cards")],
+        )
+    with pytest.raises(sqlite3.IntegrityError), connection:
+        connection.execute(
+            "INSERT INTO preferences (profile_id, trait_id, choice)"
+            " SELECT ?, id, 2 FROM traits WHERE slug = 'risk'",
+            (profile,),
+        )
+    connection.close()
+    db.migrate(path)
+    connection = db.connect(path)
+    with connection:
+        connection.execute(
+            "INSERT INTO preferences (profile_id, trait_id, choice)"
+            " SELECT ?, id, 2 FROM traits WHERE slug = 'risk'",
+            (profile,),
+        )
+    with pytest.raises(sqlite3.IntegrityError), connection:
+        connection.execute(
+            "INSERT INTO preferences (profile_id, trait_id, choice)"
+            " SELECT ?, id, 3 FROM traits WHERE slug = 'theme'",
+            (profile,),
+        )
+    choices = dict(
+        connection.execute(
+            "SELECT slug, choice FROM preferences JOIN traits ON traits.id = trait_id"
+        ).fetchall()
+    )
+    connection.execute("DELETE FROM profiles WHERE id = ?", (profile,))
+    left = connection.execute("SELECT count(*) FROM preferences").fetchone()[0]
+    connection.close()
+    assert choices == {"dice": 1, "cards": -1, "risk": 2}
+    assert left == 0  # still removed with the profile

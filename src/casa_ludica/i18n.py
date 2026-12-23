@@ -59,9 +59,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "preferences_help": (
         "Was magst du in einem Spiel? Bei „Nein danke“ rutschen solche Spiele"
-        " in den Vorschlägen für alle weiter nach unten.",
+        " in den Vorschlägen für alle weiter nach unten. Bei „Unbedingt“ verlieren"
+        " Spiele ohne diese Eigenschaft für dich etwas an Punkten.",
         "What do you like in a game? “No thanks” moves such games"
-        " further down the suggestions for everyone.",
+        " further down the suggestions for everyone. With “Must have”, games without it"
+        " lose a few points for you.",
     ),
     "no_thanks": ("Nein danke", "No thanks"),
     "dont_care": ("Mir egal", "Don't care"),
@@ -918,6 +920,7 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Say briefly what you like. You can set everything else later under “My preferences”.",
     ),
     "feel_like": ("Mag ich", "I like it"),
+    "feel_must": ("Unbedingt", "Must have"),
     "error_guest_name_taken": (
         "Diesen Namen gibt es schon. Nimm einen anderen oder wähle dein Profil.",
         "This name is taken. Pick another one or choose your profile.",
@@ -1085,7 +1088,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "search": ("Suchen", "Search"),
     "search_hint": ("Titel oder Tag, z. B. Dice Rolling", "Title or tag, e.g. Dice Rolling"),
     "filters": ("Filter", "Filters"),
-    "must_have": ("Muss vorkommen", "Must have"),
+    "must_have": ("Muss vorkommen", "Must include"),
     "search_button": ("Anzeigen", "Show"),
     "reset_filters": ("Alle Spiele", "All games"),
     "found": ("{count} von {total} Spielen", "{count} of {total} games"),

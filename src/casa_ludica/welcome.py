@@ -57,7 +57,8 @@ def answer_fields(database: sqlite3.Connection, data: dict[str, Any]) -> dict[st
         if kind == "feature":
             value = features.get(slug)
             # Whole numbers only (type, not isinstance: true and false are ints too)
-            if type(value) is int and value in (1, -1):  # like or no thanks (D105)
+            # like or no thanks (D105), must have (D130)
+            if type(value) is int and value in (2, 1, -1):
                 fields[f"trait-{trait_id}"] = str(value)
         elif type(value := levels.get(slug)) is int and value != 0 and -1 <= value <= 5:
             # 1 to 5 (D106); an older link's -1 ("no thanks") becomes 1, very little (D115)
