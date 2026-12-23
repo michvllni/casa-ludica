@@ -18,10 +18,10 @@
   <dl class="profile-answers">
     {% for choice, label in ((2, 'feel_must'), (1, 'feel_like'), (-1, 'no_thanks')) %}
     <dt>{{ t(label) }}</dt>
-    <dd>{{ chosen[choice] | map(attribute='name_' + language) | join(', ') if chosen[choice] else '–' }}</dd>
+    <dd>{{ chosen[choice] | map(attribute='name_' + language) | join(', ') if chosen[choice] else t('admin_none') }}</dd>
     {% endfor %}
     <dt>{{ t('levels') }}</dt>
-    <dd>{% for level in levels %}{{ level['name_' + language] }} {{ number(level.level) }}{{ ', ' if not loop.last }}{% else %}{{ t('dont_care') }}{% endfor %}</dd>
+    <dd>{% for level in levels %}{{ level['name_' + language] }} {{ number(level.level) }}/5{{ ', ' if not loop.last }}{% else %}{{ t('dont_care') }}{% endfor %}</dd>
     <dt>{{ t('length') }}</dt>
     {% set minutes = target.preferred_minutes %}
     <dd>{{ number(minutes) ~ ('+' if minutes == max_minutes else '') ~ ' ' ~ t('minutes') if minutes else t('length_any') }}</dd>

@@ -580,6 +580,7 @@ TEXTS: dict[str, tuple[str, str]] = {
         "Nur zum Ansehen: ändern kann sie nur die Person selbst, unter „Meine Vorlieben“.",
         "Read only: only the person can change them, under “My preferences”.",
     ),
+    "admin_none": ("keine", "none"),
     "delete_profile": ("Profil löschen", "Delete profile"),
     "delete_profile_help": (
         "Löscht das Profil und alle seine Vorlieben. Das lässt sich nicht rückgängig machen.",

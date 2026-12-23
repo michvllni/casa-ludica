@@ -31,12 +31,12 @@ def test_the_admin_sees_the_answers_read_only(app, device, admin):
     assert re.search(rf"<dt>Must have</dt>\s*<dd>{re.escape(names[3])}</dd>", section)
     assert re.search(rf"<dt>I like it</dt>\s*<dd>{re.escape(names[4])}</dd>", section)
     assert re.search(rf"<dt>No thanks</dt>\s*<dd>{re.escape(names[6])}</dd>", section)
-    assert f"{names[1]} 2" in section
+    assert f"{names[1]} 2/5" in section
     assert "90 min" in section
     assert 'name="trait-' not in page and 'name="level-' not in page  # nothing to change here
 
     empty = answers_section(admin.get("/admin/profiles/2").text)
-    assert empty.count("<dd>–</dd>") == 3
+    assert empty.count("<dd>none</dd>") == 3
     assert "Don&#39;t care" in empty and "Any" in empty
 
 
@@ -49,6 +49,16 @@ def test_visitors_and_other_profiles_cannot_read_them(device):
     person(device, "Anna", **ANSWERS)
     bo = person(device, "Bo")
     assert bo.get("/admin/profiles/1").url.path == "/admin"
+    assert device().get("/admin/profiles/1").url.path == "/admin"  # no profile at all
+
+
+def test_in_german(device, admin):
+    person(device, "Anna", **{**ANSWERS, "minutes": "75"})
+    admin.headers["accept-language"] = "de"
+    section = answers_section(admin.get("/admin/profiles/1").text)
+    assert "<dt>Unbedingt</dt>" in section and "<dt>Nein danke</dt>" in section
+    assert "keine" not in section  # every group has an answer
+    assert "2/5" in section and "75 Min." in section
 
 
 def test_through_the_api(app, api, device):  # noqa: F811
