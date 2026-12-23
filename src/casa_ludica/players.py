@@ -58,7 +58,8 @@ def load_players(database: sqlite3.Connection, ids: list[int]) -> list[ranking.P
             ranking.Player(
                 id=row["id"],
                 name=row["name"],
-                likes=frozenset(p["slug"] for p in mine if p["choice"] == 1),
+                likes=frozenset(p["slug"] for p in mine if p["choice"] >= 1),
+                musts=frozenset(p["slug"] for p in mine if p["choice"] == 2),
                 no_thanks=frozenset(p["slug"] for p in mine if p["choice"] == -1),
                 preferred_minutes=row["preferred_minutes"],
                 levels={p["slug"]: p["level"] for p in levels if p["profile_id"] == row["id"]},

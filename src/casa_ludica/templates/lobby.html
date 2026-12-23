@@ -26,6 +26,7 @@
         <label><input type="radio" name="feel-{{ trait.id }}" value="-1"{% if chosen == '-1' %} checked{% endif %}><span>{{ t('no_thanks') }}</span></label>
         <label><input type="radio" name="feel-{{ trait.id }}" value="0"{% if not chosen %} checked{% endif %}><span>{{ t('dont_care') }}</span></label>
         <label><input type="radio" name="feel-{{ trait.id }}" value="1"{% if chosen == '1' %} checked{% endif %}><span>{{ t('feel_like') }}</span></label>
+        <label><input type="radio" name="feel-{{ trait.id }}" value="2"{% if chosen == '2' %} checked{% endif %}><span>{{ t('feel_must') }}</span></label>
       </div>
     </fieldset>
     {% endfor %}

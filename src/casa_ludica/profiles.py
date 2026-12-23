@@ -287,7 +287,8 @@ def save_preferences(
     return redirect("/me?error=birth_date" if wrong else "/me?saved=1")
 
 
-FEATURE_CHOICES = {"1": 1, "0": 0, "-1": -1}  # like, don't care, no thanks (D105)
+# must have (D130), like, don't care, no thanks (D105)
+FEATURE_CHOICES = {"2": 2, "1": 1, "0": 0, "-1": -1}
 LEVELS = {"0", "1", "2", "3", "4", "5"}  # don't care, the level wanted (D106, D115)
 
 

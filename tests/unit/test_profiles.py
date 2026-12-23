@@ -12,7 +12,7 @@ def create(client, name, pin=""):
 def rating(page, trait):
     """The chosen answer for a feature: "like", "no" or "" for don't care (D105)."""
     value = re.search(rf'name="trait-{trait}" value="(-?\d)" checked', page)[1]
-    return {"1": "like", "-1": "no", "0": ""}[value]
+    return {"2": "must", "1": "like", "-1": "no", "0": ""}[value]
 
 
 def minutes(page):
@@ -154,9 +154,10 @@ def test_preferences_are_saved_per_profile(device):
     page = bo.get("/me").text
     assert [rating(page, n) for n in (3, 4)] == ["", ""]
 
-    anna.post("/me", data={"trait-3": "0", "trait-4": "1", "trait-6": "-1", "minutes": "0"})
+    anna.post("/me", data={"trait-3": "2", "trait-4": "1", "trait-6": "-1", "minutes": "0"})
     page = anna.get("/me").text
-    assert [rating(page, n) for n in (3, 4, 6)] == ["", "like", "no"]
+    assert [rating(page, n) for n in (3, 4, 6)] == ["must", "like", "no"]
+    assert page.count('value="2"') >= 4  # "Unbedingt" on every feature (D130)
     assert minutes(page) == 0
 
 
@@ -265,3 +266,19 @@ def test_game_lengths_outside_the_slider_mean_any(device, value):
     phone = device()
     create(phone, "Bo")
     assert minutes(phone.post("/me", data={"minutes": value}).text) == 0
+
+
+def test_a_must_have_is_a_like_with_a_cost_when_missing(app, device):
+    """D130: players load "Unbedingt" as a like and as a must have."""
+    from casa_ludica import players
+
+    phone = device()
+    create(phone, "Mia")
+    phone.post("/me", data={"trait-3": "2", "trait-4": "1"})
+    connection = db.connect(app.state.database)
+    slugs = dict(connection.execute("SELECT id, slug FROM traits WHERE id IN (3, 4)").fetchall())
+    mia = connection.execute("SELECT id FROM profiles WHERE name = 'Mia'").fetchone()[0]
+    [player] = players.load_players(connection, [mia])
+    connection.close()
+    assert player.likes == {slugs[3], slugs[4]}
+    assert player.musts == {slugs[3]}

@@ -5,7 +5,7 @@ from casa_ludica import db
 ANSWERS = {
     "v": 1,
     "n": "Anna",
-    "f": {"dice": 1, "bluffing": -1, "cards": 1, "theme": 0, "unknown": 1},
+    "f": {"dice": 1, "bluffing": -1, "cards": 2, "theme": 0, "unknown": 1, "risk": 3},
     "l": {"complexity": 3, "luck": None, "communication": -1},  # -1: an older link (D115)
     "m": 90,
 }
@@ -42,7 +42,7 @@ def test_answers_from_the_link_make_a_guest_profile(app, device):
     assert response.url.path == "/me" and "Saved" in response.text
     profile, features, levels = saved(app, "Anna")
     assert profile["is_guest"] == 1 and profile["preferred_minutes"] == 90
-    assert features == {"dice": 1, "bluffing": -1, "cards": 1}
+    assert features == {"dice": 1, "bluffing": -1, "cards": 2}  # 2: must have (D130)
     assert levels == {"complexity": 3, "communication": 1}  # very little
     # This device now uses the profile
     assert phone.get("/me").url.path == "/me"  # not sent to choose a profile

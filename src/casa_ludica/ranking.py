@@ -19,6 +19,9 @@ A player's match with a game (0 to 1):
   feature the game lacks costs nothing, so liking dice never lowers a card game. For a player
   who likes features, the rest of the match (levels, length and own ratings below) is scaled to
   0.7, so the match stays 0 to 1 and reaches 1 only with three liked features.
+- Must haves (D130): a feature the player marked "Unbedingt" counts like a like when the game has
+  it; each one the game lacks costs 0.1 of that player's match (never below 0). It only lowers
+  that player's own match: unlike "no thanks", it never moves a game below the line.
 
 Like a refused feature, a game with 4 or more above anyone's preferred level moves below the line
 for the whole group (owner's decision D50), except for little waiting (D118).
@@ -58,6 +61,7 @@ COMPLEXITY = "complexity"
 
 LIKE = 0.1  # gain of each liked feature a game has (D129)
 MOST_LIKES = 3  # liked features beyond this many add nothing more
+MUST_MISSING = LIKE  # cost of each must-have feature a game lacks, in that player's match (D130)
 NO_THANKS = 2 * LIKE  # cost of each refused feature a game has: twice a like (D129)
 MORE_IS_FINE = frozenset({"fast"})  # levels where more than preferred never costs (D118)
 FEATURE = 5.0  # strength of a feature a game has (through one of its tags)
@@ -71,13 +75,14 @@ BEST_BONUS = 0.05  # gain of a game BGG's community voted best for the group's p
 class Player:
     id: int
     name: str
-    likes: frozenset[str]  # liked feature slugs (D105)
+    likes: frozenset[str]  # liked feature slugs (D105), must haves included
     no_thanks: frozenset[str] = frozenset()
     preferred_minutes: int | None = None
     levels: dict[str, int] = field(default_factory=dict)  # slug -> 1 to 5 (D115)
     ratings: dict[int, float] = field(default_factory=dict)  # game id -> average stars, 1 to 5
     recent: frozenset[int] = frozenset()  # ids of games played lately
     age: int | None = None  # from the profile's date of birth, if given (D124)
+    musts: frozenset[str] = frozenset()  # must-have feature slugs, also in likes (D130)
 
 
 @dataclass(frozen=True)
@@ -174,7 +179,8 @@ def match(player: Player, game: Game) -> float:
         fit = (1 - RATING_SHARE) * fit + RATING_SHARE * (stars - 1) / 4
     if player.likes:
         fit = (1 - LIKE * MOST_LIKES) * fit + _likes_bonus(player.likes, game)
-    return fit
+    missing = sum(1 - game.strengths.get(slug, 0) / FEATURE for slug in player.musts)
+    return max(0.0, fit - MUST_MISSING * missing)
 
 
 def _fits(game: Game, limits: Limits) -> bool:

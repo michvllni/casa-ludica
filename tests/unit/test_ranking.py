@@ -89,6 +89,36 @@ def test_a_mixed_group_adds_likes_on_average_and_refusals_in_full():
     assert refused.strongly_disliked
 
 
+def test_a_must_have_the_game_lacks_costs_a_tenth():
+    """D130: "Unbedingt" counts like a like when the game has it and costs 0.1 when it doesn't."""
+    keen = Player(1, "P1", frozenset({"cards"}), musts=frozenset({"cards"}), levels={"luck": 3})
+    fan = Player(1, "P1", frozenset({"cards"}), levels={"luck": 3})
+    with_cards, without = game("Cards", cards=5, luck=3), game("Plain", luck=3)
+    assert match(keen, with_cards) == match(fan, with_cards) == pytest.approx(0.8)
+    assert match(fan, without) == pytest.approx(0.7)
+    assert match(keen, without) == pytest.approx(0.6)
+
+
+def test_a_must_have_never_moves_a_game_below_the_line():
+    keen = Player(1, "P1", frozenset({"cards"}), musts=frozenset({"cards"}), levels={"luck": 3})
+    other = Player(2, "P2", frozenset(), levels={"luck": 3})
+    result = rank([keen, other], [game("Plain", luck=3)], Limits(2))[0]
+    assert not result.strongly_disliked and not result.disliked
+    assert result.details["penalty"] == 0
+    assert result.score == pytest.approx((0.6 + 1) / 2)  # averaged like the likes
+
+
+def test_the_match_never_goes_below_zero():
+    picky = Player(
+        1,
+        "P1",
+        frozenset({"a", "b", "c", "d"}),
+        musts=frozenset({"a", "b", "c", "d"}),
+        levels={"luck": 5},
+    )
+    assert match(picky, game(luck=0)) == 0
+
+
 def test_the_owners_example_likes_a_and_b_refuses_c():
     """+1 per liked feature, -2 per refused one; a refused feature still means below the line."""
     me = Player(1, "Me", frozenset({"dice", "cards"}), frozenset({"conflict"}), levels={"luck": 3})
