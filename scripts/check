@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 uv sync --locked
 uv run ruff check .
 uv run ruff format --check .
-# Stop early and never hang: a normal run takes six to seven minutes on CI's runners (BGG's
-# spacing in the browser tests); the limit leaves room for a slow runner without waiting long
-# on a stuck run, and stays well inside the job's 20 minutes.
+# Stop early and never hang: a normal run takes about five to seven minutes on CI's runners
+# (BGG's spacing in the browser tests); the limit leaves room for a slow runner without waiting
+# long on a stuck run, and stays inside the test job's timeout-minutes in .github/workflows/ci.yml.
 # SIGINT lets pytest stop its server and browsers; --foreground keeps Ctrl-C working
 uv run timeout --foreground --signal=INT --kill-after=10 720 pytest --maxfail=3 "$@"
