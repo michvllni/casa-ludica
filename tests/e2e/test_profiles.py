@@ -2,6 +2,7 @@ from datetime import date
 
 import pytest
 from playwright.sync_api import Page, expect
+from test_catalog import log_in
 
 
 def create_profile(page: Page, name: str, pin: str = ""):
@@ -233,3 +234,27 @@ def test_date_of_birth_fills_the_age_limit(page: Page, unique):
     expect(page.get_by_label(unique)).to_be_checked()
     expect(page.get_by_label("Youngest player (age)")).to_have_attribute("placeholder", "7")
     page.check_accessibility()
+
+
+def test_the_admin_reads_a_profiles_answers(page: Page, unique):
+    """Read only, on the profile's admin page (D131)."""
+    create_profile(page, unique)
+    page.get_by_role("group", name="Dice").get_by_role("radio", name="Must have").check()
+    page.get_by_role("group", name="Cards").get_by_role("radio", name="No thanks").check()
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("status")).to_have_text("Saved.")
+    log_in(page)
+    page.goto("/admin/profiles")
+    page.get_by_role("link", name=unique).click()
+    answers = page.get_by_role("region", name="Preferences")
+    expect(answers).to_be_visible()
+    expect(answers.locator("dt", has_text="Must have").locator("+ dd")).to_have_text("Dice")
+    expect(answers.locator("dt", has_text="No thanks").locator("+ dd")).to_have_text("Cards")
+    expect(answers.get_by_role("radio")).to_have_count(0)
+    page.check_accessibility()
+    page.check_width()
+    browser = page.context.browser.browser_type.name
+    page.screenshot(path=f"test-results/admin-answers-{browser}.png", full_page=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.check_width()
+    page.screenshot(path=f"test-results/admin-answers-phone-{browser}.png", full_page=True)

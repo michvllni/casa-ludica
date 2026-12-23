@@ -575,6 +575,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "setup_code": ("Einrichtungscode", "Setup code"),
     "profiles": ("Profile", "Profiles"),
+    "admin_answers": ("Vorlieben", "Preferences"),
+    "admin_answers_help": (
+        "Nur zum Ansehen: ändern kann sie nur die Person selbst, unter „Meine Vorlieben“.",
+        "Read only: only the person can change them, under “My preferences”.",
+    ),
     "delete_profile": ("Profil löschen", "Delete profile"),
     "delete_profile_help": (
         "Löscht das Profil und alle seine Vorlieben. Das lässt sich nicht rückgängig machen.",

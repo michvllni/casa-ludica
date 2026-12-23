@@ -54,7 +54,7 @@ Status: `todo`, `in progress`, `blocked`, `done`. A phase is done when its "Done
 - [x] Optional PIN, stored hashed
 - [x] Preferences: features 0 to 5 or "no thanks", levels as a preferred amount or "don't care", plus the longest liked game
   length
-- [x] Admin login with a shared password; admin can remove PINs and delete profiles
+- [x] Admin login with a shared password; admin can remove PINs, delete profiles and read their preferences (D131)
 - [x] Login rate limit for PINs
 - [x] Login rate limit for the admin password
 - [x] Admin: add, edit and remove games by hand, including an uploaded box photo
@@ -433,6 +433,7 @@ Add new decisions at the end. If one changes, mark the old one "replaced by Dxx"
 | D128 | 2026-12-21 | Four more features: Aufbau / Building (City Building main, Territory Building, Tableau Building, Network and Route Building, Tile Placement), Ermitteln & Schlussfolgern / Investigating & deduction (Deduction), Party & Humor (Party Game main, Humor) and Teams (Team-Based Game). Migration 0033 adds them like 0031 did; a trait the admin already made under the same slug or name stays as it is. Deck building stays with cards; BGG's "Family" isn't used, because it means easy to learn, which complexity already says. | Each splits players; checked against the other features and levels: building is not planning (how far ahead you think), investigating is not bluffing (deceiving others), teams are not cooperative (everyone against the game). "Kombinieren" was avoided: it also means combos. |
 | D129 | 2026-12-22 | Liked features are a bonus: each one a game has adds 0.1 to the player's match, up to three, and the rest of the match is scaled to 0.7. A refused feature costs the group 0.2, twice a like, and still moves the game below the line (D50). With likes A and B and C refused: A+B best, then A, then a game without any of them; below the line A+B+C, A+C, C. | Under D119 liking dice lowered every card game (0.8/0.9 instead of full), and a game without any liked feature got 0 in a part that counted twice. The owner: lacking a liked feature shouldn't cost much; penalties are for what someone refuses. | A refused feature only as a cost, without the line (owner kept the line); refusals averaged over the group (one person's "no thanks" would vanish in a big group) |
 | D130 | 2026-12-23 | A fourth answer for features: "Unbedingt" / Must have, after "Mag ich". It counts like a like when the game has the feature, and each must have the game lacks costs 0.1 of that player's match (not below 0). It only lowers that player's own match, so in a group it is averaged; unlike "no thanks" it never moves a game below the line. Guests (lobby, guest page, welcome link) have it too. Migration 0034 lets preferences hold 2. | With likes as a gentle bonus (D129), "I like it" couldn't also say "I really want this". The owner asked for a step between "I like this" and "without it, it's a minus"; OkCupid-style importance levels do the same. | A must have as a wall like "no thanks" (one person's wish would push most games below the line for everyone) |
+| D131 | 2026-12-23 | The admin reads anyone's answers: Admin → Profiles → a profile shows, read only, what they must have, like and refuse, the levels they want and their length. `GET /api/v1/profiles/{name}` gives the same: every feature as `must`, `like`, `dont_care` or `no_thanks`, every level wanted (`null` for don't care) and `minutes` (`null` for any). Only the person changes them, on their Me page. | Asked for by Michael: to suggest which game to buy next from what the household likes, the admin and scripts need to see the preferences. | Letting the admin change them (the answers are each person's own); putting them in `GET /api/v1/profiles` (the list stays short) |
 
 ## Open questions
 
@@ -514,6 +515,7 @@ Newest first.
 - 2026-12-21: Features Aufbau, Ermitteln & Schlussfolgern, Party & Humor and Teams (D128). Version 0.24.0.
 - 2026-12-22: Liked features add the same bonus each; one a game lacks costs nothing; a refused feature costs twice a like (D129). Version 0.25.0.
 - 2026-12-23: Features have a fourth answer, "Unbedingt" / Must have: a game without it costs that player 0.1 (D130). Version 0.26.0.
+- 2026-12-23: The admin reads every profile's preferences, on the profile's page and through `GET /api/v1/profiles/{name}` (D131). Version 0.27.0.
 - 0.2.0 is deployed with the BGDB token (free plan: 1,500 requests and 250 game lookups a week).
   The first real scan worked on an Android phone: the second photo was read, BGDB knew the
   barcode, and the game was saved with its barcode and 12 tags. The first photo had no readable

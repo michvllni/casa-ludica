@@ -637,6 +637,28 @@ def list_profiles(database: Database) -> list[dict[str, Any]]:
     return [_profile_json(row) for row in rows]
 
 
+CHOICE_WORDS = {2: "must", 1: "like", 0: "dont_care", -1: "no_thanks"}  # (D105, D130)
+
+
+@router.get("/profiles/{name}")
+def get_profile(database: Database, name: str) -> dict[str, Any]:
+    """One profile with its answers, as on its Me page (D131): every feature's choice, every
+    level wanted (null for don't care) and the length (null for any)."""
+    try:
+        profile_id = _profile_by_name(database, name)
+    except HTTPException:
+        raise HTTPException(404, f"No profile is called {name!r}") from None
+    row = database.execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+    traits, levels = profiles.answers(database, profile_id)
+    return _profile_json(row) | {
+        "preferences": {
+            "features": {trait["slug"]: CHOICE_WORDS[trait["choice"]] for trait in traits},
+            "levels": {level["slug"]: level["level"] for level in levels},
+            "minutes": row["preferred_minutes"],
+        }
+    }
+
+
 class ProfileChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

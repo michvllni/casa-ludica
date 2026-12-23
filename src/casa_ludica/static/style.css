@@ -331,6 +331,14 @@ footer .credits .credit { margin: 0.25rem 0; }
   .level-bar span { background: CanvasText; }
 }
 
+/* A profile's answers on its admin page (D131): label and value side by side, stacked on phones */
+.profile-answers { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0 0 1rem; }
+.profile-answers dt { color: var(--muted); }
+.profile-answers dd { margin: 0; }
+@media (max-width: 30em) {
+  .profile-answers { grid-template-columns: 1fr; gap: 0; }
+  .profile-answers dd { margin-bottom: 0.6rem; }
+}
 .facts { display: flex; flex-wrap: wrap; gap: 0 0.9rem; color: var(--muted); }
 .cover { display: block; max-width: 100%; max-height: 18rem; margin: 0.5rem 0; border-radius: 0.6rem; }
 .description { white-space: pre-line; overflow-wrap: anywhere; }
