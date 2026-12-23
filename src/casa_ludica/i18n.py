@@ -1088,7 +1088,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "search": ("Suchen", "Search"),
     "search_hint": ("Titel oder Tag, z. B. Dice Rolling", "Title or tag, e.g. Dice Rolling"),
     "filters": ("Filter", "Filters"),
-    "must_have": ("Muss vorkommen", "Must have"),
+    "must_have": ("Muss vorkommen", "Must include"),
     "search_button": ("Anzeigen", "Show"),
     "reset_filters": ("Alle Spiele", "All games"),
     "found": ("{count} von {total} Spielen", "{count} of {total} games"),

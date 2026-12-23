@@ -2,8 +2,8 @@
 
 Traits come in two kinds:
 - Features (dice, cards ...) a game has or not, through tags named like BGG's mechanics and
-  categories; a game with a feature has strength 5 in it. Players like a feature,
-  don't care or say "no thanks" (D105).
+  categories; a game with a feature has strength 5 in it. Players say "no thanks", don't care,
+  like a feature (D105) or must have it (D130).
 - Levels (complexity, luck ...) say how much of something a game has, 0 to 5. Players choose the
   level they prefer (1 to 5) or don't care. There is no "no thanks" for a level (D115): it ruled
   out nearly every game for someone who wanted, say, little complexity; 1 says that instead.

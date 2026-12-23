@@ -33,11 +33,15 @@ def test_guest_joins_with_quick_answers(app, device):
 def test_guest_name_taken_keeps_answers(device):
     code, _ = lobby_with_host(device)
     phone = device()
-    response = phone.post(f"/lobbies/{code}/guest", data={"name": "anna", "feel-3": "1"})
+    response = phone.post(
+        f"/lobbies/{code}/guest", data={"name": "anna", "feel-3": "1", "feel-4": "2"}
+    )
     assert response.status_code == 422
     assert "This name is taken" in response.text
     assert 'value="anna"' in response.text
     assert re.search(r'name="feel-3" value="1" checked', response.text)
+    assert re.search(r'name="feel-4" value="2" checked', response.text)  # must have (D130)
+    assert "Must have" in response.text
     assert phone.post(f"/lobbies/{code}/guest", data={"name": " "}).status_code == 422
 
 

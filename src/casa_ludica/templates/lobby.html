@@ -18,6 +18,7 @@
       <input name="name" required maxlength="30" autocomplete="nickname" value="{{ guest.name }}">
     </label>
     <p class="hint">{{ t('guest_hint') }}</p>
+    <p class="hint">{{ t('preferences_help') }}</p>
     {% for trait in features %}
     {% set chosen = guest.chosen.get(trait.id, '') %}
     <fieldset class="feature">

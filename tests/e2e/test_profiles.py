@@ -88,6 +88,13 @@ def test_features_are_four_choices_moved_with_arrow_keys(page: Page, unique):
     browser = page.context.browser.browser_type.name
     dice.scroll_into_view_if_needed()
     page.screenshot(path=f"test-results/feature-choices-{browser}.png")
+    # A usual phone: two by two, never three and one (D130)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.check_width()
+    boxes = [r.bounding_box() for r in dice.locator("label").all()]
+    assert boxes[0]["y"] == boxes[1]["y"] < boxes[2]["y"] == boxes[3]["y"]
+    dice.scroll_into_view_if_needed()
+    page.screenshot(path=f"test-results/feature-choices-phone-{browser}.png")
     page.set_viewport_size({"width": 320, "height": 568})
     page.add_style_tag(content="html { font-size: 200% }")
     page.check_width()
