@@ -44,7 +44,6 @@
     <div class="actions"><button>{{ t('save') }}</button></div>
   </form>
   {% else %}<p class="hint">{{ t('settings_after_vote') }}</p>{% endif %}
-  <form method="post" action="/lobbies/{{ lobby.code }}/close" data-confirm="{{ t('close_lobby_confirm') }}"><button class="danger">{{ t('close_lobby') }}</button></form>
 </details>
 {% endif %}
 {% if request.query_params.get('nothing') %}<p class="message error" role="alert">{{ t('nothing_to_vote') }}</p>{% endif %}
@@ -54,6 +53,13 @@
 <div data-live data-version="{{ lobby.version }}" data-events="/lobbies/{{ lobby.code }}/events" data-part="/lobbies/{{ lobby.code }}/live">
   {% include "_lobby_live.html" %}
 </div>
+{# In sight, not in the settings: the host or an admin ends a lobby nobody needs (D132) #}
+{% if is_host or is_admin %}
+<form class="close-lobby" method="post" action="/lobbies/{{ lobby.code }}/close" data-confirm="{{ t('close_lobby_confirm') }}">
+  <button class="danger" aria-describedby="close-lobby-hint">{{ t('close_lobby') }}</button>
+  <p class="hint" id="close-lobby-hint">{{ t('close_lobby_hint') if is_host else t('close_lobby_admin_hint') }}</p>
+</form>
+{% endif %}
 <p><a href="/lobbies">{{ t('all_lobbies') }}</a></p>
 <script src="/static/lobby.js" type="module"></script>
 {% endblock %}

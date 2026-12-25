@@ -76,10 +76,11 @@
 </form>
 {% endif %}
 {% if is_host %}
-<form class="host-actions" method="post" action="/lobbies/{{ lobby.code }}/end-round">
+{# Counts the votes so far without waiting for the rest; asks first while some are missing (D132) #}
+<form class="host-actions" method="post" action="/lobbies/{{ lobby.code }}/end-round"{% if voted and voted|length < members|length %} data-confirm="{{ t('end_round_confirm_one', total=members|length) if voted|length == 1 else t('end_round_confirm', count=voted|length, total=members|length) }}"{% endif %}>
   <input type="hidden" name="round" value="{{ lobby.round }}">
-  <button class="secondary"{% if not voted %} disabled{% endif %}>{{ t('end_round') }}</button>
-  <p class="hint">{{ t('end_round_hint') }}</p>
+  <button class="secondary" aria-describedby="end-round-hint"{% if not voted %} disabled{% endif %}>{{ t('end_round') }}</button>
+  <p class="hint" id="end-round-hint">{{ t('end_round_hint') if voted else t('end_round_needs_vote') }}</p>
 </form>
 {% endif %}
 

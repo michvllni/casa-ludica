@@ -413,6 +413,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .member-list li.voted { border-color: var(--accent); }
 .member-list .tick { color: var(--accent); font-weight: 700; }
 .start-voting, .host-actions { margin: 1rem 0; }
+.close-lobby { margin: 2rem 0 1rem; }
 .options li form { margin-top: 0.5rem; }
 .options li.chosen { outline: 2px solid var(--accent); outline-offset: 0.4rem; border-radius: 0.4rem; }
 .winner { margin: 1.5rem 0; padding: 1rem 1.25rem; border: 2px solid var(--accent); border-radius: 0.8rem; }

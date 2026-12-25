@@ -758,6 +758,14 @@ TEXTS: dict[str, tuple[str, str]] = {
     ),
     "lobby_settings": ("Einstellungen", "Settings"),
     "close_lobby": ("Lobby schließen", "Close lobby"),
+    "close_lobby_hint": (
+        "Beendet die Lobby für alle. Sonst schließt sie sich nach 12 Stunden von selbst.",
+        "Ends the lobby for everyone. Otherwise it closes by itself after 12 hours.",
+    ),
+    "close_lobby_admin_hint": (
+        "Als Admin kannst du jede Lobby für alle beenden.",
+        "As the admin you can end any lobby for everyone.",
+    ),
     "all_lobbies": ("Alle Lobbys", "All lobbies"),
     "lobby_who": ("Wer ist dabei?", "Who's in?"),
     "host": ("leitet", "host"),
@@ -831,10 +839,25 @@ TEXTS: dict[str, tuple[str, str]] = {
     "vote_for": ("{title} wählen", "Vote for {title}"),
     "my_vote": ("Deine Wahl ✓", "Your choice ✓"),
     "vote_nothing": ("Nichts davon will ich spielen", "Nothing I want to play"),
-    "end_round": ("Runde beenden", "End the round"),
+    "end_round": ("Jetzt auswerten", "Count the votes now"),
     "end_round_hint": (
-        "Die Runde endet von selbst, wenn alle abgestimmt haben.",
-        "The round ends by itself once everyone has voted.",
+        "Zählt die Stimmen, die schon abgegeben sind, ohne auf die anderen zu warten."
+        " Sonst endet die Runde von selbst, wenn alle abgestimmt haben.",
+        "Counts the votes cast so far without waiting for the others."
+        " Otherwise the round ends by itself once everyone has voted.",
+    ),
+    "end_round_needs_vote": (
+        "Geht, sobald jemand abgestimmt hat. Die Runde endet von selbst, wenn alle abgestimmt"
+        " haben.",
+        "Possible once someone has voted. The round ends by itself once everyone has voted.",
+    ),
+    "end_round_confirm_one": (
+        "Erst 1 von {total} hat abgestimmt. Trotzdem jetzt auswerten?",
+        "Only 1 of {total} has voted. Count the votes anyway?",
+    ),
+    "end_round_confirm": (
+        "Erst {count} von {total} haben abgestimmt. Trotzdem jetzt auswerten?",
+        "Only {count} of {total} have voted. Count the votes anyway?",
     ),
     "winner_intro": ("Ihr spielt:", "You're playing:"),
     "winner_deleted": ("ein Spiel, das inzwischen gelöscht wurde", "a game that was deleted since"),
