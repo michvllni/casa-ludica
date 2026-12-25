@@ -58,7 +58,8 @@ def test_two_phones_see_each_other_live(page: Page, browser: Browser, base_url, 
         expect(members).to_have_count(2, timeout=8000)
         page.get_by_role("button", name="Leave lobby").click()
         expect(other.get_by_text("Settings")).to_be_visible(timeout=8000)
-        other.get_by_text("Settings").click()
+        # In sight, not folded into the settings (D132)
+        expect(other.get_by_role("button", name="Close lobby")).to_be_visible()
         other.once("dialog", lambda dialog: dialog.accept())
         other.get_by_role("button", name="Close lobby").click()
         expect(other).to_have_url(re.compile(r"/lobbies$"))
@@ -136,6 +137,31 @@ def test_two_phones_vote(page: Page, browser: Browser, base_url, unique):
         expect(other.get_by_text("Whoever runs the lobby starts the vote.")).to_be_visible(
             timeout=8000
         )
+
+        # The host counts the votes without waiting for everyone, after a question (D132)
+        page.get_by_role("button", name="Start the vote").click()
+        expect(other.get_by_role("heading", name="Round 1 of 3")).to_be_visible(timeout=8000)
+        count = page.get_by_role("button", name="Count the votes now")
+        expect(count).to_be_disabled()
+        expect(count).to_have_accessible_description(re.compile("Possible once someone has voted"))
+        first = other.locator(".options li").first.locator("strong").inner_text()  # games change
+        other.get_by_role("button", name=f"Vote for {first}").click()
+        expect(count).to_be_enabled(timeout=8000)
+        questions = []
+
+        def answer(dialog):
+            questions.append(dialog.message)
+            dialog.dismiss() if len(questions) == 1 else dialog.accept()
+
+        page.on("dialog", answer)
+        count.click()  # dismissed: the vote goes on
+        expect(page.get_by_role("heading", name="Round 1 of 3")).to_be_visible()
+        count.click()
+        assert questions == ["Only 1 of 2 have voted. Count the votes anyway?"] * 2
+        for phone in (page, other):
+            expect(phone.get_by_role("heading", name=first)).to_be_visible(timeout=8000)
+        page.check_accessibility()
+        page.check_width()
     finally:
         other.context.close()
 

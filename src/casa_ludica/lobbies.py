@@ -24,6 +24,7 @@ from casa_ludica.web import (
     CurrentProfile,
     Database,
     Form,
+    IsAdmin,
     may_add_profile,
     query_number,
     redirect,
@@ -330,14 +331,14 @@ def open_lobby(database: Database, form: Form, profile: CurrentProfile) -> Respo
 
 @router.get("/lobbies/{code}")
 def show_lobby(
-    request: Request, database: Database, profile: CurrentProfile, code: str
+    request: Request, database: Database, profile: CurrentProfile, is_admin: IsAdmin, code: str
 ) -> Response:
     lobby = find_lobby(database, code)
     if not lobby:
         return render(request, "lobby_gone.html", status=404)
     if lobby["code"] != code:
         return redirect(f"/lobbies/{lobby['code']}")
-    return _lobby_page(request, database, lobby, profile)
+    return _lobby_page(request, database, lobby, profile, is_admin=is_admin)
 
 
 def _lobby_page(
@@ -346,6 +347,7 @@ def _lobby_page(
     lobby: sqlite3.Row,
     profile: sqlite3.Row | None,
     status: int = 200,
+    is_admin: bool = False,
     **extra: object,
 ) -> Response:
     features = [t for t in games.all_traits(database) if t["kind"] == "feature"]
@@ -355,6 +357,7 @@ def _lobby_page(
         status=status,
         max_count=MAX_COUNT,
         features=features,
+        is_admin=is_admin,
         guest={"name": "", "error": None, "chosen": {}} | extra,
         **_live_context(database, lobby, profile),
     )
@@ -366,7 +369,12 @@ GUEST_CHOICES = {"2": 2, "1": 1, "-1": -1}
 
 @router.post("/lobbies/{code}/guest")
 def join_as_guest(
-    request: Request, database: Database, form: Form, profile: CurrentProfile, code: str
+    request: Request,
+    database: Database,
+    form: Form,
+    profile: CurrentProfile,
+    is_admin: IsAdmin,
+    code: str,
 ) -> Response:
     """Someone without a profile joins with a name and a few quick answers (D58)."""
     lobby = find_lobby(database, code)
@@ -385,7 +393,15 @@ def join_as_guest(
 
     def failed(error: str) -> Response:
         return _lobby_page(
-            request, database, lobby, profile, 422, name=name or entered, error=error, chosen=chosen
+            request,
+            database,
+            lobby,
+            profile,
+            422,
+            is_admin,
+            name=name or entered,
+            error=error,
+            chosen=chosen,
         )
 
     if not name:
@@ -488,9 +504,10 @@ def change_settings(database: Database, form: Form, profile: CurrentProfile, cod
 
 
 @router.post("/lobbies/{code}/close")
-def close(database: Database, profile: CurrentProfile, code: str) -> Response:
+def close(database: Database, profile: CurrentProfile, is_admin: IsAdmin, code: str) -> Response:
+    """Whoever opened the lobby, or an admin, closes it for everyone (D132)."""
     lobby = find_lobby(database, code)
-    if lobby and profile and lobby["host_id"] == profile["id"]:
+    if lobby and (is_admin or (profile and lobby["host_id"] == profile["id"])):
         with database:
             database.execute(
                 "UPDATE lobbies SET state = 'closed', version = version + 1 WHERE id = ?",

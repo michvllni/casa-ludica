@@ -158,7 +158,7 @@ def test_old_guest_hands_over_their_lobby(app, device):
 
 def test_signed_in_people_stay_themselves(device):
     code, anna = lobby_with_host(device)
-    response = anna.post(f"/lobbies/{code}/guest", data={"name": "Other"})
+    response = anna.post(f"/lobbies/{code}/guest", data={"name": "Zebulon"})
     assert response.url.path == f"/lobbies/{code}"
-    assert "Other" not in response.text
+    assert "Zebulon" not in response.text
     assert "Hello Anna!" in anna.get("/").text
