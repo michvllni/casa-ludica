@@ -22,7 +22,11 @@ def test_the_host_counts_the_votes_before_everyone_voted(admin, app, device):
     vote(app, bo, code, str(shown[1]))
     form = end_form(anna.get(f"/lobbies/{code}").text)
     assert "disabled" not in form and "Count the votes now" in form
-    assert 'data-confirm="Only 1 of 3 have voted. Count the votes anyway?"' in form
+    assert 'data-confirm="Only 1 of 3 has voted. Count the votes anyway?"' in form
+    # The live part, which replaces it on open pages, carries the same question
+    assert "Only 1 of 3 has voted." in anna.get(f"/lobbies/{code}/live").text
+    vote(app, cleo, code, str(shown[1]))
+    assert "Only 2 of 3 have voted." in end_form(anna.get(f"/lobbies/{code}").text)
     assert "Counts the votes cast so far" in form
 
     end_round(app, bo, code)  # not the host: nothing happens
@@ -39,7 +43,7 @@ def test_in_german(admin, app, device):
     anna.headers["accept-language"] = "de"
     anna.post("/language", data={"language": "de", "next": "/"})
     form = end_form(anna.get(f"/lobbies/{code}").text)
-    assert "Jetzt auswerten" in form and "Erst 1 von 3 haben abgestimmt." in form
+    assert "Jetzt auswerten" in form and "Erst 1 von 3 hat abgestimmt." in form
 
 
 def close_form(page):

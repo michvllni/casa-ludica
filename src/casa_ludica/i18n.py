@@ -851,6 +851,10 @@ TEXTS: dict[str, tuple[str, str]] = {
         " haben.",
         "Possible once someone has voted. The round ends by itself once everyone has voted.",
     ),
+    "end_round_confirm_one": (
+        "Erst 1 von {total} hat abgestimmt. Trotzdem jetzt auswerten?",
+        "Only 1 of {total} has voted. Count the votes anyway?",
+    ),
     "end_round_confirm": (
         "Erst {count} von {total} haben abgestimmt. Trotzdem jetzt auswerten?",
         "Only {count} of {total} have voted. Count the votes anyway?",

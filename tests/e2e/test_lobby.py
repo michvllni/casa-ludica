@@ -156,8 +156,10 @@ def test_two_phones_vote(page: Page, browser: Browser, base_url, unique):
         page.on("dialog", answer)
         count.click()  # dismissed: the vote goes on
         expect(page.get_by_role("heading", name="Round 1 of 3")).to_be_visible()
+        expect(count).to_be_enabled()
+        expect(other.get_by_role("heading", name="Round 1 of 3")).to_be_visible()
         count.click()
-        assert questions == ["Only 1 of 2 have voted. Count the votes anyway?"] * 2
+        assert questions == ["Only 1 of 2 has voted. Count the votes anyway?"] * 2
         for phone in (page, other):
             expect(phone.get_by_role("heading", name=first)).to_be_visible(timeout=8000)
         page.check_accessibility()
