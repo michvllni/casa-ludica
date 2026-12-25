@@ -258,3 +258,20 @@ def test_the_admin_reads_a_profiles_answers(page: Page, unique):
     page.set_viewport_size({"width": 390, "height": 844})
     page.check_width()
     page.screenshot(path=f"test-results/admin-answers-phone-{browser}.png", full_page=True)
+
+
+def test_the_menu_opens_while_editing_preferences(page: Page, unique):
+    """Reported on an iPhone: after editing, the menu button didn't react (D133)."""
+    create_profile(page, unique)
+    page.get_by_role("group", name="Dice").get_by_role("radio", name="I like it").check()
+    page.get_by_role("slider", name="Luck").fill("3")
+    page.get_by_label("Date of birth").focus()
+    page.get_by_role("group", name="Cards").get_by_role("radio", name="No thanks").focus()
+    page.wait_for_timeout(400)  # after the page lined itself up again
+    page.evaluate("window.scrollTo(0, 0)")
+    page.locator(".menu summary").click()
+    menu = page.get_by_role("navigation", name="Menu")
+    expect(menu).to_be_visible()
+    expect(menu.get_by_role("link", name="Lobbies")).to_be_visible()
+    page.locator(".menu summary").click()
+    expect(menu).to_be_hidden()

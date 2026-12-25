@@ -26,11 +26,17 @@ for (const rating of ratings) {
   slider.addEventListener("pointerdown", () => {
     before = { value: slider.value, refused: checkbox?.checked };
   });
-  // The touch turned into scrolling the page: undo what it did to the slider
+  // The touch turned into scrolling the page: undo what it did to the slider. A frame later,
+  // so iOS has let go of the slider first, and only for a touch that started here (D133)
   slider.addEventListener("pointercancel", () => {
-    slider.value = before.value;
-    if (checkbox) checkbox.checked = before.refused;
-    update(rating);
+    if (!before) return;
+    const { value, refused } = before;
+    before = undefined;
+    requestAnimationFrame(() => {
+      slider.value = value;
+      if (checkbox) checkbox.checked = refused;
+      update(rating);
+    });
   });
   slider.addEventListener("input", () => {
     // Moving the slider means the player has an opinion after all
@@ -51,6 +57,13 @@ for (const rating of ratings) {
 }
 // Also runs when the browser restores the page with earlier input
 addEventListener("pageshow", () => ratings.forEach(update));
+
+// iOS Safari can leave the page out of line with the screen after the keyboard or the date
+// picker closes, so taps miss their target (WebKit bugs 297779, 300523). Scrolling to where the
+// page already is lines it up again; elsewhere it changes nothing (D133)
+form.addEventListener("focusout", () => {
+  setTimeout(() => window.scrollTo(window.scrollX, window.scrollY), 300);
+});
 
 // Switching the language reloads the page, so ask before unsaved changes are lost
 // A page that comes back with an error still shows unsaved input
